@@ -139,9 +139,9 @@ public class SplitPaymentPersistenceTests
         Assert.Equal(2, invoices.Count);
         var date = TimeZoneInfo.ConvertTime(DateTimeOffset.UtcNow,
             TimeZoneInfo.FindSystemTimeZoneById(store.Timezone)).ToString("yyyyMMdd");
-        Assert.Equal($"HD-{store.Code}-{date}-000001", invoices[0].InvoiceNo);
-        Assert.Equal($"HD-{store.Code}-{date}-000002", invoices[1].InvoiceNo);
-        Assert.Equal(store.Id.ToString("N").ToUpperInvariant(), store.Code);
+        Assert.Equal($"HD-CH01-{date}-000001", invoices[0].InvoiceNo);
+        Assert.Equal($"HD-CH01-{date}-000002", invoices[1].InvoiceNo);
+        Assert.Equal("CH01", store.Code);
         Assert.Equal(2, (await verify.InvoiceSequences.SingleAsync()).LastValue);
     }
 
@@ -543,7 +543,7 @@ public class SplitPaymentPersistenceTests
             {
                 await using var db = fixture.Db();
                 await db.Database.ExecuteSqlRawAsync(db.Database.GenerateCreateScript());
-                var store = new Store("Payment store");
+                var store = new Store("Payment store", code: "CH01");
                 var role = new Role(RoleNames.Cashier, true);
                 var employee = new Employee("Cashier", "payment_cashier", "unused", "unused", role.Id, storeId: store.Id);
                 employee.setPinLookUpHash(new string('a', 64));

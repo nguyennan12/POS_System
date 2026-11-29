@@ -128,7 +128,8 @@ public sealed partial class SettingsViewModel : ManagementTabViewModelBase
     [RelayCommand]
     private async Task RefreshSettingsAsync()
     {
-        await LoadSettingsAsync();
+        if (IsScannerTab) await LoadScannerDevicesAsync();
+        else await LoadSettingsAsync();
         ShowInfo("Đã làm mới thông tin cài đặt.");
     }
 

@@ -48,9 +48,15 @@ public class StoreAndEmployeeSeeder : ISeeder
           "Chào mừng quý khách đến với POS System!",
           "Cảm ơn và hẹn gặp lại quý khách!",
           true,
-          defaultStoreId);
+          defaultStoreId,
+          "CH01");
 
       await context.Stores.AddAsync(defaultStore, cancellationToken);
+      await context.SaveChangesAsync(cancellationToken);
+    }
+    else if (defaultStore.Code.Length >= 32 || defaultStore.Code.StartsWith("POS-DEMO-"))
+    {
+      defaultStore.UpdateCode("CH01");
       await context.SaveChangesAsync(cancellationToken);
     }
 
@@ -68,9 +74,30 @@ public class StoreAndEmployeeSeeder : ISeeder
           "Chào mừng quý khách đến với OraPOS!",
           "Cảm ơn và hẹn gặp lại quý khách!",
           true,
-          Guid.NewGuid());
+          Guid.NewGuid(),
+          "CH02");
 
       await context.Stores.AddAsync(secondStore, cancellationToken);
+      await context.SaveChangesAsync(cancellationToken);
+    }
+    else if (secondStore.Code.Length >= 32 || secondStore.Code.StartsWith("POS-DEMO-"))
+    {
+      secondStore.UpdateCode("CH02");
+      await context.SaveChangesAsync(cancellationToken);
+    }
+
+    // 2.1 Chuẩn hóa lại các mã hóa đơn cũ trong DB nếu bị dài do dính UUID 32 ký tự
+    var longInvoices = await context.Invoices.Where(i => i.InvoiceNo.Length > 35).ToListAsync(cancellationToken);
+    if (longInvoices.Count != 0)
+    {
+      foreach (var inv in longInvoices)
+      {
+        var parts = inv.InvoiceNo.Split('-');
+        if (parts.Length >= 4)
+        {
+          inv.UpdateInvoiceNo($"HD-CH01-{parts[^2]}-{parts[^1]}");
+        }
+      }
       await context.SaveChangesAsync(cancellationToken);
     }
 

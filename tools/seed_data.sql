@@ -63,7 +63,7 @@ BEGIN
         v_store := '10000000-0000-4000-8000-000000000001';
         INSERT INTO stores(id, name, code, address, phone, timezone, currency_code, tax_code,
                            receipt_header, receipt_footer, is_active, created_at, updated_at)
-        VALUES (v_store, 'Cửa Hàng Trung Tâm', 'POS-DEMO-HCM-01',
+        VALUES (v_store, 'Cửa Hàng Trung Tâm', 'CH01',
                 '123 Nguyễn Huệ, Quận 1, TP. Hồ Chí Minh', '0901234567',
                 'Asia/Ho_Chi_Minh', 'VND', '0101234567',
                 'CỬA HÀNG TIỆN LỢI - POS DEMO', 'Cảm ơn quý khách và hẹn gặp lại!', TRUE,
@@ -75,7 +75,7 @@ BEGIN
         v_store2 := '10000000-0000-4000-8000-000000000002';
         INSERT INTO stores(id, name, code, address, phone, timezone, currency_code, tax_code,
                            receipt_header, receipt_footer, is_active, created_at, updated_at)
-        VALUES (v_store2, 'Chi Nhánh Quận 3', 'POS-DEMO-HCM-03',
+        VALUES (v_store2, 'Chi Nhánh Quận 3', 'CH02',
                 '456 Lê Văn Sỹ, Quận 3, TP. Hồ Chí Minh', '0909876543',
                 'Asia/Ho_Chi_Minh', 'VND', '0109876543',
                 'CỬA HÀNG TIỆN LỢI - CHI NHÁNH Q3', 'Cảm ơn quý khách và hẹn gặp lại!', TRUE,

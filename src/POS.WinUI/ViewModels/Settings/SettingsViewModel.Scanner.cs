@@ -25,6 +25,18 @@ public sealed partial class SettingsViewModel
     [ObservableProperty] private BitmapSource? _scannerPairingQr;
     [ObservableProperty] private bool _isScannerBusy;
 
+    public bool HasSelectedScannerDevice => SelectedScannerDevice is not null;
+    public bool HasScannerPairingUrl => !string.IsNullOrWhiteSpace(ScannerPairingUrl);
+
+    partial void OnSelectedScannerDeviceChanged(ScannerDeviceResponse? value)
+    {
+        OnPropertyChanged(nameof(HasSelectedScannerDevice));
+        ScannerPairingUrl = string.Empty;
+        ScannerPairingQr = null;
+    }
+
+    partial void OnScannerPairingUrlChanged(string value) => OnPropertyChanged(nameof(HasScannerPairingUrl));
+
     private async Task LoadScannerDevicesAsync()
     {
         if (!Guid.TryParse(CurrentStoreId, out var storeId)) return;
@@ -58,7 +70,7 @@ public sealed partial class SettingsViewModel
         if (IsScannerBusy) return;
         if (SelectedScannerRegister is null || string.IsNullOrWhiteSpace(ScannerDeviceName))
         {
-            ShowWarning("Chọn quầy và nhập tên điện thoại trước khi đăng ký.");
+            ShowWarning("Chọn quầy và nhập tên máy quét trước khi đăng ký.");
             return;
         }
         IsScannerBusy = true;
@@ -70,9 +82,9 @@ public sealed partial class SettingsViewModel
             SelectedScannerDevice = pairing.Device;
             ScannerDeviceName = string.Empty;
             ShowPairing(pairing);
-            ShowSuccess("Đã đăng ký. Nhập URL vào kisledScan một lần; URL vẫn dùng được qua các ca bán.");
+            ShowSuccess("Đã đăng ký máy quét. Lưu URL kết nối vào thiết bị quét để sử dụng qua các ca bán.");
         }
-        catch (Exception ex) { ShowError($"Không đăng ký được điện thoại: {ex.Message}"); }
+        catch (Exception ex) { ShowError($"Không đăng ký được máy quét: {ex.Message}"); }
         finally { IsScannerBusy = false; }
     }
 
@@ -93,7 +105,7 @@ public sealed partial class SettingsViewModel
             var pairing = await _scannerApi.RotateDeviceAsync(SelectedScannerDevice.Id);
             if (pairing is null) throw new InvalidOperationException("Máy chủ không trả về URL mới.");
             ShowPairing(pairing);
-            ShowSuccess("Đã cấp URL mới. Cập nhật URL trong kisledScan.");
+            ShowSuccess("Đã cấp URL mới. Cập nhật URL trong máy quét.");
         }
         catch (Exception ex) { ShowError($"Không cấp lại được URL: {ex.Message}"); }
         finally { IsScannerBusy = false; }
@@ -106,7 +118,7 @@ public sealed partial class SettingsViewModel
         var device = SelectedScannerDevice;
         if (!await _dialogs.ShowConfirmAsync(new ConfirmDialogOptions
         {
-            Title = "Thu hồi điện thoại quét",
+            Title = "Thu hồi máy quét",
             Message = $"Ngừng nhận mã từ {device.Name} tại {device.RegisterName}?",
             ConfirmText = "Thu hồi",
             Variant = ConfirmDialogVariant.Warning

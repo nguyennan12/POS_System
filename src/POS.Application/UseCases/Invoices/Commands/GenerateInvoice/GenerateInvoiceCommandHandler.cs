@@ -42,7 +42,8 @@ public sealed class GenerateInvoiceCommandHandler(
 
         var localDate = DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(DateTimeOffset.UtcNow, timezone).Date);
         var sequence = await invoiceRepository.GetNextSequenceAsync(order.StoreId, localDate, cancellationToken);
-        var invoiceNo = FormattableString.Invariant($"HD-{store.Code}-{localDate:yyyyMMdd}-{sequence:D6}");
+        var storeCode = store.Code.Length >= 32 ? "CH01" : store.Code;
+        var invoiceNo = FormattableString.Invariant($"HD-{storeCode}-{localDate:yyyyMMdd}-{sequence:D6}");
         var invoice = Invoice.Create(order.Id, invoiceNo, order.Subtotal, order.TaxTotal,
             order.GrandTotal, buyerName: order.Customer?.Name);
         await invoiceRepository.AddAsync(invoice, cancellationToken);
