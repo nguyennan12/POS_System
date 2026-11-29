@@ -85,6 +85,21 @@ public sealed class AiToolRegistryAndExecutorTests
     }
 
     [Fact]
+    public void Registry_OmitsUnspecifiedStringBounds()
+    {
+        var tools = new AiToolRegistry().GetAvailableTools();
+        var search = tools.Single(tool => tool.Name == "search_invoices").Parameters
+            .GetProperty("properties").GetProperty("search");
+        var keyword = tools.Single(tool => tool.Name == "search_products").Parameters
+            .GetProperty("properties").GetProperty("keyword");
+
+        search.TryGetProperty("minLength", out _).Should().BeFalse();
+        search.GetProperty("maxLength").GetInt32().Should().Be(100);
+        keyword.GetProperty("minLength").GetInt32().Should().Be(1);
+        keyword.GetProperty("maxLength").GetInt32().Should().Be(100);
+    }
+
+    [Fact]
     public void Registry_SupportsAppendingR2AndR3Tools_AndFailsFastOnDuplicate()
     {
         var extraTool = AiToolSchemaFactory.CreateFunctionDefinition(
