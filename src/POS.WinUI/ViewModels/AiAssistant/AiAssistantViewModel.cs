@@ -143,7 +143,9 @@ public sealed partial class AiAssistantViewModel : ManagementTabViewModelBase
     private void AddWelcomeMessage()
     {
         Messages.Add(new AiChatMessageItem(
-            "Xin chào! Tôi có thể tra cứu nhanh sản phẩm, tồn kho, đơn hàng, hóa đơn, khách hàng, báo cáo, khuyến mãi của chi nhánh hiện tại và hướng dẫn sử dụng POS.",
+            "Xin chào! Theo quyền đăng nhập, tôi có thể tra cứu sản phẩm, tồn kho, đơn hàng, hóa đơn, " +
+            "khách hàng, điểm tích lũy, ca làm việc và báo cáo của chi nhánh hiện tại. " +
+            "Bạn có thể hỏi cách dùng POS, xem khuyến mãi, kiểm tra voucher hoặc tính thử khoản giảm trên đơn có sẵn.",
             false,
             DateTime.Now.ToString("HH:mm"),
             IncludeInHistory: false));

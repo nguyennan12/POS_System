@@ -19,15 +19,19 @@ namespace POS.Application.Tests.AI;
 public sealed class PromotionAiToolTests
 {
     [Fact]
-    public void AllExtendedToolsResolveUnderTheirSchemaNames()
+    public void All22ToolSchemasResolveToExactlyOneHandler()
     {
         using var provider = new AiToolTestHost().CreateServices().BuildServiceProvider();
         using var scope = provider.CreateScope();
-        var schemas = provider.GetRequiredService<IAiToolRegistry>().GetAvailableTools().Skip(10);
+        var schemas = provider.GetRequiredService<IAiToolRegistry>().GetAvailableTools();
         var names = scope.ServiceProvider.GetServices<IAiToolHandler>().Select(handler => handler.Name).ToArray();
 
-        foreach (var schema in schemas)
-            Assert.Single(names, name => name == schema.Name);
+        Assert.Equal(22, schemas.Count);
+        Assert.Equal(22, names.Length);
+        Assert.Equal(22, names.Distinct(StringComparer.OrdinalIgnoreCase).Count());
+        Assert.Equal(
+            schemas.Select(schema => schema.Name).Order(StringComparer.Ordinal).ToArray(),
+            names.Order(StringComparer.Ordinal).ToArray());
     }
 
     [Fact]
@@ -41,14 +45,21 @@ public sealed class PromotionAiToolTests
     }
 
     [Theory]
-    [InlineData(AiToolNames.ValidateVoucher, true)]
-    [InlineData(AiToolNames.ValidateVoucher, false)]
-    [InlineData(AiToolNames.PreviewOrderPromotions, true)]
-    [InlineData(AiToolNames.PreviewOrderPromotions, false)]
-    public async Task CashierReadOwnCanPreviewOnlyTheirOwnOrder(string tool, bool ownOrder)
+    [InlineData(AiToolNames.ValidateVoucher, true, true, null)]
+    [InlineData(AiToolNames.ValidateVoucher, true, false, AiToolErrors.PermissionDenied)]
+    [InlineData(AiToolNames.ValidateVoucher, false, true, AiToolErrors.NotFound)]
+    [InlineData(AiToolNames.PreviewOrderPromotions, true, true, null)]
+    [InlineData(AiToolNames.PreviewOrderPromotions, true, false, AiToolErrors.PermissionDenied)]
+    [InlineData(AiToolNames.PreviewOrderPromotions, false, true, AiToolErrors.NotFound)]
+    public async Task CashierCanPreviewOnlyOrdersTheyCreatedInTheirStore(
+        string tool, bool sameStore, bool ownOrder, string? expectedError)
     {
-        var fixture = new Fixture("orders:read_own", "vouchers:read");
-        var order = fixture.CreateOrder(ownOrder ? fixture.Host.EmployeeId : Guid.NewGuid());
+        var fixture = tool == AiToolNames.ValidateVoucher
+            ? new Fixture("orders:read_own", "vouchers:read")
+            : new Fixture("orders:read_own");
+        var order = fixture.CreateOrder(
+            createdBy: ownOrder ? fixture.Host.EmployeeId : Guid.NewGuid(),
+            storeId: sameStore ? fixture.Host.StoreId : Guid.NewGuid());
         fixture.SetVoucher(new Promotion(fixture.Host.StoreId, "Ưu đãi", PromotionType.CartFixed, 10m));
         var services = fixture.CreateServices();
         fixture.Host.CurrentUser.Role.Returns(RoleNames.Cashier);
@@ -56,28 +67,32 @@ public sealed class PromotionAiToolTests
 
         var result = await AiToolTestHost.ExecuteAsync(provider, tool, OrderArguments(tool, order.Id));
 
-        if (ownOrder)
+        if (expectedError is not null)
         {
-            Assert.True(result.Success, result.ErrorCode);
-            if (tool == AiToolNames.ValidateVoucher)
-                Assert.True(Assert.IsType<VoucherPreviewResult>(result.Data).IsValid);
-            else
-                Assert.IsType<PromotionPreviewResult>(result.Data);
-        }
-        else
-        {
-            Assert.Equal(AiToolErrors.PermissionDenied, result.ErrorCode);
+            Assert.Equal(expectedError, result.ErrorCode);
             Assert.Empty(fixture.Vouchers.ReceivedCalls());
             Assert.Empty(fixture.Skus.ReceivedCalls());
+            Assert.Empty(fixture.Promotions.ReceivedCalls());
+            return;
         }
+
+        Assert.True(result.Success, result.ErrorCode);
+        if (tool == AiToolNames.ValidateVoucher)
+            Assert.True(Assert.IsType<VoucherPreviewResult>(result.Data).IsValid);
+        else
+            Assert.IsType<PromotionPreviewResult>(result.Data);
+
+        await fixture.UnitOfWork.DidNotReceiveWithAnyArgs().SaveChangesAsync(default);
     }
 
     [Fact]
     public async Task VoucherToolRequiresVoucherPermissionAsWellAsOrderPermission()
     {
-        var fixture = new Fixture("orders:read");
+        var fixture = new Fixture("orders:read_own");
         var order = fixture.CreateOrder();
-        using var provider = fixture.CreateServices().BuildServiceProvider();
+        var services = fixture.CreateServices();
+        fixture.Host.CurrentUser.Role.Returns(RoleNames.Cashier);
+        using var provider = services.BuildServiceProvider();
 
         var result = await AiToolTestHost.ExecuteAsync(provider, AiToolNames.ValidateVoucher,
             OrderArguments(AiToolNames.ValidateVoucher, order.Id));
@@ -296,9 +311,9 @@ public sealed class PromotionAiToolTests
         public IVoucherRepository Vouchers { get; } = Substitute.For<IVoucherRepository>();
         public IUnitOfWork UnitOfWork { get; } = Substitute.For<IUnitOfWork>();
 
-        public Order CreateOrder(Guid? createdBy = null, decimal quantity = 3)
+        public Order CreateOrder(Guid? createdBy = null, decimal quantity = 3, Guid? storeId = null)
         {
-            var order = Order.CreateDraft(Host.StoreId, Guid.NewGuid(), createdBy ?? Host.EmployeeId);
+            var order = Order.CreateDraft(storeId ?? Host.StoreId, Guid.NewGuid(), createdBy ?? Host.EmployeeId);
             order.AddOrUpdateItem(Sku, quantity);
             Orders.GetByIdWithDetailsAsync(order.Id, Arg.Any<CancellationToken>()).Returns(order);
             return order;
