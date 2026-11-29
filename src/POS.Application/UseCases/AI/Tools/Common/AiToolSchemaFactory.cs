@@ -31,11 +31,11 @@ public static class AiToolSchemaFactory
         // 1. search_products
         CreateFunctionDefinition(
             AiToolNames.SearchProducts,
-            "Tìm kiếm sản phẩm và SKU đang bán tại cửa hàng hiện tại theo tên, mã SKU, mã vạch hoặc thương hiệu.",
+            "Tìm SKU theo tên, mã SKU, mã vạch hoặc thương hiệu tại chi nhánh hiện tại. Kết quả có giá bán và số tồn (qtyOnHand).",
             ObjectSchema(
                 new Dictionary<string, object>
                 {
-                    ["keyword"] = StringProp("Từ khóa tìm kiếm (tên sản phẩm, mã SKU, mã vạch hoặc thương hiệu).", minLength: 1, maxLength: 100),
+                    ["keyword"] = StringProp("Tên, mã SKU, mã vạch hoặc thương hiệu. Bỏ từ hỏi và dùng tên gốc nếu quy cách chưa chắc.", minLength: 1, maxLength: 100),
                     ["limit"] = IntProp("Số kết quả tối đa trả về (mặc định 10, tối đa 20).", minimum: 1, maximum: 20, defaultValue: 10)
                 },
                 required: ["keyword"])),

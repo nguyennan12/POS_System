@@ -15,6 +15,7 @@ public sealed partial class AiAssistantViewModel : ManagementTabViewModelBase
     private readonly AiAssistantApiClient _apiClient;
     private readonly SessionService _sessionService;
     private long _conversationVersion;
+    private DateTimeOffset? _retryAt;
 
     public override string TabId => "AiAssistant";
     public override string Title => Loc["ai.title"];
@@ -53,6 +54,9 @@ public sealed partial class AiAssistantViewModel : ManagementTabViewModelBase
     [RelayCommand(CanExecute = nameof(CanSend))]
     private async Task SendMessageAsync()
     {
+        if (ShowRateLimitWait())
+            return;
+
         var message = MessageDraft.Trim();
         if (message.Length == 0) return;
 
@@ -74,6 +78,12 @@ public sealed partial class AiAssistantViewModel : ManagementTabViewModelBase
             var response = await _apiClient.AskAsync(new AskAiRequest(message, history));
             if (conversationVersion == _conversationVersion)
                 AddMessage(response.Reply, isUser: false);
+        }
+        catch (AiRateLimitException exception)
+        {
+            _retryAt = exception.RetryAt;
+            if (conversationVersion == _conversationVersion)
+                AddErrorMessage(GetRateLimitMessage(), message);
         }
         catch (Exception exception)
         {
@@ -112,6 +122,9 @@ public sealed partial class AiAssistantViewModel : ManagementTabViewModelBase
     private async Task RetryMessageAsync(AiChatMessageItem? errorMessage)
     {
         if (IsSending || errorMessage is not { IsError: true, RetryPrompt: { Length: > 0 } prompt })
+            return;
+
+        if (ShowRateLimitWait())
             return;
 
         var errorIndex = Messages.IndexOf(errorMessage);
@@ -169,6 +182,27 @@ public sealed partial class AiAssistantViewModel : ManagementTabViewModelBase
             RetryPrompt: retryPrompt));
         while (Messages.Count > 40)
             Messages.RemoveAt(0);
+    }
+
+    private bool ShowRateLimitWait()
+    {
+        if (_retryAt is not { } retryAt || retryAt <= DateTimeOffset.UtcNow)
+            return false;
+
+        StatusMessage = GetRateLimitMessage();
+        return true;
+    }
+
+    private string GetRateLimitMessage()
+    {
+        const string limited = "Trợ lý AI đang bị giới hạn lượt sử dụng.";
+        if (_retryAt is { } retryAt && retryAt > DateTimeOffset.UtcNow)
+        {
+            var seconds = Math.Ceiling((retryAt - DateTimeOffset.UtcNow).TotalSeconds);
+            return $"{limited} Vui lòng thử lại sau {seconds:0} giây.";
+        }
+
+        return $"{limited} Vui lòng thử lại sau.";
     }
 
     private static string GetFriendlyError(Exception exception) => exception switch

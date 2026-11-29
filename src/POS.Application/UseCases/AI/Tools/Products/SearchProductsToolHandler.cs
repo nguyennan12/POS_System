@@ -41,7 +41,7 @@ public sealed class SearchProductsToolHandler(ISender sender) : IAiToolHandler
                 Search: keyword,
                 PageNumber: 1,
                 PageSize: limit,
-                StoreId: null),
+                MatchVietnameseWithoutAccents: true),
             cancellationToken);
 
         if (result.IsFailure)
@@ -62,6 +62,6 @@ public sealed class SearchProductsToolHandler(ISender sender) : IAiToolHandler
                 CategoryName: item.CategoryName))
             .ToArray();
 
-        return AiToolExecutionResult.Ok(safeItems, safeItems.Length);
+        return AiToolExecutionResult.Ok(safeItems, safeItems.Length) with { TotalCount = result.Value.TotalCount };
     }
 }

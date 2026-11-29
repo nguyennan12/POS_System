@@ -6,6 +6,7 @@ public static class AiToolErrors
 {
     public const string InvalidArguments = "INVALID_ARGUMENTS";
     public const string ToolNotFound = "TOOL_NOT_FOUND";
+    public const string ToolNotOffered = "TOOL_NOT_OFFERED";
     public const string PermissionDenied = "PERMISSION_DENIED";
     public const string StoreRequired = "STORE_REQUIRED";
     public const string NotFound = "NOT_FOUND";
@@ -18,6 +19,9 @@ public static class AiToolErrors
 
     public static AiToolExecutionResult UnknownTool(string toolName) =>
         AiToolExecutionResult.Fail(ToolNotFound, $"Công cụ tra cứu '{toolName}' không được hỗ trợ.");
+
+    public static AiToolExecutionResult NotOffered() =>
+        AiToolExecutionResult.Fail(ToolNotOffered, "Công cụ này không có trong lượt hiện tại.");
 
     public static AiToolExecutionResult Forbidden(string message = "Bạn không có quyền xem dữ liệu này.") =>
         AiToolExecutionResult.Fail(PermissionDenied, message);

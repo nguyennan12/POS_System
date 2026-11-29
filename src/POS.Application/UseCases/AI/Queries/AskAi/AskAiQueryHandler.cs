@@ -1,8 +1,11 @@
+using System.Diagnostics;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using Microsoft.Extensions.Logging;
 using POS.Application.Abstractions.AI;
 using POS.Application.Abstractions.Messaging;
 using POS.Application.UseCases.AI.Prompts;
+using POS.Application.UseCases.AI.Retrieval;
 using POS.Application.UseCases.AI.Tools.Common;
 using POS.Domain.Common;
 
@@ -10,10 +13,10 @@ namespace POS.Application.UseCases.AI.Queries.AskAi;
 
 public sealed class AskAiQueryHandler(
     IAiModelClient aiModelClient,
-    IAiToolRegistry toolRegistry,
-    IAiToolExecutor toolExecutor) : IQueryHandler<AskAiQuery, string>
+    AiToolRetriever retriever,
+    IAiToolExecutor toolExecutor,
+    ILogger<AskAiQueryHandler> logger) : IQueryHandler<AskAiQuery, string>
 {
-    private const int MaxHistoryTurns = 19;
     private const int MaxToolCallRounds = 3;
 
     private static readonly JsonSerializerOptions ToolResultSerializerOptions = new()
@@ -24,62 +27,136 @@ public sealed class AskAiQueryHandler(
 
     public async Task<Result<string>> Handle(AskAiQuery query, CancellationToken cancellationToken)
     {
-        var conversation = new List<AiConversationTurn>(MaxHistoryTurns + 10);
-        conversation.AddRange(query.History.TakeLast(MaxHistoryTurns));
-        conversation.Add(AiConversationTurn.User(query.Message.Trim()));
+        var start = Stopwatch.GetTimestamp();
+        var modelCalls = 0;
+        var schemasSent = 0;
+        var usageTurns = 0;
+        long? inputTokens = null;
+        long? outputTokens = null;
+        var outcome = "UNEXPECTED";
 
-        var availableTools = toolRegistry.GetAvailableTools();
-
-        for (var round = 0; ; round++)
+        try
         {
             cancellationToken.ThrowIfCancellationRequested();
-
-            var response = await aiModelClient.GenerateAsync(
-                new AiGenerationRequest(AiSystemPrompt.BasicAssistant, conversation, availableTools),
-                cancellationToken);
-
-            if (response.Status == AiModelStatus.Completed)
+            var retrieval = retriever.Retrieve(query.Message, query.History);
+            if (retrieval.Tools.Count == 0 && retrieval.Guide.Length == 0 && !retrieval.IsGreeting)
             {
-                if (string.IsNullOrWhiteSpace(response.Text))
-                {
-                    throw CreateInvalidResponseException();
-                }
-
-                return Result<string>.Success(response.Text);
+                outcome = retrieval.IsGuidance ? "GUIDANCE_GAP" : "CLARIFICATION";
+                return Result<string>.Success(retrieval.IsGuidance
+                    ? "Tài liệu POS hiện chưa có đủ hướng dẫn cho thao tác này. Bạn đang ở màn hình nào?"
+                    : "Bạn muốn tra cứu gì trong POS? Cho tôi thêm tên sản phẩm, mã đơn hoặc mục bạn cần xem nhé.");
             }
 
-            if (response.Status != AiModelStatus.RequiresAction ||
-                response.ToolCalls is not { Count: > 0 } toolCalls ||
-                toolCalls.Any(c => c is null || string.IsNullOrWhiteSpace(c.Id) || string.IsNullOrWhiteSpace(c.Name)))
+            var conversation = new List<AiConversationTurn>(retrieval.History)
             {
-                throw CreateInvalidResponseException();
-            }
+                AiConversationTurn.User(query.Message.Trim())
+            };
+            var instruction = AiSystemPrompt.Build(DateTimeOffset.UtcNow, retrieval.Guide, retrieval.IsGuidance);
+            var candidates = retrieval.Tools.ToDictionary(tool => tool.Name, StringComparer.Ordinal);
 
-            if (round >= MaxToolCallRounds)
-            {
-                return Result<string>.Failure(new Error(
-                    ErrorType.Invalid,
-                    AiToolErrors.AiToolLoopLimit,
-                    "Yêu cầu cần quá nhiều bước tra cứu liên tiếp. Vui lòng thu hẹp câu hỏi."));
-            }
-
-            conversation.Add(AiConversationTurn.AssistantToolCalls(response.Text, toolCalls));
-
-            // Thực thi tuần tự trên cùng scoped DbContext để đảm bảo an toàn luồng
-            foreach (var call in toolCalls)
+            for (var round = 0; ; round++)
             {
                 cancellationToken.ThrowIfCancellationRequested();
+                var offered = candidates.Values.ToArray();
+                var offeredNames = offered.Select(tool => tool.Name).ToHashSet(StringComparer.Ordinal);
+                modelCalls++;
+                schemasSent += offered.Length;
+                var turnStart = Stopwatch.GetTimestamp();
+                var turnOutcome = "UNEXPECTED";
+                AiGenerationResponse? response = null;
+                try
+                {
+                    response = await aiModelClient.GenerateAsync(
+                        new AiGenerationRequest(instruction, conversation.ToArray(), offered),
+                        cancellationToken);
+                    turnOutcome = response.Status.ToString();
+                }
+                catch (AiModelException exception)
+                {
+                    turnOutcome = exception.Code;
+                    throw;
+                }
+                catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+                {
+                    turnOutcome = "CANCELED";
+                    throw;
+                }
+                finally
+                {
+                    logger.LogInformation(
+                        "AI model turn {ModelCall} sent {SchemaCount} schemas in {ElapsedMs} ms. InputTokens={InputTokens} OutputTokens={OutputTokens} ResultCode={ResultCode}",
+                        modelCalls, offered.Length, (long)Stopwatch.GetElapsedTime(turnStart).TotalMilliseconds,
+                        response?.InputTokens, response?.OutputTokens, turnOutcome);
+                }
 
-                var toolResult = await toolExecutor.ExecuteAsync(call, cancellationToken);
-                var serializedResult = JsonSerializer.Serialize(toolResult.Result, ToolResultSerializerOptions);
-                conversation.Add(AiConversationTurn.Tool(toolResult.CallId, toolResult.Name, serializedResult));
+                if (response.InputTokens.HasValue || response.OutputTokens.HasValue)
+                    usageTurns++;
+                if (response.InputTokens is int input)
+                    inputTokens = (inputTokens ?? 0) + input;
+                if (response.OutputTokens is int output)
+                    outputTokens = (outputTokens ?? 0) + output;
+
+                if (response.Status == AiModelStatus.Completed)
+                {
+                    if (string.IsNullOrWhiteSpace(response.Text))
+                        throw CreateInvalidResponseException();
+
+                    outcome = "OK";
+                    return Result<string>.Success(response.Text);
+                }
+
+                if (response.Status != AiModelStatus.RequiresAction ||
+                    response.ToolCalls is not { Count: > 0 } toolCalls ||
+                    toolCalls.Any(c => c is null || string.IsNullOrWhiteSpace(c.Id) || string.IsNullOrWhiteSpace(c.Name)))
+                    throw CreateInvalidResponseException();
+
+                if (round >= MaxToolCallRounds)
+                {
+                    outcome = AiToolErrors.AiToolLoopLimit;
+                    return Result<string>.Failure(new Error(
+                        ErrorType.Invalid, outcome,
+                        "Yêu cầu cần quá nhiều bước tra cứu liên tiếp. Vui lòng thu hẹp câu hỏi."));
+                }
+
+                conversation.Add(AiConversationTurn.AssistantToolCalls(response.Text, toolCalls));
+
+                // A shared scoped DbContext requires sequential execution. Each call is checked
+                // against the exact schemas sent on this round, even when the next round can expand.
+                foreach (var call in toolCalls)
+                {
+                    cancellationToken.ThrowIfCancellationRequested();
+                    var toolResult = offeredNames.Contains(call.Name)
+                        ? await toolExecutor.ExecuteAsync(call, cancellationToken)
+                        : await toolExecutor.RejectAsync(call, cancellationToken);
+                    var serializedResult = JsonSerializer.Serialize(toolResult.Result, ToolResultSerializerOptions);
+                    conversation.Add(AiConversationTurn.Tool(toolResult.CallId, call.Name, serializedResult));
+
+                    if (retrieval.ExpandInventory && toolResult is { IsError: false, Result: { Success: true, TotalCount: 1 } }
+                        && call.Name == AiToolNames.SearchProducts && candidates.Count < AiToolRetriever.MaxTools
+                        && retriever.Find(AiToolNames.GetInventory) is { } inventory)
+                        candidates.TryAdd(inventory.Name, inventory);
+                }
             }
+        }
+        catch (AiModelException exception)
+        {
+            outcome = exception.Code;
+            throw;
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            outcome = "CANCELED";
+            throw;
+        }
+        finally
+        {
+            logger.LogInformation(
+                "AI ask used {ModelCalls} model calls and sent {SchemasSent} schemas in {ElapsedMs} ms. UsageTurns={UsageTurns} InputTokens={InputTokens} OutputTokens={OutputTokens} ResultCode={ResultCode}",
+                modelCalls, schemasSent, (long)Stopwatch.GetElapsedTime(start).TotalMilliseconds,
+                usageTurns, inputTokens, outputTokens, outcome);
         }
     }
 
     private static AiModelException CreateInvalidResponseException() =>
-        new(
-            "AI_INVALID_RESPONSE",
-            "Dịch vụ AI trả về kết quả không hợp lệ. Vui lòng thử lại.",
-            502);
+        new("AI_INVALID_RESPONSE", "Dịch vụ AI trả về kết quả không hợp lệ. Vui lòng thử lại.", 502);
 }

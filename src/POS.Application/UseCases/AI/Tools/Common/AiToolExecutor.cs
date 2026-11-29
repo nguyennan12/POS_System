@@ -86,10 +86,9 @@ public sealed class AiToolExecutor : IAiToolExecutor
         {
             throw;
         }
-        catch (Exception exception)
+        catch (Exception)
         {
             _logger.LogError(
-                exception,
                 "Unhandled exception occurred while executing AI tool '{ToolName}'.",
                 handler.Name);
 
@@ -99,5 +98,15 @@ public sealed class AiToolExecutor : IAiToolExecutor
                 AiToolErrors.ExecutionFailed(),
                 IsError: true);
         }
+    }
+
+    public Task<AiToolResult> RejectAsync(AiToolCall call, CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        // Persist a name only when it comes from a registered handler.
+        var result = _handlers.TryGetValue(call.Name, out var handler)
+            ? new AiToolResult(call.Id, handler.Name, AiToolErrors.NotOffered(), IsError: true)
+            : new AiToolResult(call.Id, "unknown", AiToolErrors.UnknownTool("unknown"), IsError: true);
+        return Task.FromResult(result);
     }
 }

@@ -1,3 +1,4 @@
+using System.Globalization;
 using MediatR;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -24,6 +25,7 @@ public sealed class AiAssistantController(
     [HttpPost("ask")]
     [ProducesResponseType(typeof(ApiResponse<AskAiResponse>), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status429TooManyRequests)]
     [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status503ServiceUnavailable)]
     public async Task<ActionResult<ApiResponse<AskAiResponse>>> Ask(
         [FromBody] AskAiRequest request,
@@ -68,6 +70,9 @@ public sealed class AiAssistantController(
         }
         catch (AiModelException exception)
         {
+            if (exception.RetryAfter is { } delay)
+                Response.Headers.RetryAfter = ((long)delay.TotalSeconds).ToString(CultureInfo.InvariantCulture);
+
             logger.LogWarning(
                 "AI request failed with code {ErrorCode} and HTTP status {StatusCode}.",
                 exception.Code,

@@ -1,5 +1,6 @@
 using Microsoft.Extensions.DependencyInjection;
 using POS.Application.Abstractions.AI;
+using POS.Application.UseCases.AI.Retrieval;
 using POS.Application.UseCases.AI.Tools.Common;
 using POS.Application.UseCases.AI.Tools.Customers;
 using POS.Application.UseCases.AI.Tools.Inventory;
@@ -23,6 +24,8 @@ public static class AiToolServiceCollectionExtensions
     public static IServiceCollection AddAiTooling(this IServiceCollection services)
     {
         services.AddSingleton<IAiToolRegistry, AiToolRegistry>();
+        services.AddSingleton<AiGuideRetriever>();
+        services.AddSingleton<AiToolRetriever>();
         services.AddScoped<AiToolExecutor>();
         services.AddScoped<IAiToolExecutor, AuditedAiToolExecutor>();
         services.AddScoped<IOrderReadAccessPolicy, OrderReadAccessPolicy>();

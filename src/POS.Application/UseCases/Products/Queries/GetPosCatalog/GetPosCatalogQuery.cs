@@ -8,7 +8,8 @@ public record GetPosCatalogQuery(
     string? Search,
     int PageNumber,
     int PageSize,
-    Guid? StoreId = null
+    Guid? StoreId = null,
+    bool MatchVietnameseWithoutAccents = false
 ) : IQuery<PagedPosCatalogList>, IRequirePermission
 {
     public string RequiredPermission => "products:read";

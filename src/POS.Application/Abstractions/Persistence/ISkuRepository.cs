@@ -47,5 +47,6 @@ public interface ISkuRepository
         string? search,
         int pageNumber,
         int pageSize,
-        CancellationToken cancellationToken = default);
+        CancellationToken cancellationToken = default,
+        bool matchVietnameseWithoutAccents = false);
 }

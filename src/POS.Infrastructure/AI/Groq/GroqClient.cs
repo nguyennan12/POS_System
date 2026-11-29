@@ -136,8 +136,7 @@ public sealed class GroqClient(
             if (!IsSupportedCompletionFinishReason(choice.FinishReason))
             {
                 logger.LogWarning(
-                    "Groq returned unsupported finish_reason '{FinishReason}'. ProviderRequestId: {ProviderRequestId}",
-                    choice.FinishReason,
+                    "Groq returned an unsupported finish reason. ProviderRequestId: {ProviderRequestId}",
                     effectiveRequestId);
                 throw CreateInvalidResponseException();
             }
@@ -149,8 +148,7 @@ public sealed class GroqClient(
             if (string.IsNullOrWhiteSpace(replyText))
             {
                 logger.LogWarning(
-                    "Groq response had no text output. FinishReason: {FinishReason}; ProviderRequestId: {ProviderRequestId}",
-                    choice.FinishReason,
+                    "Groq response had no text output. ProviderRequestId: {ProviderRequestId}",
                     effectiveRequestId);
                 throw new AiModelException(
                     "AI_EMPTY_RESPONSE",
@@ -286,8 +284,7 @@ public sealed class GroqClient(
                 if (doc.RootElement.ValueKind != JsonValueKind.Object)
                 {
                     logger.LogWarning(
-                        "Groq tool_call arguments was not a JSON object. Tool: {ToolName}; ProviderRequestId: {ProviderRequestId}",
-                        raw.Function.Name,
+                        "Groq tool_call arguments was not a JSON object. ProviderRequestId: {ProviderRequestId}",
                         providerRequestId);
                     throw CreateInvalidResponseException();
                 }
@@ -297,8 +294,7 @@ public sealed class GroqClient(
             catch (JsonException)
             {
                 logger.LogWarning(
-                    "Groq tool_call arguments contained invalid JSON. Tool: {ToolName}; ProviderRequestId: {ProviderRequestId}",
-                    raw.Function.Name,
+                    "Groq tool_call arguments contained invalid JSON. ProviderRequestId: {ProviderRequestId}",
                     providerRequestId);
                 throw CreateInvalidResponseException();
             }
@@ -315,6 +311,20 @@ public sealed class GroqClient(
         CancellationToken cancellationToken)
     {
         var statusCode = (int)response.StatusCode;
+        if (response.StatusCode == HttpStatusCode.TooManyRequests)
+        {
+            var header = response.Headers.RetryAfter;
+            var delay = header?.Delta;
+            if (delay is null && header?.Date is { } date)
+                delay = date - DateTimeOffset.UtcNow;
+
+            throw new AiModelException(
+                "AI_RATE_LIMITED",
+                "Trợ lý AI đang bị giới hạn lượt sử dụng. Vui lòng thử lại sau.",
+                statusCode,
+                delay is { } value ? TimeSpan.FromSeconds(Math.Max(0, Math.Ceiling(value.TotalSeconds))) : null);
+        }
+
         GroqErrorDetail? providerError = null;
 
         if (response.StatusCode == HttpStatusCode.BadRequest)
@@ -336,8 +346,6 @@ public sealed class GroqClient(
         {
             HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden =>
                 ("AI_CONFIGURATION_ERROR", "Dịch vụ AI chưa được cấu hình đúng."),
-            (HttpStatusCode)429 =>
-                ("AI_RATE_LIMITED", "Dịch vụ AI đang quá tải hoặc đã vượt giới hạn sử dụng."),
             _ when statusCode >= 500 =>
                 ("AI_PROVIDER_UNAVAILABLE", "Dịch vụ AI đang tạm thời không khả dụng."),
             _ =>
@@ -345,10 +353,8 @@ public sealed class GroqClient(
         };
 
         logger.LogWarning(
-            "Groq request failed with status {StatusCode}. ProviderErrorType: {ProviderErrorType}; ProviderErrorCode: {ProviderErrorCode}; ProviderRequestId: {ProviderRequestId}",
+            "Groq request failed with status {StatusCode}. ProviderRequestId: {ProviderRequestId}",
             statusCode,
-            providerError?.Type,
-            providerError?.Code,
             providerRequestId);
         throw new AiModelException(code, safeMessage, 502);
     }
@@ -362,7 +368,7 @@ public sealed class GroqClient(
             var envelope = await response.Content.ReadFromJsonAsync<GroqErrorEnvelope>(cancellationToken);
             return envelope?.Error;
         }
-        catch
+        catch (Exception exception) when (exception is JsonException or HttpRequestException)
         {
             return null;
         }

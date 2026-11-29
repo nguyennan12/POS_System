@@ -6,6 +6,7 @@ using POS.Application.Abstractions.AI;
 using POS.Application.Abstractions.Auth;
 using POS.Application.Abstractions.Persistence;
 using POS.Application.UseCases.AI.Queries.AskAi;
+using POS.Application.UseCases.AI.Retrieval;
 using POS.Application.UseCases.AI.Tools.Common;
 using POS.Domain.Auditing;
 
@@ -161,7 +162,7 @@ public sealed class AiOrchestrationAndAuditTests
                 };
             });
 
-        var handler = new AskAiQueryHandler(modelClient, new AiToolRegistry(), executor);
+        var handler = CreateHandler(modelClient, executor);
 
         var result = await handler.Handle(
             new AskAiQuery("Coca 330ml còn bao nhiêu?", []),
@@ -171,7 +172,8 @@ public sealed class AiOrchestrationAndAuditTests
         result.Value.Should().Be("Coca 330ml hiện còn 36 lon tại cửa hàng.");
 
         capturedRequests.Should().HaveCount(3);
-        capturedRequests[0].Tools.Should().HaveCount(22);
+        capturedRequests[0].Tools!.Select(tool => tool.Name).Should().BeEquivalentTo(
+            [AiToolNames.SearchProducts, AiToolNames.GetInventory]);
 
         var finalTurnList = capturedRequests[2].Messages;
         finalTurnList.Should().HaveCount(5);
@@ -206,14 +208,18 @@ public sealed class AiOrchestrationAndAuditTests
                 return Task.FromResult(new AiToolResult(call.Id, call.Name, AiToolExecutionResult.EmptyList(), false));
             });
 
-        var handler = new AskAiQueryHandler(modelClient, new AiToolRegistry(), executor);
+        var handler = CreateHandler(modelClient, executor);
 
-        var result = await handler.Handle(new AskAiQuery("Lặp vô hạn", []), CancellationToken.None);
+        var result = await handler.Handle(new AskAiQuery("Tìm sản phẩm", []), CancellationToken.None);
 
         result.IsFailure.Should().BeTrue();
         result.Error.Code.Should().Be(AiToolErrors.AiToolLoopLimit);
         toolExecutionCount.Should().Be(3); // Chỉ thực thi tối đa 3 vòng; vòng thứ 4 bị chặn trước khi gọi tool
     }
+
+    private static AskAiQueryHandler CreateHandler(IAiModelClient modelClient, IAiToolExecutor executor) =>
+        new(modelClient, new AiToolRetriever(new AiToolRegistry(), new AiGuideRetriever()), executor,
+            NullLogger<AskAiQueryHandler>.Instance);
 
     private sealed class DelegateHandler(
         string name,

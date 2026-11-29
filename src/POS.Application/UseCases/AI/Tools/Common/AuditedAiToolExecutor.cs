@@ -32,6 +32,15 @@ public sealed class AuditedAiToolExecutor(
         return toolResult;
     }
 
+    public async Task<AiToolResult> RejectAsync(
+        AiToolCall call,
+        CancellationToken cancellationToken)
+    {
+        var result = await innerExecutor.RejectAsync(call, cancellationToken);
+        await TryWriteAuditAsync(result, 0, cancellationToken);
+        return result;
+    }
+
     private async Task TryWriteAuditAsync(
         AiToolResult toolResult,
         long durationMs,
@@ -59,10 +68,9 @@ public sealed class AuditedAiToolExecutor(
         {
             throw;
         }
-        catch (Exception exception)
+        catch (Exception)
         {
             logger.LogWarning(
-                exception,
                 "Failed to persist audit log for AI tool '{ToolName}'.",
                 toolResult.Name);
         }

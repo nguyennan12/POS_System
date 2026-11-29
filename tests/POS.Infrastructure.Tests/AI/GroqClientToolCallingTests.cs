@@ -1,4 +1,5 @@
 using System.Net;
+using System.Net.Http.Headers;
 using System.Text;
 using System.Text.Json;
 using FluentAssertions;
@@ -12,6 +13,38 @@ namespace POS.Infrastructure.Tests.AI;
 
 public sealed class GroqClientToolCallingTests
 {
+    [Theory]
+    [InlineData("seconds")]
+    [InlineData("date")]
+    [InlineData("missing")]
+    public async Task GenerateAsync_RateLimitPreservesRetryAfterAndDoesNotReplay(string retryAfter)
+    {
+        var requests = 0;
+        var client = CreateClient((_, _) =>
+        {
+            requests++;
+            var response = JsonResponse(HttpStatusCode.TooManyRequests, """{"error":{"message":"private provider body"}}""");
+            response.Headers.RetryAfter = retryAfter switch
+            {
+                "seconds" => new RetryConditionHeaderValue(TimeSpan.FromSeconds(20)),
+                "date" => new RetryConditionHeaderValue(DateTimeOffset.UtcNow.AddSeconds(20)),
+                _ => null
+            };
+            return response;
+        });
+
+        var exception = await Assert.ThrowsAsync<AiModelException>(() => client.GenerateAsync(
+            new AiGenerationRequest("System prompt", [AiConversationTurn.User("Xin chào")]), CancellationToken.None));
+        Assert.Equal(429, exception.StatusCode);
+        Assert.Equal("AI_RATE_LIMITED", exception.Code);
+        if (retryAfter == "missing")
+            Assert.Null(exception.RetryAfter);
+        else
+            Assert.InRange(exception.RetryAfter!.Value, TimeSpan.FromSeconds(18), TimeSpan.FromSeconds(20));
+        Assert.DoesNotContain("private provider body", exception.Message);
+        Assert.Equal(1, requests);
+    }
+
     [Fact]
     public async Task GenerateAsync_TextOnlyCompleted_OmitsToolsAndReturnsCompletedText()
     {
@@ -44,6 +77,8 @@ public sealed class GroqClientToolCallingTests
         response.Text.Should().Be("Xin chào! Tôi có thể hỗ trợ gì cho bạn?");
         response.ToolCalls.Should().BeEmpty();
         response.ProviderRequestId.Should().Be("chatcmpl-text-1");
+        response.InputTokens.Should().Be(25);
+        response.OutputTokens.Should().Be(12);
 
         using var reqDoc = JsonDocument.Parse(capturedRequestJson!);
         reqDoc.RootElement.TryGetProperty("tools", out _).Should().BeFalse();
@@ -115,11 +150,13 @@ public sealed class GroqClientToolCallingTests
             """);
         });
 
-        var tools = new AiToolRegistry().GetAvailableTools();
+        var tools = new AiToolRegistry().GetAvailableTools()
+            .Where(tool => tool.Name is AiToolNames.SearchProducts or AiToolNames.GetStockAlerts)
+            .ToArray();
 
-        // Lượt 1: gửi câu hỏi + 22 tools
+        const string question = "Coca 330ml còn bao nhiêu và kho có cảnh báo gì?";
         var firstResponse = await client.GenerateAsync(
-            new AiGenerationRequest("System", [AiConversationTurn.User("Coca 330ml còn bao nhiêu?")], tools),
+            new AiGenerationRequest("System", [AiConversationTurn.User(question)], tools),
             CancellationToken.None);
 
         firstResponse.Status.Should().Be(AiModelStatus.RequiresAction);
@@ -134,13 +171,15 @@ public sealed class GroqClientToolCallingTests
         using (var firstReqDoc = JsonDocument.Parse(requests[0]))
         {
             firstReqDoc.RootElement.GetProperty("tool_choice").GetString().Should().Be("auto");
-            firstReqDoc.RootElement.GetProperty("tools").GetArrayLength().Should().Be(22);
+            var offered = firstReqDoc.RootElement.GetProperty("tools").EnumerateArray()
+                .Select(tool => tool.GetProperty("function").GetProperty("name").GetString());
+            offered.Should().Equal(AiToolNames.SearchProducts, AiToolNames.GetStockAlerts);
         }
 
         // Lượt 2: gửi kèm assistant(tool_calls) + 2 message role="tool"
         var continuationMessages = new[]
         {
-            AiConversationTurn.User("Coca 330ml còn bao nhiêu?"),
+            AiConversationTurn.User(question),
             AiConversationTurn.AssistantToolCalls(firstResponse.Text, firstResponse.ToolCalls),
             AiConversationTurn.Tool("call_p1", "search_products", """{"success":true,"data":[{"qtyOnHand":48}],"resultCount":1}"""),
             AiConversationTurn.Tool("call_s1", "get_stock_alerts", """{"success":true,"data":[],"resultCount":0}""")
