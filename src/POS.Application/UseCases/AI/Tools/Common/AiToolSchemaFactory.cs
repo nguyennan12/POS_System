@@ -306,17 +306,25 @@ public static class AiToolSchemaFactory
         return schema;
     }
 
-    private static Dictionary<string, object?> StringProp(
+    private static Dictionary<string, object> StringProp(
         string description,
         int? minLength = null,
-        int? maxLength = null) =>
-        new()
+        int? maxLength = null)
+    {
+        var prop = new Dictionary<string, object>
         {
             ["type"] = "string",
-            ["description"] = description,
-            ["minLength"] = minLength,
-            ["maxLength"] = maxLength
+            ["description"] = description
         };
+
+        if (minLength.HasValue)
+            prop["minLength"] = minLength.Value;
+
+        if (maxLength.HasValue)
+            prop["maxLength"] = maxLength.Value;
+
+        return prop;
+    }
 
     private static Dictionary<string, object?> UuidProp(string description) =>
         new()

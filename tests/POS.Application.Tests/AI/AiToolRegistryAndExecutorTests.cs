@@ -71,6 +71,15 @@ public sealed class AiToolRegistryAndExecutorTests
             {
                 var propNames = props.EnumerateObject().Select(p => p.Name).ToArray();
                 propNames.Should().NotContain(["storeId", "employeeId", "role", "permission", "apiKey"]);
+                foreach (var prop in props.EnumerateObject())
+                {
+                    foreach (var schemaAttr in prop.Value.EnumerateObject())
+                    {
+                        schemaAttr.Value.ValueKind.Should().NotBe(
+                            JsonValueKind.Null,
+                            because: $"JSON Schema attribute '{tool.Name}.{prop.Name}.{schemaAttr.Name}' must not serialize as null");
+                    }
+                }
             }
         }
     }

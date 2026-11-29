@@ -52,7 +52,7 @@
 
                 <Border Grid.Row="1" Background="#FFFFF7ED" BorderBrush="#FFFED7AA"
                         BorderThickness="0,1,0,1" Padding="13,9">
-                    <TextBlock Text="Đang hỗ trợ kiến thức chung. Tra cứu và thao tác POS chưa bật; không gửi mật khẩu, mã PIN hoặc dữ liệu nhạy cảm."
+                    <TextBlock Text="Hỗ trợ tra cứu dữ liệu chi nhánh hiện tại theo quyền đăng nhập (chỉ đọc). Không gửi mật khẩu hoặc mã PIN."
                                FontSize="11" Foreground="#FF9A3412" TextWrapping="Wrap"/>
                 </Border>
 

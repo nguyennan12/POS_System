@@ -315,11 +315,12 @@ public sealed class GroqClient(
         CancellationToken cancellationToken)
     {
         var statusCode = (int)response.StatusCode;
+        GroqErrorDetail? providerError = null;
 
         if (response.StatusCode == HttpStatusCode.BadRequest)
         {
-            var providerErrorCode = await TryReadErrorCodeAsync(response, cancellationToken);
-            if (string.Equals(providerErrorCode, "tool_use_failed", StringComparison.OrdinalIgnoreCase))
+            providerError = await TryReadErrorDetailAsync(response, cancellationToken);
+            if (string.Equals(providerError?.Code, "tool_use_failed", StringComparison.OrdinalIgnoreCase))
             {
                 logger.LogWarning(
                     "Groq tool generation failed with code tool_use_failed. ProviderRequestId: {ProviderRequestId}",
@@ -344,20 +345,22 @@ public sealed class GroqClient(
         };
 
         logger.LogWarning(
-            "Groq request failed with status {StatusCode}. ProviderRequestId: {ProviderRequestId}",
+            "Groq request failed with status {StatusCode}. ProviderErrorType: {ProviderErrorType}; ProviderErrorCode: {ProviderErrorCode}; ProviderRequestId: {ProviderRequestId}",
             statusCode,
+            providerError?.Type,
+            providerError?.Code,
             providerRequestId);
         throw new AiModelException(code, safeMessage, 502);
     }
 
-    private static async Task<string?> TryReadErrorCodeAsync(
+    private static async Task<GroqErrorDetail?> TryReadErrorDetailAsync(
         HttpResponseMessage response,
         CancellationToken cancellationToken)
     {
         try
         {
             var envelope = await response.Content.ReadFromJsonAsync<GroqErrorEnvelope>(cancellationToken);
-            return envelope?.Error?.Code;
+            return envelope?.Error;
         }
         catch
         {
