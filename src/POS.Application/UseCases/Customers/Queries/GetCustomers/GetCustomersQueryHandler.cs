@@ -19,7 +19,8 @@ public class GetCustomersQueryHandler(ICustomerRepository customerRepository)
             request.PageNumber,
             request.PageSize,
             cancellationToken,
-            request.ScopedStoreId);
+            request.ScopedStoreId,
+            request.PhoneSuffix);
 
         var dtoList = items.Select(item => new CustomerDto(
             Id: item.Customer.Id,

@@ -39,7 +39,6 @@ public sealed record OrderDetailToolDto(
     decimal GrandTotal,
     Guid? CustomerId,
     string? CustomerName,
-    string? Note,
     DateTimeOffset CreatedAt,
     DateTimeOffset? PaidAt,
     IReadOnlyList<OrderItemToolDto> Items,
@@ -80,7 +79,6 @@ public sealed class GetOrderDetailToolHandler(ISender sender) : IAiToolHandler
             GrandTotal: order.GrandTotal,
             CustomerId: order.CustomerId,
             CustomerName: order.CustomerName,
-            Note: order.Note,
             CreatedAt: order.CreatedAt,
             PaidAt: order.PaidAt,
             Items: order.Items

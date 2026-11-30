@@ -54,8 +54,11 @@ public sealed class OperationalAiToolTests
 
         Assert.True(result.Success);
         var item = Assert.Single(JsonSerializer.SerializeToElement(result.Data).EnumerateArray());
-        Assert.Equal(new[] { "CustomerId", "FullName", "Phone", "MemberTierName", "PointsBalance" },
-            item.EnumerateObject().Select(property => property.Name));
+        Assert.Equal(customer.Id, item.GetProperty("CustomerId").GetGuid());
+        Assert.Equal(customer.Name, item.GetProperty("FullName").GetString());
+        Assert.Equal(JsonValueKind.Null, item.GetProperty("PhoneSuffix").ValueKind);
+        Assert.DoesNotContain(customer.Phone, item.GetRawText(), StringComparison.Ordinal);
+        Assert.Equal(1, result.TotalCount);
         await repository.Received(1)
             .GetPagedAsync("090", null, null, null, 1, 10, Arg.Any<CancellationToken>(), host.StoreId);
     }

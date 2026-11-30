@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
+using System.Text.Encodings.Web;
 using System.Text.Json;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
@@ -14,6 +15,11 @@ public sealed class GroqClient(
     IOptions<GroqOptions> options,
     ILogger<GroqClient> logger) : IAiModelClient
 {
+    private static readonly JsonSerializerOptions RequestJson = new(JsonSerializerDefaults.Web)
+    {
+        Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping
+    };
+
     private readonly GroqOptions _options = options.Value;
 
     public async Task<AiGenerationResponse> GenerateAsync(
@@ -42,7 +48,7 @@ public sealed class GroqClient(
 
         using var message = new HttpRequestMessage(HttpMethod.Post, "chat/completions")
         {
-            Content = JsonContent.Create(body)
+            Content = JsonContent.Create(body, options: RequestJson)
         };
         message.Headers.Authorization = new AuthenticationHeaderValue("Bearer", _options.ApiKey);
         message.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));

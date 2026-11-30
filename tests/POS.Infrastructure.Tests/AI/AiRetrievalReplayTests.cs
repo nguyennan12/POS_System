@@ -79,7 +79,7 @@ public sealed class AiRetrievalReplayTests(ITestOutputHelper output)
                     NullLogger<AskAiQueryHandler>.Instance);
                 var result = await handler.Handle(new AskAiQuery(scenario.Question, scenario.History ?? []), CancellationToken.None);
                 var covered = scenario.Required.All(wire.Offered[0].Contains);
-                var correct = result.IsSuccess && result.Value == scenario.Expected &&
+                var correct = result.IsSuccess && result.Value!.Reply == scenario.Expected &&
                     executor.Executed.SequenceEqual(scenario.Steps.SelectMany(step => step));
                 Assert.True(covered, $"{scenario.Question}: offered {string.Join(", ", wire.Offered[0])}");
                 Assert.True(correct, scenario.Question);
@@ -107,7 +107,30 @@ public sealed class AiRetrievalReplayTests(ITestOutputHelper output)
         var handler = new AskAiQueryHandler(new UnexpectedModel(), new AiToolRetriever(new AiToolRegistry(), new AiGuideRetriever()),
             new FixtureExecutor(new Scenario(question, [], [])), NullLogger<AskAiQueryHandler>.Instance);
         var result = await handler.Handle(new AskAiQuery(question, []), CancellationToken.None);
-        Assert.StartsWith(expected, result.Value);
+        Assert.StartsWith(expected, result.Value!.Reply);
+    }
+
+    [Fact]
+    public async Task LeadFollowUpReachesGroqWithTheCustomerAndOriginalOrderGoal()
+    {
+        const string question = "Cho xem đơn của khách Trần Hoàng Nam có những mặt hàng gì và đã thanh toán bằng phương thức nào?";
+        const string clarification = "Bạn có số điện thoại của khách không?";
+        const string followUp = "kh có, tra theo tên đi";
+        using var wire = new Replay(new Scenario(followUp, [SearchCustomers], [[SearchCustomers]]));
+        using var http = new HttpClient(wire) { BaseAddress = new Uri("https://groq.test/") };
+        var model = new GroqClient(http, Options.Create(new GroqOptions
+        {
+            Enabled = true, ApiKey = "test-key", Model = "test-model"
+        }), NullLogger<GroqClient>.Instance);
+        var handler = new AskAiQueryHandler(model, new AiToolRetriever(new AiToolRegistry(), new AiGuideRetriever()),
+            new FixtureExecutor(new Scenario(followUp, [SearchCustomers], [[SearchCustomers]])),
+            NullLogger<AskAiQueryHandler>.Instance);
+
+        await handler.Handle(new AskAiQuery(followUp,
+            [AiConversationTurn.User(question), AiConversationTurn.Assistant(clarification)]), CancellationToken.None);
+
+        Assert.NotEmpty(wire.Offered);
+        Assert.Contains(SearchCustomers, wire.Offered[0]);
     }
 
     private sealed record Scenario(string Question, string[] Required, string[][] Steps,
@@ -177,8 +200,9 @@ public sealed class AiRetrievalReplayTests(ITestOutputHelper output)
                 Assert.DoesNotContain("Trích đoạn hướng dẫn POS:", messages[0].GetProperty("content").GetString());
             if (scenario.History is not null)
             {
-                Assert.Equal(scenario.History[2].Content, messages[1].GetProperty("content").GetString());
-                Assert.DoesNotContain("Hôm qua doanh số", messages.GetRawText());
+                Assert.Equal(scenario.History.Select(turn => turn.Content),
+                    messages.EnumerateArray().Skip(1).Take(scenario.History.Length)
+                        .Select(turn => turn.GetProperty("content").GetString()));
             }
 
             if (step > 0)

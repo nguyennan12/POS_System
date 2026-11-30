@@ -14,4 +14,5 @@ public record GetCustomersQuery(
 {
     public string RequiredPermission => "customers:read";
     internal Guid? ScopedStoreId { get; init; }
+    internal string? PhoneSuffix { get; init; }
 }

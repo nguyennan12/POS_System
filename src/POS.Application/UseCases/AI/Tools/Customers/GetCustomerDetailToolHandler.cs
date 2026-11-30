@@ -36,7 +36,6 @@ public sealed class GetCustomerDetailToolHandler(ISender sender, IStoreAccessPol
         {
             CustomerId = customer.Id,
             FullName = customer.Name,
-            customer.Phone,
             customer.MemberTierName,
             customer.PointsBalance,
             customer.IsActive

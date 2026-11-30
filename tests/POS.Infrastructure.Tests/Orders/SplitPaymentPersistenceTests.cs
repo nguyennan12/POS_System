@@ -523,8 +523,11 @@ public class SplitPaymentPersistenceTests
             DateTimeOffset? to,
             int pageNumber,
             int pageSize,
-            CancellationToken cancellationToken = default) =>
-            inner.GetPagedByScopeAsync(storeId, createdByEmployeeId, status, from, to, pageNumber, pageSize, cancellationToken);
+            CancellationToken cancellationToken = default,
+            Guid? customerId = null,
+            string? orderCode = null) =>
+            inner.GetPagedByScopeAsync(storeId, createdByEmployeeId, status, from, to, pageNumber, pageSize,
+                cancellationToken, customerId, orderCode);
         public Task AddAsync(Order order, CancellationToken cancellationToken = default) => inner.AddAsync(order, cancellationToken);
         public Task AddPaymentsAsync(IEnumerable<Payment> payments, CancellationToken cancellationToken = default) => inner.AddPaymentsAsync(payments, cancellationToken);
         public void Update(Order order) => inner.Update(order);

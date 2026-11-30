@@ -8,8 +8,6 @@ namespace POS.Application.UseCases.AI.Retrieval;
 public sealed partial class AiToolRetriever(IAiToolRegistry registry, AiGuideRetriever guides)
 {
     internal const int MaxTools = 8;
-    private const int MaxHistoryTurns = 4;
-    private const int MaxHistoryTurnLength = 800;
 
     // Phrases are stored in the same unaccented form as normalized queries.
     // Strong phrases identify an intent. Single words are reserved for distinctive terms.
@@ -42,12 +40,12 @@ public sealed partial class AiToolRetriever(IAiToolRegistry registry, AiGuideRet
     private readonly IReadOnlyDictionary<string, AiToolDefinition> _definitions =
         registry.GetAvailableTools().ToDictionary(tool => tool.Name, StringComparer.Ordinal);
 
-    internal AiRetrievalResult Retrieve(string message, IReadOnlyList<AiConversationTurn> history)
+    internal AiRetrievalResult Retrieve(string message, IReadOnlyList<AiConversationTurn> history, string? summary)
     {
         var normalized = Normalize(message);
         var padded = $" {normalized} ";
         if (IsGreeting(normalized))
-            return new([], [], "", IsGreeting: true, IsGuidance: false, ExpandInventory: false);
+            return new([], "", IsGreeting: true, IsGuidance: false, ExpandInventory: false, CustomerOrderLookup: false);
 
         var clauses = ClauseSeparator().Split(message)
             .Select(clause => $" {Normalize(clause)} ").ToArray();
@@ -55,44 +53,44 @@ public sealed partial class AiToolRetriever(IAiToolRegistry registry, AiGuideRet
         var ranked = Rank(clauses.Except(guidance)).ToList();
         var containsId = Identifier().IsMatch(message);
 
-        var context = Array.Empty<AiConversationTurn>();
-        if (IsFollowUp(padded, ranked.Count == 0, containsId) ||
-            (ranked.Count == 0 && guidance.Length == 0 && AnswersClarification(padded, history)))
+        var goal = padded;
+        var followUp = IsFollowUp(padded, ranked.Count == 0, containsId)
+            || (guidance.Length == 0 && AnswersClarification(padded, history, ranked.Count == 0));
+        if (followUp && (history.Count > 0 || !string.IsNullOrWhiteSpace(summary)))
         {
             var subjects = ranked.Select(intent => Subject(intent.Name)).Where(subject => subject is not null).ToHashSet();
             if (MatchesAny(padded, "loai lon", "loai chai", "loai hop", "con loai"))
                 subjects.Add(SearchProducts);
+            if (MatchesAny(padded, "duoi so", "duoi dien thoai", "so cuoi", "theo ten", "bang ten", "khach nay", "khach do", "khach ay"))
+                subjects.Add(SearchCustomers);
+            if (MatchesAny(padded, "don nay", "don do", "don tren", "phuong thuc thanh toan"))
+                subjects.Add(ListOrders);
 
-            var previousUser = history.Select((turn, index) => (turn, index))
-                .TakeLast(MaxHistoryTurns)
-                .Where(item => item.turn.Role == "user")
-                .Reverse();
-            foreach (var (turn, index) in previousUser)
+            var previousRequests = history.Where(turn => turn.Role == "user").Reverse().Select(turn => turn.Content);
+            foreach (var request in previousRequests.Append(summary))
             {
-                var previousText = $" {Normalize(turn.Content ?? "")} ";
-                if (guides.IsGuidance(previousText))
+                var previousText = $" {Normalize(request ?? "")} ";
+                var priorClauses = ClauseSeparator().Split(request ?? "")
+                    .Select(clause => $" {Normalize(clause)} ").Where(clause => !guides.IsGuidance(clause));
+                var previous = Rank(priorClauses).ToArray();
+                if (previous.Length == 0 ||
+                    (subjects.Count > 0 && !previous.Any(intent => subjects.Contains(Subject(intent.Name)))))
                     continue;
 
-                var previous = Rank([previousText])
-                    .Where(intent => subjects.Count == 0 || subjects.Contains(Subject(intent.Name))).ToArray();
-                if (previous.Length == 0)
-                    continue;
-
-                context = history.Skip(index).Take(2)
-                    .TakeWhile((item, position) => position == 0 || item.Role == "assistant")
-                    .Select(item => item.Content is { Length: > MaxHistoryTurnLength } content
-                        ? item with { Content = content[..MaxHistoryTurnLength] }
-                        : item)
-                    .ToArray();
-                if (ranked.Count == 0 && guidance.Length == 0)
-                    ranked.AddRange(previous);
+                goal += previousText;
+                if (guidance.Length == 0 && (ranked.Count == 0 || IsCustomerOrderLookup(previousText)))
+                    ranked.AddRange(previous.Where(intent => subjects.Count == 0 ||
+                        subjects.Contains(Subject(intent.Name)) || IsCustomerOrderLookup(previousText)));
                 break;
             }
         }
 
         var directId = containsId && clauses.Count(clause => !string.IsNullOrWhiteSpace(clause)) == 1;
+        var customerOrderLookup = !directId && IsCustomerOrderLookup(goal);
         var selected = ranked.Select(intent => intent.Name)
             .Concat(ranked.Where(intent => intent.Lookup is not null && !directId).Select(intent => intent.Lookup!))
+            .Where(name => !customerOrderLookup || name is not (ListOrders or GetOrderDetail or SearchInvoices or GetInvoiceDetail))
+            .Concat(customerOrderLookup ? new[] { SearchCustomers } : [])
             .Distinct(StringComparer.Ordinal)
             .Where(_definitions.ContainsKey)
             .Take(MaxTools)
@@ -102,11 +100,22 @@ public sealed partial class AiToolRetriever(IAiToolRegistry registry, AiGuideRet
         // Availability can usually be answered by search_products alone. Allow the dedicated
         // inventory lookup on the next round if the search resolves a single SKU.
         var expandInventory = clauses.Except(guidance).Any(clause => MatchesAny(clause, "co hang", "con hang"));
-        return new(selected, context, guides.Retrieve(guidance), IsGreeting: false,
-            IsGuidance: guidance.Length > 0, ExpandInventory: expandInventory);
+        return new(selected, guides.Retrieve(guidance), IsGreeting: false,
+            IsGuidance: guidance.Length > 0, ExpandInventory: expandInventory, CustomerOrderLookup: customerOrderLookup,
+            OrderDetail: ranked.Any(intent => intent.Name == GetOrderDetail) || MatchesAny(goal, "thanh toan", "tra tien"),
+            InvoiceSearch: ranked.Any(intent => intent.Name is SearchInvoices or GetInvoiceDetail),
+            InvoiceDetail: ranked.Any(intent => intent.Name == GetInvoiceDetail),
+            ItemsAndPaymentMethodsOnly: MatchesAny(goal, "phuong thuc thanh toan", "thanh toan bang", "tra bang") &&
+                !MatchesAny(goal, "bao nhieu tien", "so tien", "gia", "giam gia", "thue", "phu phi", "tong tien",
+                    "tong cong", "thanh tien", "chi tiet don", "tra lai", "tra thua",
+                    "khi nao", "thoi diem", "luc may", "thanh toan luc"));
     }
 
     internal AiToolDefinition? Find(string name) => _definitions.GetValueOrDefault(name);
+
+    private static bool IsCustomerOrderLookup(string text) =>
+        MatchesAny(text, "don", "order", "hoa don", "bill", "bien lai")
+        && MatchesAny(text, "khach", "thanh vien", "nguoi mua");
 
     private static IEnumerable<Intent> Rank(IEnumerable<string> clauses)
     {
@@ -149,6 +158,9 @@ public sealed partial class AiToolRetriever(IAiToolRegistry registry, AiGuideRet
                 GetProductPromotions when promotion && product && !order && !voucher => Math.Max(score, 4),
                 ListActivePromotions when order || voucher || (product && !store) => 0,
                 SearchCustomers when invoice => 0,
+                SearchCustomers when order && MatchesAny(clause, "khach", "thanh vien", "nguoi mua") => Math.Max(score, 4),
+                GetOrderDetail when order && !invoice &&
+                    MatchesAny(clause, "phuong thuc thanh toan", "thanh toan bang", "tra bang") => Math.Max(score, 4),
                 _ => score
             };
 
@@ -187,21 +199,27 @@ public sealed partial class AiToolRetriever(IAiToolRegistry registry, AiGuideRet
     private static bool IsFollowUp(string padded, bool hasNoIntent, bool containsId) =>
         MatchesAny(padded, "thi sao", "vua roi", "luc nay", "loai lon", "loai chai", "loai hop",
             "cai nay", "cai do", "san pham nay", "don nay", "don do", "don tren", "ma tren",
-            "khach nay", "khach do", "khach ay", "nguoi do", "con loai", "voucher do", "voucher nay") ||
+            "khach nay", "khach do", "khach ay", "nguoi do", "con loai", "voucher do", "voucher nay",
+            "theo ten", "bang ten", "duoi so", "duoi dien thoai", "so cuoi", "ten do", "ten tren", "phuong thuc thanh toan nao") ||
         (hasNoIntent && padded.Length <= 80 &&
          (padded.StartsWith(" con ", StringComparison.Ordinal) || padded.StartsWith(" loai ", StringComparison.Ordinal) ||
           padded is " lon " or " chai " or " hop " or " goi " ||
           containsId || ShortCode().IsMatch(padded)));
 
-    private static bool AnswersClarification(string padded, IReadOnlyList<AiConversationTurn> history)
+    private static bool AnswersClarification(string padded, IReadOnlyList<AiConversationTurn> history, bool hasNoIntent)
     {
         if (padded.Length > 80 || padded.Count(character => character == ' ') > 9 ||
             history.LastOrDefault() is not { Role: "assistant", Content: { } text } || !text.Contains('?'))
             return false;
 
         var question = $" {Normalize(text)} ";
-        return MatchesAny(question, "ban hoi", "ban can", "ban muon", "cho toi", "vui long", "ban chon", "ban co the") &&
-            MatchesAny(question, "ma", "sku", "so dien thoai", "ten", "loai", "khach", "don", "voucher", "hoa don");
+        if (hasNoIntent)
+            return MatchesAny(question, "ma", "sku", "so dien thoai", "sdt", "so cuoi", "ten", "loai",
+                "khach", "don", "voucher", "hoa don");
+
+        return MatchesAny(question, "don", "hoa don") &&
+            MatchesAny(padded, "hom nay", "hom qua", "ngay", "luc", "gio", "buoi sang", "buoi chieu", "ma don") &&
+            !MatchesAny(padded, "khach", "nguoi mua", "doanh thu", "doanh so");
     }
 
     [GeneratedRegex(@"[?!;\r\n]+|(?<!\w)(?:và|va|đồng thời|dong thoi|kèm theo|kem theo)(?!\w)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
@@ -210,7 +228,7 @@ public sealed partial class AiToolRetriever(IAiToolRegistry registry, AiGuideRet
     [GeneratedRegex(@"(?<![\da-f])[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}(?![\da-f])", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex Identifier();
 
-    [GeneratedRegex(@"^ (?:\d{8,15}|[a-z]{1,8} \d{1,12}|[a-z]{1,8}\d{1,12}) $", RegexOptions.CultureInvariant)]
+    [GeneratedRegex(@"^ (?:\d{8,15}|[a-f0-9]{8}|[a-z]{1,8} \d{1,12}|[a-z]{1,8}\d{1,12}) $", RegexOptions.CultureInvariant)]
     private static partial Regex ShortCode();
 
     [GeneratedRegex(@"^ (?!(?:co|hom nay|hien tai|cua hang|chi nhanh|dang|pos|shop) )\S+(?: \S+){0,5} (?:co|con) (?:khuyen mai|uu dai) ", RegexOptions.CultureInvariant)]
@@ -221,8 +239,12 @@ public sealed partial class AiToolRetriever(IAiToolRegistry registry, AiGuideRet
 
 internal sealed record AiRetrievalResult(
     IReadOnlyList<AiToolDefinition> Tools,
-    IReadOnlyList<AiConversationTurn> History,
     string Guide,
     bool IsGreeting,
     bool IsGuidance,
-    bool ExpandInventory);
+    bool ExpandInventory,
+    bool CustomerOrderLookup,
+    bool OrderDetail = false,
+    bool InvoiceSearch = false,
+    bool InvoiceDetail = false,
+    bool ItemsAndPaymentMethodsOnly = false);

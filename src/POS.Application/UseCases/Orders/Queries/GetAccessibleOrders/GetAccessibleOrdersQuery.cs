@@ -12,7 +12,9 @@ public sealed record GetAccessibleOrdersQuery(
     OrderStatus? Status,
     DateTimeOffset? From,
     DateTimeOffset? To,
-    int Limit = 20) : IQuery<PagedResponse<OrderSummaryDto>>;
+    int Limit = 20,
+    Guid? CustomerId = null,
+    string? OrderCode = null) : IQuery<PagedResponse<OrderSummaryDto>>;
 
 public sealed class GetAccessibleOrdersQueryHandler(
     IOrderReadAccessPolicy orderReadAccessPolicy,
@@ -41,7 +43,9 @@ public sealed class GetAccessibleOrdersQueryHandler(
             to: query.To,
             pageNumber: 1,
             pageSize: limit,
-            cancellationToken: cancellationToken);
+            cancellationToken: cancellationToken,
+            customerId: query.CustomerId,
+            orderCode: query.OrderCode);
 
         return Result<PagedResponse<OrderSummaryDto>>.Success(
             new PagedResponse<OrderSummaryDto>(items, 1, limit, total));

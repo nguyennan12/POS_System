@@ -30,7 +30,19 @@ public sealed class GetCurrentShiftToolHandler(ISender sender, IStoreAccessPolic
             OwnShiftOnly = true
         }, cancellationToken);
         if (result.IsSuccess)
-            return AiToolExecutionResult.Ok(new { IsOpen = true, Shift = result.Value }, 1);
+        {
+            var shift = result.Value!;
+            return AiToolExecutionResult.Ok(new
+            {
+                IsOpen = true,
+                Shift = new
+                {
+                    shift.ShiftId, shift.RegisterId, shift.RegisterName, shift.OpenedAt, shift.OpeningCash,
+                    shift.TotalCashSales, shift.TotalCardSales, shift.TotalQrSales, shift.TotalRefunds,
+                    shift.ExpectedCash, shift.OrderCount
+                }
+            }, 1);
+        }
 
         return result.Error == ShiftErrors.NotFound
             ? AiToolExecutionResult.Ok(new { IsOpen = false }, 0)

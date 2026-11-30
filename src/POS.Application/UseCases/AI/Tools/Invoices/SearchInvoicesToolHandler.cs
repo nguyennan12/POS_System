@@ -76,6 +76,6 @@ public sealed class SearchInvoicesToolHandler(
                 IssuedAt: inv.IssuedAt))
             .ToArray();
 
-        return AiToolExecutionResult.Ok(safeItems, safeItems.Length);
+        return AiToolExecutionResult.Ok(safeItems, safeItems.Length) with { TotalCount = result.Value.TotalCount };
     }
 }

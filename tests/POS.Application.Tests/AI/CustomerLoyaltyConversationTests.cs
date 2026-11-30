@@ -58,7 +58,7 @@ public sealed class CustomerLoyaltyConversationTests
         using var scope = provider.CreateScope();
 
         var result = await scope.ServiceProvider.GetRequiredService<ISender>().Send(new AskAiQuery("Khách có bao nhiêu điểm?", []));
-        Assert.Equal("Khách có 15 điểm.", result.Value);
+        Assert.Equal("Khách có 15 điểm.", result.Value!.Reply);
         await ai.Received(3).GenerateAsync(Arg.Any<AiGenerationRequest>(), Arg.Any<CancellationToken>());
     }
 }

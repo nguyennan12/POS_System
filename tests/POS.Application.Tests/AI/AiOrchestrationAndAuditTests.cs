@@ -169,7 +169,7 @@ public sealed class AiOrchestrationAndAuditTests
             CancellationToken.None);
 
         result.IsSuccess.Should().BeTrue();
-        result.Value.Should().Be("Coca 330ml hiện còn 36 lon tại cửa hàng.");
+        result.Value!.Reply.Should().Be("Coca 330ml hiện còn 36 lon tại cửa hàng.");
 
         capturedRequests.Should().HaveCount(3);
         capturedRequests[0].Tools!.Select(tool => tool.Name).Should().BeEquivalentTo(

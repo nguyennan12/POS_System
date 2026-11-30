@@ -75,7 +75,8 @@ public class CustomerRepository(AppDbContext context) : ICustomerRepository
         int pageNumber,
         int pageSize,
         CancellationToken cancellationToken = default,
-        Guid? storeId = null)
+        Guid? storeId = null,
+        string? phoneSuffix = null)
     {
         var baseQuery = context.Customers.AsNoTracking().Include(c => c.MemberTier).AsQueryable();
 
@@ -91,6 +92,9 @@ public class CustomerRepository(AppDbContext context) : ICustomerRepository
             var p = phone.Trim();
             baseQuery = baseQuery.Where(c => c.Phone.Contains(p));
         }
+
+        if (!string.IsNullOrWhiteSpace(phoneSuffix))
+            baseQuery = baseQuery.Where(c => c.Phone.EndsWith(phoneSuffix));
 
         if (!string.IsNullOrWhiteSpace(name))
         {

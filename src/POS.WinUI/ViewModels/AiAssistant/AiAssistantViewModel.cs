@@ -1,5 +1,8 @@
 using System.Net.Http;
 using System.Collections.ObjectModel;
+using System.IO;
+using System.Security.Cryptography;
+using System.Text.Json;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using POS.Contracts.V1.Chatbot;
@@ -13,8 +16,10 @@ namespace POS.WinUI.ViewModels.AiAssistant;
 public sealed partial class AiAssistantViewModel : ManagementTabViewModelBase
 {
     private readonly AiAssistantApiClient _apiClient;
-    private readonly SessionService _sessionService;
-    private long _conversationVersion;
+    private readonly AiChatHistoryStore _historyStore;
+    private AiChatHistory _history = AiChatHistory.Empty();
+    private AiChatScope? _scope;
+    private CancellationTokenSource? _request;
     private DateTimeOffset? _retryAt;
 
     public override string TabId => "AiAssistant";
@@ -38,13 +43,13 @@ public sealed partial class AiAssistantViewModel : ManagementTabViewModelBase
 
     public bool CanSend => !IsSending && !string.IsNullOrWhiteSpace(MessageDraft);
 
-    public AiAssistantViewModel(AiAssistantApiClient apiClient, SessionService sessionService)
+    public AiAssistantViewModel(AiAssistantApiClient apiClient, SessionService sessionService, AiChatHistoryStore historyStore)
         : base(sessionService)
     {
         _apiClient = apiClient;
-        _sessionService = sessionService;
-        _sessionService.SessionChanged += OnSessionChanged;
-        AddWelcomeMessage();
+        _historyStore = historyStore;
+        SessionService.SessionChanged += RestoreConversation;
+        RestoreConversation();
     }
 
     partial void OnMessageDraftChanged(string value) => SendMessageCommand.NotifyCanExecuteChanged();
@@ -54,62 +59,96 @@ public sealed partial class AiAssistantViewModel : ManagementTabViewModelBase
     [RelayCommand(CanExecute = nameof(CanSend))]
     private async Task SendMessageAsync()
     {
-        if (ShowRateLimitWait())
+        if (!CanSend || ShowRateLimitWait())
             return;
 
         var message = MessageDraft.Trim();
-        if (message.Length == 0) return;
+        await SendExchangeAsync(new AiChatExchange(Guid.NewGuid(), message, DateTimeOffset.UtcNow));
+    }
 
-        var conversationVersion = _conversationVersion;
-
-        var history = Messages
-            .Where(item => item.IncludeInHistory)
-            .TakeLast(20)
-            .Select(item => new AiChatTurnRequest(item.IsUser ? "user" : "assistant", item.Content))
+    private async Task SendExchangeAsync(AiChatExchange exchange)
+    {
+        var history = _history.Exchanges
+            .Where(item => item.Reply is not null)
+            .SelectMany(item => new[] { CreateTurn("user", item.Prompt), CreateTurn("assistant", item.Reply!) })
+            .Skip(_history.SummarizedHistoryCount)
             .ToArray();
 
         MessageDraft = string.Empty;
         StatusMessage = "";
-        AddMessage(message, isUser: true);
+        _history.Exchanges.Add(exchange);
+        AddUserMessage(exchange);
+        PersistConversation();
+        using var request = new CancellationTokenSource();
+        _request = request;
         IsSending = true;
 
         try
         {
-            var response = await _apiClient.AskAsync(new AskAiRequest(message, history));
-            if (conversationVersion == _conversationVersion)
-                AddMessage(response.Reply, isUser: false);
+            var response = await _apiClient.AskAsync(new AskAiRequest(exchange.Prompt, history, _history.Summary), request.Token);
+            if (_request != request)
+                return;
+
+            var completed = exchange with { Reply = response.Reply, RepliedAt = response.CreatedAt };
+            _history.Exchanges[^1] = completed;
+            if (response.SummarizedHistoryCount >= 0 && response.SummarizedHistoryCount <= history.Length &&
+                (response.SummarizedHistoryCount == 0 || !string.IsNullOrWhiteSpace(response.Summary)))
+            {
+                _history = _history with
+                {
+                    Summary = response.Summary ?? _history.Summary,
+                    SummarizedHistoryCount = _history.SummarizedHistoryCount + response.SummarizedHistoryCount
+                };
+            }
+            AddReplyMessage(completed);
+            PersistConversation();
         }
         catch (AiRateLimitException exception)
         {
-            _retryAt = exception.RetryAt;
-            if (conversationVersion == _conversationVersion)
-                AddErrorMessage(GetRateLimitMessage(), message);
+            if (_request == request)
+            {
+                _retryAt = exception.RetryAt;
+                AddErrorMessage(GetRateLimitMessage(), exchange);
+            }
         }
         catch (Exception exception)
         {
-            if (conversationVersion == _conversationVersion)
-            {
-                AddErrorMessage(GetFriendlyError(exception), message);
-            }
+            if (_request == request)
+                AddErrorMessage(GetFriendlyError(exception), exchange);
         }
         finally
         {
-            if (conversationVersion == _conversationVersion)
+            if (_request == request)
+            {
+                _request = null;
                 IsSending = false;
+            }
         }
+    }
+
+    private static AiChatTurnRequest CreateTurn(string role, string content)
+    {
+        const int apiMessageLimit = 4000;
+        if (content.Length <= apiMessageLimit)
+            return new(role, content);
+
+        var length = char.IsHighSurrogate(content[apiMessageLimit - 1]) ? apiMessageLimit - 1 : apiMessageLimit;
+        return new(role, content[..length]);
     }
 
     [RelayCommand]
     private void ClearConversation()
     {
-        _conversationVersion++;
+        CancelRequest();
+        _history = AiChatHistory.Empty();
         Messages.Clear();
+        MessageDraft = string.Empty;
         StatusMessage = "";
-        IsSending = false;
         Messages.Add(new AiChatMessageItem(
             "Cuộc trò chuyện đã được làm mới. Bạn muốn hỏi gì?",
             false,
             DateTime.Now.ToString("HH:mm")));
+        PersistConversation();
     }
 
     [RelayCommand]
@@ -121,37 +160,91 @@ public sealed partial class AiAssistantViewModel : ManagementTabViewModelBase
     [RelayCommand]
     private async Task RetryMessageAsync(AiChatMessageItem? errorMessage)
     {
-        if (IsSending || errorMessage is not { IsError: true, RetryPrompt: { Length: > 0 } prompt })
+        if (IsSending || errorMessage is not { IsError: true, ExchangeId: { } id } || !Messages.Contains(errorMessage))
             return;
 
         if (ShowRateLimitWait())
             return;
 
-        var errorIndex = Messages.IndexOf(errorMessage);
-        if (errorIndex < 0)
+        var exchange = _history.Exchanges.Find(item => item.Id == id && item.Reply is null);
+        if (exchange is null)
             return;
 
-        Messages.RemoveAt(errorIndex);
-        if (errorIndex > 0 && Messages[errorIndex - 1] is { IsUser: true } previousUser
-                            && string.Equals(previousUser.Content, prompt, StringComparison.Ordinal))
-        {
-            Messages.RemoveAt(errorIndex - 1);
-        }
-
-        MessageDraft = prompt;
-        await SendMessageAsync();
+        _history.Exchanges.Remove(exchange);
+        Messages.Remove(errorMessage);
+        Messages.Remove(Messages.Single(item => item.IsUser && item.ExchangeId == id));
+        await SendExchangeAsync(exchange);
     }
 
-    private void OnSessionChanged()
+    protected override void OnStoreChanged(string storeId, string? storeName)
     {
-        _conversationVersion++;
+        if (GetScope() != _scope)
+            RestoreConversation();
+    }
+
+    private AiChatScope? GetScope() =>
+        SessionService.IsLoggedIn && Guid.TryParse(SessionService.EmployeeId, out var employeeId) &&
+        employeeId != Guid.Empty && Guid.TryParse(SessionService.EffectiveStoreId, out var storeId) && storeId != Guid.Empty
+            ? new AiChatScope(employeeId, storeId) : null;
+
+    private void RestoreConversation()
+    {
+        CancelRequest();
+        _retryAt = null;
+        _scope = GetScope();
+        _history = AiChatHistory.Empty();
         IsChatOpen = false;
         MessageDraft = string.Empty;
         StatusMessage = "";
-        IsSending = false;
         Messages.Clear();
         AddWelcomeMessage();
+
+        if (_scope is not { } scope)
+            return;
+
+        try
+        {
+            _history = _historyStore.Load(scope);
+            foreach (var exchange in _history.Exchanges)
+            {
+                AddUserMessage(exchange);
+                if (exchange.Reply is not null)
+                    AddReplyMessage(exchange);
+                else
+                    AddErrorMessage("Yêu cầu chưa có phản hồi. Bạn có thể thử lại.", exchange);
+            }
+        }
+        catch (Exception exception) when (IsStorageException(exception))
+        {
+            StatusMessage = "Không thể mở lịch sử hội thoại đã lưu trên máy này.";
+        }
     }
+
+    private void CancelRequest()
+    {
+        var previous = _request;
+        _request = null;
+        previous?.Cancel();
+        IsSending = false;
+    }
+
+    private void PersistConversation()
+    {
+        if (_scope is not { } scope)
+            return;
+
+        try
+        {
+            _historyStore.Save(scope, _history);
+        }
+        catch (Exception exception) when (IsStorageException(exception))
+        {
+            StatusMessage = "Không thể lưu lịch sử hội thoại trên máy này.";
+        }
+    }
+
+    private static bool IsStorageException(Exception exception) =>
+        exception is IOException or UnauthorizedAccessException or CryptographicException or JsonException;
 
     private void AddWelcomeMessage()
     {
@@ -160,29 +253,25 @@ public sealed partial class AiAssistantViewModel : ManagementTabViewModelBase
             "khách hàng, điểm tích lũy, ca làm việc và báo cáo của chi nhánh hiện tại. " +
             "Bạn có thể hỏi cách dùng POS, xem khuyến mãi, kiểm tra voucher hoặc tính thử khoản giảm trên đơn có sẵn.",
             false,
-            DateTime.Now.ToString("HH:mm"),
-            IncludeInHistory: false));
+            DateTime.Now.ToString("HH:mm")));
     }
 
-    private void AddMessage(string content, bool isUser)
-    {
-        Messages.Add(new AiChatMessageItem(content, isUser, DateTime.Now.ToString("HH:mm")));
-        while (Messages.Count > 40)
-            Messages.RemoveAt(0);
-    }
+    private void AddUserMessage(AiChatExchange exchange) =>
+        Messages.Add(new AiChatMessageItem(exchange.Prompt, true, TimeLabel(exchange.SentAt), ExchangeId: exchange.Id));
 
-    private void AddErrorMessage(string content, string retryPrompt)
-    {
+    private void AddReplyMessage(AiChatExchange exchange) =>
+        Messages.Add(new AiChatMessageItem(exchange.Reply!, false,
+            TimeLabel(exchange.RepliedAt ?? exchange.SentAt), ExchangeId: exchange.Id));
+
+    private static string TimeLabel(DateTimeOffset timestamp) => timestamp.ToLocalTime().ToString("HH:mm");
+
+    private void AddErrorMessage(string content, AiChatExchange exchange) =>
         Messages.Add(new AiChatMessageItem(
             content,
             IsUser: false,
             DateTime.Now.ToString("HH:mm"),
-            IncludeInHistory: false,
             IsError: true,
-            RetryPrompt: retryPrompt));
-        while (Messages.Count > 40)
-            Messages.RemoveAt(0);
-    }
+            ExchangeId: exchange.Id));
 
     private bool ShowRateLimitWait()
     {
@@ -215,7 +304,8 @@ public sealed partial class AiAssistantViewModel : ManagementTabViewModelBase
 
     public override void Dispose()
     {
-        _sessionService.SessionChanged -= OnSessionChanged;
+        SessionService.SessionChanged -= RestoreConversation;
+        CancelRequest();
         base.Dispose();
     }
 }

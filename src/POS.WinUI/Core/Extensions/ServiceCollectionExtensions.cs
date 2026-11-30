@@ -40,6 +40,7 @@ public static class ServiceCollectionExtensions
     {
         // ── Core Services ─────────────────────────────────────────
         services.AddSingleton<LocalDeviceSettingsService>();
+        services.AddSingleton<AiChatHistoryStore>();
         services.AddSingleton<SessionService>();
         services.AddSingleton<NetworkStatusService>();
         services.AddSingleton<INavigationService, NavigationService>();

@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Text.Encodings.Web;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using Microsoft.Extensions.Logging;
@@ -15,17 +16,18 @@ public sealed class AskAiQueryHandler(
     IAiModelClient aiModelClient,
     AiToolRetriever retriever,
     IAiToolExecutor toolExecutor,
-    ILogger<AskAiQueryHandler> logger) : IQueryHandler<AskAiQuery, string>
+    ILogger<AskAiQueryHandler> logger) : IQueryHandler<AskAiQuery, AskAiResult>
 {
     private const int MaxToolCallRounds = 3;
 
     private static readonly JsonSerializerOptions ToolResultSerializerOptions = new()
     {
         PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
+        Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping,
         DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull
     };
 
-    public async Task<Result<string>> Handle(AskAiQuery query, CancellationToken cancellationToken)
+    public async Task<Result<AskAiResult>> Handle(AskAiQuery query, CancellationToken cancellationToken)
     {
         var start = Stopwatch.GetTimestamp();
         var modelCalls = 0;
@@ -38,21 +40,30 @@ public sealed class AskAiQueryHandler(
         try
         {
             cancellationToken.ThrowIfCancellationRequested();
-            var retrieval = retriever.Retrieve(query.Message, query.History);
+            var windowStart = AiChatContext.GetWindowStart(query.History, query.HistoryMessageLimit);
+            var history = query.History.Skip(windowStart).ToArray();
+            var summary = await AiChatContext.RollSummaryAsync(aiModelClient, query, windowStart, cancellationToken);
+            var retrieval = retriever.Retrieve(query.Message, history, summary);
             if (retrieval.Tools.Count == 0 && retrieval.Guide.Length == 0 && !retrieval.IsGreeting)
             {
                 outcome = retrieval.IsGuidance ? "GUIDANCE_GAP" : "CLARIFICATION";
-                return Result<string>.Success(retrieval.IsGuidance
+                return Reply(retrieval.IsGuidance
                     ? "Tài liệu POS hiện chưa có đủ hướng dẫn cho thao tác này. Bạn đang ở màn hình nào?"
                     : "Bạn muốn tra cứu gì trong POS? Cho tôi thêm tên sản phẩm, mã đơn hoặc mục bạn cần xem nhé.");
             }
 
-            var conversation = new List<AiConversationTurn>(retrieval.History)
+            var conversation = new List<AiConversationTurn>();
+            if (!retrieval.IsGreeting)
             {
-                AiConversationTurn.User(query.Message.Trim())
-            };
+                if (!string.IsNullOrWhiteSpace(summary))
+                    conversation.Add(AiConversationTurn.Assistant("Tóm tắt hội thoại trước:\n" + summary));
+                conversation.AddRange(history);
+            }
+            conversation.Add(AiConversationTurn.User(query.Message.Trim()));
             var instruction = AiSystemPrompt.Build(DateTimeOffset.UtcNow, retrieval.Guide, retrieval.IsGuidance);
             var candidates = retrieval.Tools.ToDictionary(tool => tool.Name, StringComparer.Ordinal);
+            var customerOrders = retrieval.CustomerOrderLookup ? new CustomerOrderLookup(retrieval) : null;
+            var roundLimit = customerOrders is null ? MaxToolCallRounds : customerOrders.RoundLimit;
 
             for (var round = 0; ; round++)
             {
@@ -102,7 +113,7 @@ public sealed class AskAiQueryHandler(
                         throw CreateInvalidResponseException();
 
                     outcome = "OK";
-                    return Result<string>.Success(response.Text);
+                    return Reply(response.Text);
                 }
 
                 if (response.Status != AiModelStatus.RequiresAction ||
@@ -110,10 +121,10 @@ public sealed class AskAiQueryHandler(
                     toolCalls.Any(c => c is null || string.IsNullOrWhiteSpace(c.Id) || string.IsNullOrWhiteSpace(c.Name)))
                     throw CreateInvalidResponseException();
 
-                if (round >= MaxToolCallRounds)
+                if (round >= roundLimit)
                 {
                     outcome = AiToolErrors.AiToolLoopLimit;
-                    return Result<string>.Failure(new Error(
+                    return Result<AskAiResult>.Failure(new Error(
                         ErrorType.Invalid, outcome,
                         "Yêu cầu cần quá nhiều bước tra cứu liên tiếp. Vui lòng thu hẹp câu hỏi."));
                 }
@@ -125,17 +136,29 @@ public sealed class AskAiQueryHandler(
                 foreach (var call in toolCalls)
                 {
                     cancellationToken.ThrowIfCancellationRequested();
-                    var toolResult = offeredNames.Contains(call.Name)
+                    var toolResult = offeredNames.Contains(call.Name) && (customerOrders?.CanExecute(call) ?? true)
                         ? await toolExecutor.ExecuteAsync(call, cancellationToken)
                         : await toolExecutor.RejectAsync(call, cancellationToken);
-                    var serializedResult = JsonSerializer.Serialize(toolResult.Result, ToolResultSerializerOptions);
+                    var projected = customerOrders?.Project(toolResult.Result) ?? toolResult.Result;
+                    var serializedResult = JsonSerializer.Serialize(projected, ToolResultSerializerOptions);
                     conversation.Add(AiConversationTurn.Tool(toolResult.CallId, call.Name, serializedResult));
 
+                    if (customerOrders?.NextTool(call.Name, toolResult.Result) is { } nextTool)
+                        Offer(nextTool);
+
                     if (retrieval.ExpandInventory && toolResult is { IsError: false, Result: { Success: true, TotalCount: 1 } }
-                        && call.Name == AiToolNames.SearchProducts && candidates.Count < AiToolRetriever.MaxTools
-                        && retriever.Find(AiToolNames.GetInventory) is { } inventory)
-                        candidates.TryAdd(inventory.Name, inventory);
+                        && call.Name == AiToolNames.SearchProducts)
+                        Offer(AiToolNames.GetInventory);
                 }
+            }
+
+            Result<AskAiResult> Reply(string text) =>
+                Result<AskAiResult>.Success(new AskAiResult(text, summary, windowStart));
+
+            void Offer(string name)
+            {
+                if (candidates.Count < AiToolRetriever.MaxTools && retriever.Find(name) is { } definition)
+                    candidates.TryAdd(name, definition);
             }
         }
         catch (AiModelException exception)

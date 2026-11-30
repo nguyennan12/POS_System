@@ -1,5 +1,6 @@
 using System.Net;
 using System.Net.Http;
+using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using POS.Contracts.V1.Chatbot;
 using POS.Contracts.V1.Common;
@@ -15,8 +16,16 @@ public sealed class AiAssistantApiClient(HttpClient http, SessionService session
         AskAiRequest request,
         CancellationToken cancellationToken = default)
     {
-        AttachToken();
-        using var response = await _http.PostAsJsonAsync(ApiRoutes.AiAssistant.Ask, request, cancellationToken);
+        using var message = new HttpRequestMessage(HttpMethod.Post, ApiRoutes.AiAssistant.Ask)
+        {
+            Content = JsonContent.Create(request)
+        };
+        if (_session.AccessToken is { Length: > 0 } token)
+            message.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+        if (_session.EffectiveStoreId is { Length: > 0 } store)
+            message.Headers.TryAddWithoutValidation("X-Store-Id", store);
+
+        using var response = await _http.SendAsync(message, cancellationToken);
         if (response.StatusCode == HttpStatusCode.TooManyRequests)
         {
             var header = response.Headers.RetryAfter;

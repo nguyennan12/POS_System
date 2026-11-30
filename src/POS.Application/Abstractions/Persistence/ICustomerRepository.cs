@@ -26,7 +26,8 @@ public interface ICustomerRepository
       int pageNumber,
       int pageSize,
       CancellationToken cancellationToken = default,
-      Guid? storeId = null);
+      Guid? storeId = null,
+      string? phoneSuffix = null);
   Task<bool> HasOrdersAtStoreAsync(Guid customerId, Guid storeId, CancellationToken cancellationToken = default);
   Task AddAsync(Customer customer, LoyaltyAccount loyaltyAccount, CancellationToken cancellationToken = default);
   Task AddLoyaltyAccountAsync(LoyaltyAccount loyaltyAccount, CancellationToken cancellationToken = default);

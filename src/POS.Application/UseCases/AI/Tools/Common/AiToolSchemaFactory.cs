@@ -76,11 +76,13 @@ public static class AiToolSchemaFactory
         // 5. list_orders
         CreateFunctionDefinition(
             AiToolNames.ListOrders,
-            "Liệt kê danh sách đơn hàng tại cửa hàng hiện tại theo trạng thái và khoảng ngày (tự động giới hạn theo quyền người dùng).",
+            "Liệt kê đơn hàng tại chi nhánh hiện tại theo khách, trạng thái và khoảng ngày, trong phạm vi quyền.",
             ObjectSchema(
                 new Dictionary<string, object>
                 {
                     ["status"] = EnumProp("Trạng thái đơn hàng cần lọc.", OrderStatusValues),
+                    ["customerId"] = UuidProp("UUID khách hàng từ search_customers để chỉ tra đơn của khách đó."),
+                    ["orderCode"] = StringProp("Mã đơn POS gồm tám ký tự hiển thị trong orderCode.", maxLength: 8),
                     ["from"] = DateProp("Ngày bắt đầu lọc theo chuẩn ISO YYYY-MM-DD."),
                     ["to"] = DateProp("Ngày kết thúc lọc theo chuẩn ISO YYYY-MM-DD."),
                     ["limit"] = IntProp("Số đơn hàng tối đa trả về (mặc định 20, tối đa 50).", minimum: 1, maximum: 50, defaultValue: 20)
@@ -89,7 +91,7 @@ public static class AiToolSchemaFactory
         // 6. get_order_detail
         CreateFunctionDefinition(
             AiToolNames.GetOrderDetail,
-            "Xem chi tiết một đơn hàng theo orderId (danh sách mặt hàng, số lượng, đơn giá, giảm giá, tổng tiền và trạng thái).",
+            "Xem chi tiết đơn theo orderId, gồm mặt hàng, số lượng, giá, giảm giá, tổng tiền, trạng thái và các khoản thanh toán.",
             ObjectSchema(
                 new Dictionary<string, object>
                 {
@@ -157,6 +159,7 @@ public static class AiToolSchemaFactory
                 {
                     ["phone"] = StringProp("Số điện thoại khách hàng.", maxLength: 30),
                     ["name"] = StringProp("Tên khách hàng cần tìm.", maxLength: 100),
+                    ["phoneSuffix"] = StringProp("Bốn số cuối để phân biệt khách trùng tên; chỉ dùng cùng name.", maxLength: 4),
                     ["barcode"] = StringProp("Mã thẻ hoặc mã vạch thành viên.", maxLength: 100),
                     ["limit"] = IntProp("Số khách hàng tối đa trả về (mặc định 10, tối đa 20).", minimum: 1, maximum: 20, defaultValue: 10)
                 })),
