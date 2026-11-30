@@ -26,12 +26,12 @@ public class CheckoutOrderCommandValidator : AbstractValidator<CheckoutOrderComm
 
             p.RuleFor(x => x.Method)
                 .NotEmpty().WithMessage("Phương thức thanh toán không được để trống.")
-                .Must(BeAValidPaymentMethod).WithMessage("Phương thức thanh toán không hợp lệ. Hỗ trợ: Cash, MoMo, VietQR, Card, Points.");
+                .Must(BeAValidPaymentMethod).WithMessage("Phương thức thanh toán không hợp lệ. Hỗ trợ: Cash, MoMo, BankTransfer, Card, Points.");
         });
     }
 
     private static bool BeAValidPaymentMethod(string method)
     {
-        return Enum.TryParse<PaymentMethod>(method, ignoreCase: true, out var parsed) && Enum.IsDefined(parsed);
+        return Enum.TryParse<PaymentMethod>(method, ignoreCase: true, out var parsed) && Enum.IsDefined(parsed) && parsed != PaymentMethod.VietQR;
     }
 }

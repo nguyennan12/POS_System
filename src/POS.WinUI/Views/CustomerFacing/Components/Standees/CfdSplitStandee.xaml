@@ -44,9 +44,9 @@
             </ItemsControl>
         </Border>
 
-        <!-- A1. If VietQR is in Split -> Display VietQR Standee + Separate Bank Details Card -->
-        <StackPanel Visibility="{Binding IsSplitVietQr, Converter={StaticResource BoolToVis}}" HorizontalAlignment="Center">
-            <!-- Standee VietQR Napas 247 Chính Hãng -->
+        <!-- A1. If BankTransfer is in Split -> Display BankTransfer Standee + Separate Bank Details Card -->
+        <StackPanel Visibility="{Binding IsSplitSePay, Converter={StaticResource BoolToVis}}" HorizontalAlignment="Center">
+            <!-- Standee BankTransfer Napas 247 Chính Hãng -->
             <Border Width="340"
                     BorderBrush="#FED7AA"
                     BorderThickness="1.5"
@@ -56,7 +56,7 @@
                     Padding="12,10"
                     ClipToBounds="True">
                 <Border.Background>
-                    <ImageBrush ImageSource="/Resources/Assets/vietqr_standee_bg.png" Stretch="UniformToFill"/>
+                    <SolidColorBrush Color="#EAF4FB"/>
                 </Border.Background>
                 <Border.Effect>
                     <DropShadowEffect BlurRadius="26" Color="#0F172A" Opacity="0.25" ShadowDepth="6" Direction="270"/>
@@ -65,10 +65,7 @@
                 <StackPanel HorizontalAlignment="Center">
                     <!-- QR Header Logo -->
                     <Border Background="#FFFFFF" CornerRadius="8" Padding="12,4" HorizontalAlignment="Center" Margin="0,0,0,8">
-                        <Image Source="/Resources/Assets/vietqr_header.png"
-                               Height="24"
-                               Stretch="Uniform"
-                               RenderOptions.BitmapScalingMode="HighQuality"/>
+                        <TextBlock Text="SePay" FontSize="28" FontWeight="Bold" Foreground="#005BAA" HorizontalAlignment="Center"/>
                     </Border>
 
                     <!-- Scanner Frame with Dynamic QR -->
@@ -97,10 +94,7 @@
 
                     <!-- Footer: Bank Logos trong Badge Trắng -->
                     <Border Background="#FFFFFF" CornerRadius="6" Padding="10,3" HorizontalAlignment="Center" Margin="0,8,0,0">
-                        <Image Source="/Resources/Assets/vietqr_banks_footer.png"
-                               Height="16"
-                               Stretch="Uniform"
-                               RenderOptions.BitmapScalingMode="HighQuality"/>
+                        <TextBlock Text="Chuyển khoản ngân hàng" FontSize="11" Foreground="#64748B" HorizontalAlignment="Center"/>
                     </Border>
                 </StackPanel>
             </Border>

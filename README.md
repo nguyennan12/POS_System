@@ -155,3 +155,7 @@ Hệ thống sử dụng mô hình Gateway tập trung để thu thập Metrics 
 
 1. **Metrics:** `pos-api` và `cAdvisor` xuất metrics tại `/metrics`, **Grafana Alloy** (`global_alloy`) định kỳ cào mỗi 15s và `remote_write` lên Grafana Cloud Prometheus.
 2. **Logs:** Serilog trong `pos-api` đẩy log nội bộ qua `http://global_alloy:3100`, Alloy tự động gom cụm, nén và chuyển tiếp lên Grafana Cloud Loki kèm `RequestBody` và `ResponseBody`.
+
+## Thanh toán SePay
+
+Chuyển khoản mới dùng SePay Webhooks (không dùng Payment Gateway). Mặc định tính năng tắt; credentials chỉ cấu hình ở backend.

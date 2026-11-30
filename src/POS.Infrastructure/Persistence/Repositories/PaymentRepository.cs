@@ -21,6 +21,11 @@ public class PaymentRepository(AppDbContext dbContext) : IPaymentRepository
         return await dbContext.Payments.Include(p => p.Order).FirstOrDefaultAsync(p => p.Id == id, ct);
     }
 
+    public Task<bool> HasUnreconciledBankReceiptsAsync(Guid orderId, CancellationToken ct) =>
+        dbContext.Set<POS.Infrastructure.Payments.SePayBankTransaction>().AnyAsync(r => r.Incoming && r.Status != "Processed"
+            && dbContext.Payments.Any(p => p.OrderId == orderId && p.Method == PaymentMethod.BankTransfer
+                && p.MerchantReference == r.PaymentCode), ct);
+
     public Task<bool> TransactionExistsAsync(PaymentMethod method, string transactionReference, Guid exceptPaymentId, CancellationToken ct) =>
         dbContext.Payments.IgnoreQueryFilters().AnyAsync(p => p.Method == method && p.TransactionRef == transactionReference
             && p.Id != exceptPaymentId, ct);

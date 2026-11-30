@@ -120,10 +120,10 @@ POST   /orders/{id}/checkout    { payments: [{ method, amount, transactionRef? }
 POST   /orders/{id}/cancel      (cần quyền Manager)
 
 ━━━ PAYMENTS ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-POST   /payments/qr/generate    { orderId, method(MoMo/VietQR) }
+POST   /payments/qr/generate    { orderId, method(MoMo/BankTransfer) }
 GET    /payments/{id}/status    (polling)
 POST   /payments/webhook/momo   (MoMo callback — public, verify signature)
-POST   /payments/webhook/vietqr
+POST   /payments/webhook/sepay
 
 ━━━ INVOICES ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 GET    /invoices                ?orderId=&from=&to=

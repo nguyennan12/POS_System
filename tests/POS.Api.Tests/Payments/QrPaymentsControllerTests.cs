@@ -14,7 +14,7 @@ using POS.Api.Controllers;
 using POS.Api.Extensions;
 using POS.Application.UseCases.Payments.Commands.GenerateQrPayment;
 using POS.Application.UseCases.Payments.Commands.ProcessMomoWebhook;
-using POS.Application.UseCases.Payments.Commands.ProcessVietQrWebhook;
+using POS.Application.UseCases.Payments.Commands.ProcessSePayWebhook;
 using POS.Application.UseCases.Payments.DTOs;
 using POS.Application.UseCases.Payments.Errors;
 using POS.Contracts.V1.Common;
@@ -30,10 +30,10 @@ public class QrPaymentsControllerTests
     {
         var sender = Substitute.For<ISender>();
         var orderId = Guid.NewGuid();
-        var dto = new QrPaymentDto(Guid.NewGuid(), orderId, "VietQR", 180000, "payload", null, DateTimeOffset.UtcNow.AddMinutes(15));
-        sender.Send(Arg.Is<GenerateQrPaymentCommand>(c => c.OrderId == orderId && c.Method == "VietQR"), Arg.Any<CancellationToken>())
+        var dto = new QrPaymentDto(Guid.NewGuid(), orderId, "BankTransfer", 180000, "payload", null, DateTimeOffset.UtcNow.AddMinutes(15));
+        sender.Send(Arg.Is<GenerateQrPaymentCommand>(c => c.OrderId == orderId && c.Method == "BankTransfer"), Arg.Any<CancellationToken>())
             .Returns(Result<QrPaymentDto>.Success(dto));
-        var response = await new PaymentsController(sender).GenerateQr(new(orderId, "VietQR"), default);
+        var response = await new PaymentsController(sender).GenerateQr(new(orderId, "BankTransfer"), default);
         var envelope = Assert.IsType<ApiResponse<QrPaymentResponse>>(Assert.IsType<OkObjectResult>(response.Result).Value);
         Assert.Equal(dto.PaymentId, envelope.Data!.PaymentId);
         Assert.Equal(dto.QrCodeData, envelope.Data.QrCodeData);
@@ -58,38 +58,38 @@ public class QrPaymentsControllerTests
     public void OnlyWebhooksAllowAnonymous()
     {
         Assert.NotEmpty(typeof(PaymentsController).GetCustomAttributes(typeof(AuthorizeAttribute), true));
-        foreach (var name in new[] { nameof(PaymentsController.MomoWebhook), nameof(PaymentsController.VietQrWebhook) })
+        foreach (var name in new[] { nameof(PaymentsController.MomoWebhook), nameof(PaymentsController.SePayWebhook) })
             Assert.Single(typeof(PaymentsController).GetMethod(name)!.GetCustomAttributes(typeof(AllowAnonymousAttribute), true));
         foreach (var name in new[] { nameof(PaymentsController.GenerateQr), nameof(PaymentsController.GetPaymentStatus) })
             Assert.Empty(typeof(PaymentsController).GetMethod(name)!.GetCustomAttributes(typeof(AllowAnonymousAttribute), true));
     }
 
     [Fact]
-    public async Task PublicVietQrEndpoint_PreservesExactRawBodyAndSignatureHeader()
+    public async Task PublicSePayEndpoint_PreservesExactRawBodyAndSignatureHeader()
     {
         var sender = Substitute.For<ISender>();
-        const string body = "{ \"gateway\":\"Bank\", \"transactionDate\":\"2026-10-22\",\"accountNumber\":\"123\", \"amount\":180000, \"content\":\"POS0123456789ABCDEF0123\", \"transferType\":\"in\", \"transactionId\":789 }";
+        const string body = "{ \"gateway\":\"Bank\", \"transactionDate\":\"2026-10-22\",\"accountNumber\":\"123\", \"transferAmount\":180000, \"content\":\"POS0123456789ABCDEF0123\", \"transferType\":\"in\", \"id\":789 }";
         var bytes = Encoding.UTF8.GetBytes(body);
         var signature = Convert.ToHexStringLower(HMACSHA256.HashData(Encoding.UTF8.GetBytes("test-secret"), bytes));
-        ProcessVietQrWebhookCommand? received = null;
-        sender.Send(Arg.Any<ProcessVietQrWebhookCommand>(), Arg.Any<CancellationToken>()).Returns(call =>
+        ProcessSePayWebhookCommand? received = null;
+        sender.Send(Arg.Any<ProcessSePayWebhookCommand>(), Arg.Any<CancellationToken>()).Returns(call =>
         {
-            received = call.Arg<ProcessVietQrWebhookCommand>();
+            received = call.Arg<ProcessSePayWebhookCommand>();
             return received.Signature == signature && received.RawBody.SequenceEqual(bytes)
                 ? Result<WebhookAckDto>.Success(new()) : Result<WebhookAckDto>.Failure(PaymentErrors.InvalidWebhook);
         });
         await using var app = Build(sender);
         await app.StartAsync();
         var client = app.GetTestClient();
-        using var request = new HttpRequestMessage(HttpMethod.Post, "/api/v1/payments/webhook/vietqr")
+        using var request = new HttpRequestMessage(HttpMethod.Post, "/api/v1/payments/webhook/sepay")
         { Content = new StringContent(body, Encoding.UTF8, "application/json") };
-        request.Headers.Add("X-VietQR-Signature", signature);
+        request.Headers.Add("X-SePay-Signature", signature);
         var response = await client.SendAsync(request);
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-        Assert.True((await response.Content.ReadFromJsonAsync<VietQrWebhookResponse>())!.Success);
+        Assert.True((await response.Content.ReadFromJsonAsync<SePayWebhookResponse>())!.Success);
         Assert.NotNull(received);
-        Assert.Equal(789, received.Payload.TransactionId);
-        var unsigned = await client.PostAsync("/api/v1/payments/webhook/vietqr", new StringContent(body, Encoding.UTF8, "application/json"));
+        Assert.Equal(789, received.Payload.Id);
+        var unsigned = await client.PostAsync("/api/v1/payments/webhook/sepay", new StringContent(body, Encoding.UTF8, "application/json"));
         Assert.Equal(HttpStatusCode.BadRequest, unsigned.StatusCode);
         Assert.Equal(HttpStatusCode.Unauthorized, (await client.PostAsJsonAsync("/api/v1/payments/qr/generate",
             new GenerateQrPaymentRequest(Guid.NewGuid(), "MoMo"))).StatusCode);
@@ -97,7 +97,7 @@ public class QrPaymentsControllerTests
 
     [Theory]
     [InlineData("momo")]
-    [InlineData("vietqr")]
+    [InlineData("sepay")]
     public async Task MalformedWebhook_ReturnsGenericProviderResponse(string provider)
     {
         await using var app = Build(Substitute.For<ISender>());

@@ -59,11 +59,11 @@ public class ShiftRepository(AppDbContext context) : IShiftRepository
             select new
             {
                 CashSales = g.Where(p => p.Method == PaymentMethod.Cash)
-                             .Sum(p => p.Amount),
+                             .Sum(p => p.Amount - (p.ChangeAmount ?? 0)),
                 CardSales = g.Where(p => p.Method == PaymentMethod.Card)
                              .Sum(p => p.Amount),
                 QrSales = g.Where(p => p.Method == PaymentMethod.MoMo
-                                       || p.Method == PaymentMethod.VietQR)
+                                       || p.Method == PaymentMethod.BankTransfer || p.Method == PaymentMethod.VietQR)
                             .Sum(p => p.Amount),
                 OrderCount = g.Select(p => p.OrderId).Distinct().Count()
             }

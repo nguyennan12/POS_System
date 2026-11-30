@@ -73,20 +73,20 @@ public sealed partial class CfdLiveCartViewModel : ObservableObject,
   public ObservableCollection<CfdSplitPaymentItemDto> SplitItems { get; } = new();
 
   // Helper flags for payment methods & discounts
-  public bool IsVietQr => string.Equals(PaymentMethod, "VietQR", StringComparison.OrdinalIgnoreCase);
+  public bool IsSePay => string.Equals(PaymentMethod, "BankTransfer", StringComparison.OrdinalIgnoreCase);
   public bool IsMoMo => string.Equals(PaymentMethod, "MoMo", StringComparison.OrdinalIgnoreCase);
   public bool IsCash => string.Equals(PaymentMethod, "Cash", StringComparison.OrdinalIgnoreCase);
   public bool IsCard => string.Equals(PaymentMethod, "Card", StringComparison.OrdinalIgnoreCase);
   public bool IsPoints => string.Equals(PaymentMethod, "Points", StringComparison.OrdinalIgnoreCase);
 
-  public bool ShowSingleVietQr => !IsSplitPayment && IsVietQr;
+  public bool ShowSingleSePay => !IsSplitPayment && IsSePay;
   public bool ShowSingleMoMo => !IsSplitPayment && IsMoMo;
   public bool ShowSingleCash => !IsSplitPayment && IsCash;
   public bool ShowSingleCard => !IsSplitPayment && IsCard;
   public bool ShowSplitPayment => IsSplitPayment;
 
   public bool HasSplitQr => IsSplitPayment && !string.IsNullOrEmpty(ActiveSplitQrMethod) && SplitQrAmount > 0;
-  public bool IsSplitVietQr => IsSplitPayment && string.Equals(ActiveSplitQrMethod, "VietQR", StringComparison.OrdinalIgnoreCase);
+  public bool IsSplitSePay => IsSplitPayment && string.Equals(ActiveSplitQrMethod, "BankTransfer", StringComparison.OrdinalIgnoreCase);
   public bool IsSplitMoMo => IsSplitPayment && string.Equals(ActiveSplitQrMethod, "MoMo", StringComparison.OrdinalIgnoreCase);
   public bool HasSplitCash => IsSplitPayment && SplitItems.Any(i => i.IsCash);
 
@@ -100,7 +100,7 @@ public sealed partial class CfdLiveCartViewModel : ObservableObject,
       if (IsSplitPayment) return "THANH TOÁN KẾT HỢP (SPLIT)";
       return PaymentMethod?.ToUpperInvariant() switch
       {
-        "VIETQR" => "CHUYỂN KHOẢN VIETQR 24/7",
+        "SEPAY" => "CHUYỂN KHOẢN SEPAY 24/7",
         "MOMO" => "VÍ ĐIỆN TỬ MOMO",
         "CARD" => "THẺ NGÂN HÀNG / POS",
         "POINTS" => "ĐIỂM THƯỞNG ORACLUB",
@@ -253,13 +253,9 @@ public sealed partial class CfdLiveCartViewModel : ObservableObject,
       // Sinh mã QR nội bộ nhanh chóng nếu có payload
       if (!string.IsNullOrWhiteSpace(state.QrDataUrl))
       {
-        PaymentQrImage = GenerateQrBitmap(state.QrDataUrl, 260);
-      }
-      else if (ShowSingleVietQr || (IsSplitPayment && ActiveSplitQrMethod == "VietQR"))
-      {
-        var amt = IsSplitPayment && SplitQrAmount > 0 ? (long)SplitQrAmount : (long)PaymentGrandTotal;
-        var qrPayload = $"https://img.vietqr.io/image/{PaymentBankName}-{PaymentAccountNumber}-compact2.png?amount={amt}&addInfo={PaymentTransferContent}&accountName={Uri.EscapeDataString(PaymentAccountName ?? string.Empty)}";
-        PaymentQrImage = GenerateQrBitmap(qrPayload, 260);
+        PaymentQrImage = state.QrDataUrl.StartsWith("data:image/png;base64,", StringComparison.Ordinal)
+            ? POS.WinUI.ViewModels.Cashier.PosCashierMainViewModel.ReadSePayImage(state.QrDataUrl)
+            : GenerateQrBitmap(state.QrDataUrl, 260);
       }
       else if (ShowSingleMoMo || (IsSplitPayment && ActiveSplitQrMethod == "MoMo"))
       {
@@ -380,19 +376,19 @@ public sealed partial class CfdLiveCartViewModel : ObservableObject,
 
   private void NotifyPaymentMethodChanged()
   {
-    OnPropertyChanged(nameof(IsVietQr));
+    OnPropertyChanged(nameof(IsSePay));
     OnPropertyChanged(nameof(IsMoMo));
     OnPropertyChanged(nameof(IsCash));
     OnPropertyChanged(nameof(IsCard));
     OnPropertyChanged(nameof(IsPoints));
     OnPropertyChanged(nameof(IsSplitPayment));
-    OnPropertyChanged(nameof(ShowSingleVietQr));
+    OnPropertyChanged(nameof(ShowSingleSePay));
     OnPropertyChanged(nameof(ShowSingleMoMo));
     OnPropertyChanged(nameof(ShowSingleCash));
     OnPropertyChanged(nameof(ShowSingleCard));
     OnPropertyChanged(nameof(ShowSplitPayment));
     OnPropertyChanged(nameof(HasSplitQr));
-    OnPropertyChanged(nameof(IsSplitVietQr));
+    OnPropertyChanged(nameof(IsSplitSePay));
     OnPropertyChanged(nameof(IsSplitMoMo));
     OnPropertyChanged(nameof(HasSplitCash));
     OnPropertyChanged(nameof(HasPointsDiscount));

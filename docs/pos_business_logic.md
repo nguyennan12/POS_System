@@ -518,12 +518,12 @@
 
 - Order phải ở trạng thái `Confirmed` và chưa thanh toán đủ.
 - Payment bằng tiền mặt yêu cầu số tiền khách đưa vào không nhỏ hơn số tiền cần thu cho phần thanh toán đó.
-- Payment MoMo/VietQR/Card phải có mã tham chiếu giao dịch khi xác nhận thành công.
+- Payment MoMo/BankTransfer/Card phải có mã tham chiếu giao dịch khi xác nhận thành công.
 - Payment bằng điểm yêu cầu khách hàng có LoyaltyAccount đủ điểm.
 
 ### 8.3 Dữ liệu hợp lệ
 
-- Phương thức thanh toán hợp lệ: `Cash`, `MoMo`, `VietQR`, `Card`, `Points`.
+- Phương thức thanh toán hợp lệ: `Cash`, `MoMo`, `BankTransfer`, `Card`, `Points`.
 - Số tiền payment phải lớn hơn 0.
 - Tiền thừa không được âm.
 - Transaction reference phải duy nhất theo phương thức để chống ghi nhận trùng webhook.

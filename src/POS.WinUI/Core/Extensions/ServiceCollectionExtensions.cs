@@ -47,6 +47,7 @@ public static class ServiceCollectionExtensions
         services.AddSingleton<IQueryCacheService, QueryCacheService>();
         services.AddSingleton<IConfirmDialogService, ConfirmDialogService>();
         services.AddSingleton<IInvoiceOutputService, InvoiceOutputService>();
+        services.AddTransient<PaidSaleReceiptService>();
         services.AddSingleton(_ => LocalizationService.Instance);
 
         // ── ApiClients & Handlers ──────────────────────────────────

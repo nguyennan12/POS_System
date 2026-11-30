@@ -78,6 +78,9 @@ public sealed class CommandPermissionMappingTests
             ["UpdateI18nDictionaryCommand"] = "stores:update",
             ["CreateStoreLayoutCommand"] = "store_layouts:manage",
             ["UpdateStoreLayoutCommand"] = "store_layouts:manage",
+            ["RequestSePayRecoveryCommand"] = "config:manage_global",
+            ["CancelBankPaymentCommand"] = "payments:create_own",
+            ["RetrySePayTransactionCommand"] = "payments:create_own",
             ["PublishStoreLayoutCommand"] = "store_layouts:approve",
             ["ArchiveStoreLayoutCommand"] = "store_layouts:manage",
             ["CloneStoreLayoutCommand"] = "store_layouts:manage",
@@ -110,7 +113,7 @@ public sealed class CommandPermissionMappingTests
     // Invoked by checkout after its authorization, inside its existing transaction.
     private static readonly HashSet<string> InternalCommands = [nameof(GenerateInvoiceCommand), nameof(ProcessOrderPaidCommand)];
     // Public callbacks are authorized by provider signature, never an employee permission.
-    private static readonly HashSet<string> WebhookCommands = ["ProcessMomoWebhookCommand", "ProcessVietQrWebhookCommand"];
+    private static readonly HashSet<string> WebhookCommands = ["ProcessMomoWebhookCommand", "ProcessSePayWebhookCommand"];
 
     [Fact]
     public void Commands_ShouldDeclareExpectedBusinessPermissions()

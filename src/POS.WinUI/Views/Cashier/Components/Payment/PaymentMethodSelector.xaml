@@ -3,7 +3,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:methods="clr-namespace:POS.WinUI.Views.Cashier.Components.Payment.Methods">
 
-    <Grid>
+    <Grid IsEnabled="{Binding CanEditSePaySelection}">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto"/>
             <RowDefinition Height="*"/>
@@ -23,8 +23,8 @@
             <!-- 1. Tiền mặt (Cash) -->
             <methods:CashMethodCard />
 
-            <!-- 2. VietQR Banking -->
-            <methods:VietQrMethodCard />
+            <!-- 2. SePay · Chuyển khoản -->
+            <methods:SePayMethodCard />
 
             <!-- 3. Ví MoMo -->
             <methods:MoMoMethodCard />

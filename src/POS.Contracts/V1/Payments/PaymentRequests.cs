@@ -21,15 +21,7 @@ public record MomoWebhookRequest(
     string Signature
 );
 
-public record VietQrWebhookRequest(
-    string Gateway,
-    string TransactionDate,
-    string AccountNumber,
-    string? SubAccount,
-    decimal Amount,
-    string Content,
-    string? TransferType,
-    string? Description,
-    long TransactionId,
-    string? ReferenceCode
-);
+public record SePayWebhookRequest(
+    long Id, string Gateway, string TransactionDate, string AccountNumber,
+    string? SubAccount, string? Code, string Content, string TransferType,
+    string? Description, decimal TransferAmount, decimal Accumulated, string? ReferenceCode);

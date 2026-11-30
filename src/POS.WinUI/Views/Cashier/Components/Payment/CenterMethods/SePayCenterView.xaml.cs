@@ -2,9 +2,9 @@ using System.Windows.Controls;
 
 namespace POS.WinUI.Views.Cashier.Components.Payment.CenterMethods;
 
-public partial class VietQrCenterView : UserControl
+public partial class SePayCenterView : UserControl
 {
-    public VietQrCenterView()
+    public SePayCenterView()
     {
         InitializeComponent();
     }

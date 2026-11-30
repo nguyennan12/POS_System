@@ -29,13 +29,13 @@ public partial class PosCashierMainViewModel
     private bool _isSplitFullyAllocated = true;
 
     public bool HasCashInSplit => SplitPayments.Any(p => p.Method == "Cash");
-    public bool IsVietQrInSplit => SplitPayments.Any(p => p.Method == "VietQR");
+    public bool IsSePayInSplit => SplitPayments.Any(p => p.Method == "BankTransfer");
     public bool IsMoMoInSplit => SplitPayments.Any(p => p.Method == "MoMo");
-    public bool HasQrInSplit => IsVietQrInSplit || IsMoMoInSplit;
+    public bool HasQrInSplit => IsSePayInSplit || IsMoMoInSplit;
 
     public bool CanAddCash => IsSplitPayment && !HasCashInSplit;
-    public bool CanAddVietQr => IsSplitPayment && !IsVietQrInSplit && !IsMoMoInSplit;
-    public bool CanAddMoMo => IsSplitPayment && !IsMoMoInSplit && !IsVietQrInSplit;
+    public bool CanAddSePay => IsSplitPayment && !IsSePayInSplit && !IsMoMoInSplit;
+    public bool CanAddMoMo => IsSplitPayment && !IsMoMoInSplit && !IsSePayInSplit;
     public bool CanAddCard => IsSplitPayment && !SplitPayments.Any(p => p.Method == "Card");
 
     public bool IsSplitOverAllocated => RemainingSplitAmount < 0;
@@ -91,10 +91,10 @@ public partial class PosCashierMainViewModel
 
         switch (method)
         {
-            case "VietQR":
-                item.Title = "VietQR Banking";
+            case "BankTransfer":
+                item.Title = "SePay · Chuyển khoản";
                 item.Icon = SymbolRegular.QrCode24;
-                item.ImagePath = "/Resources/Assets/ic_vietqr.png";
+                item.ImagePath = string.Empty;
                 item.IconColor = "#0284C7";
                 item.IconBackground = "#FFFFFF";
                 item.BadgeBg = "#E0F2FE";
@@ -155,15 +155,15 @@ public partial class PosCashierMainViewModel
             return;
         }
 
-        if (method == "VietQR" && IsMoMoInSplit)
+        if (method == "BankTransfer" && IsMoMoInSplit)
         {
-            ShowWarning("Chỉ được chọn 1 phương thức quét mã QR (VietQR hoặc MoMo) trong cùng một hóa đơn!");
+            ShowWarning("Chỉ được chọn 1 phương thức quét mã QR (SePay hoặc MoMo) trong cùng một hóa đơn!");
             return;
         }
 
-        if (method == "MoMo" && IsVietQrInSplit)
+        if (method == "MoMo" && IsSePayInSplit)
         {
-            ShowWarning("Chỉ được chọn 1 phương thức quét mã QR (VietQR hoặc MoMo) trong cùng một hóa đơn!");
+            ShowWarning("Chỉ được chọn 1 phương thức quét mã QR (SePay hoặc MoMo) trong cùng một hóa đơn!");
             return;
         }
 
@@ -270,11 +270,11 @@ public partial class PosCashierMainViewModel
         }
 
         OnPropertyChanged(nameof(HasCashInSplit));
-        OnPropertyChanged(nameof(IsVietQrInSplit));
+        OnPropertyChanged(nameof(IsSePayInSplit));
         OnPropertyChanged(nameof(IsMoMoInSplit));
         OnPropertyChanged(nameof(HasQrInSplit));
         OnPropertyChanged(nameof(CanAddCash));
-        OnPropertyChanged(nameof(CanAddVietQr));
+        OnPropertyChanged(nameof(CanAddSePay));
         OnPropertyChanged(nameof(CanAddMoMo));
         OnPropertyChanged(nameof(CanAddCard));
         OnPropertyChanged(nameof(IsSplitOverAllocated));

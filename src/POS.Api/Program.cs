@@ -38,6 +38,7 @@ try
     builder.Services.AddApplication();
     builder.Services.AddInfrastructure(builder.Configuration);
     builder.Services.AddPaymentRealtime(builder.Configuration);
+    builder.Services.AddHostedService<POS.Api.Services.SePayMetricsService>();
 
     // ---------- 5. Authentication & Authorization ----------
     builder.Services.AddPosAuthentication(builder.Configuration);

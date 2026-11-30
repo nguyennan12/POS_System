@@ -66,8 +66,8 @@
 
                 <!-- VIEW B: ACTIVE PAYMENT METHODS (IsPaymentCompleted == FALSE) -->
                 <Grid Visibility="{Binding IsPaymentCompleted, Converter={StaticResource InverseBoolToVis}}">
-                    <!-- Method 1: VietQR -->
-                    <standees:CfdVietQrStandee />
+                    <!-- Method 1: BankTransfer -->
+                    <standees:CfdSePayStandee />
 
                     <!-- Method 2: MoMo -->
                     <standees:CfdMoMoStandee />

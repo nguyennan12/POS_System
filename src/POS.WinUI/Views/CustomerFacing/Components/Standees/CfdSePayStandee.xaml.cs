@@ -2,9 +2,9 @@ using System.Windows.Controls;
 
 namespace POS.WinUI.Views.CustomerFacing.Components.Standees;
 
-public partial class CfdVietQrStandee : UserControl
+public partial class CfdSePayStandee : UserControl
 {
-    public CfdVietQrStandee()
+    public CfdSePayStandee()
     {
         InitializeComponent();
     }

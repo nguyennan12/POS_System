@@ -50,6 +50,7 @@ public sealed partial class SettingsViewModel
 
         try
         {
+            await LoadSePayAsync();
             if (Guid.TryParse(CurrentStoreId, out var storeGuid))
             {
                 // 1. Tải thông tin Store từ Backend Store API

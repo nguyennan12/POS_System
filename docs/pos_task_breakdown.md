@@ -138,7 +138,7 @@ POS-System
 │   │   └── [FE] Implement Main POS Cashier Screen (frmSalesMain) (T50)
 │   ├── Feature 5.2: Multi-Method & Split Payment Processing
 │   │   ├── [BE] Implement Split Payment Coordinator & Status Aggregation Handler (T45)
-│   │   ├── [INFRA] Implement MoMo and VietQR Payment Adapters with Webhook (T46)
+│   │   ├── [INFRA] Implement MoMo and BankTransfer Payment Adapters with Webhook (T46)
 │   │   ├── [INFRA/API] Implement SignalR PaymentHub for Realtime QR Payment Results (T47)
 │   │   └── [FE] Implement Payment Selection & Dynamic QR Dialog (frmPaymentDialog) (T51)
 │   └── Feature 5.3: Invoicing & Receipt Printing
@@ -212,7 +212,7 @@ POS-System
 | **T43** | Implement Order Checkout & Status Progression Use Cases                     | FEATURE  | BE        | MISSING       | P0 - Critical | T42                |
 | **T44** | Implement Orders Controller Endpoints                                       | FEATURE  | BE/API    | MISSING       | P0 - Critical | T42, T43           |
 | **T45** | Implement Split Payment Coordinator & Status Aggregation Handler            | FEATURE  | BE        | MISSING       | P0 - Critical | T43                |
-| **T46** | Implement MoMo & VietQR Payment Adapters with Webhook Verification          | FEATURE  | INFRA     | MISSING       | P1 - High     | T45                |
+| **T46** | Implement MoMo & BankTransfer Payment Adapters with Webhook Verification          | FEATURE  | INFRA     | MISSING       | P1 - High     | T45                |
 | **T47** | Implement SignalR PaymentHub for Realtime QR Payment Results                | FEATURE  | INFRA/API | MISSING       | P1 - High     | T45, T46           |
 | **T48** | Implement Sequential Invoice Generation Use Case                            | FEATURE  | BE/API    | MISSING       | P1 - High     | T43, T45           |
 | **T49** | Implement Thermal Receipt Printing (ESCPOS) & PDF Export (QuestPDF)         | FEATURE  | INFRA     | MISSING       | P1 - High     | T48                |
@@ -802,7 +802,7 @@ POS-System
 ### T45 — [BE][FEATURE] Implement Split Payment Coordinator & Status Aggregation Handler
 
 - **Status:** MISSING | **Priority:** P0 - Critical | **Suggested Role:** BE
-- **Description:** Xử lý thanh toán kết hợp nhiều phương thức (`Cash`, `MoMo`, `VietQR`, `Card`, `Points`) trên cùng một đơn hàng, tính tiền thừa cho tiền mặt.
+- **Description:** Xử lý thanh toán kết hợp nhiều phương thức (`Cash`, `MoMo`, `BankTransfer`, `Card`, `Points`) trên cùng một đơn hàng, tính tiền thừa cho tiền mặt.
 - **Dependencies:** T43
 - **API Contracts:**
   - Request: `PaymentSplitRequest(string PaymentMethod, decimal Amount, string? TransactionRef, string? Note)`
@@ -812,14 +812,14 @@ POS-System
 
 ---
 
-### T46 — [INFRA][FEATURE] Implement MoMo & VietQR Payment Adapters with Webhook Verification
+### T46 — [INFRA][FEATURE] Implement MoMo & BankTransfer Payment Adapters with Webhook Verification
 
 - **Status:** MISSING | **Priority:** P1 - High | **Suggested Role:** BE / INFRA
-- **Description:** Tích hợp `MoMoPaymentAdapter` (sinh mã QR, xác thực Webhook chữ ký số HMAC-SHA256) và `VietQRAdapter` (sinh QR chuẩn NAPAS).
+- **Description:** Tích hợp `MoMoPaymentAdapter` (sinh mã QR, xác thực Webhook chữ ký số HMAC-SHA256) và `SePayAdapter` (tải ảnh QR qua công cụ SePay, xác thực HMAC có timestamp, lưu inbox bền vững).
 - **Dependencies:** T45
 - **API Contracts:**
-  - Request: `GenerateQrPaymentRequest`, `MomoWebhookRequest`, `VietQrWebhookRequest`
-  - Response: `QrPaymentResponse`, `MomoWebhookResponse`, `VietQrWebhookResponse`, `PaymentStatusResponse` (từ `POS.Contracts.V1.Payments`)
+  - Request: `GenerateQrPaymentRequest`, `MomoWebhookRequest`, `SePayWebhookRequest`
+  - Response: `QrPaymentResponse`, `MomoWebhookResponse`, `SePayWebhookResponse`, `PaymentStatusResponse` (từ `POS.Contracts.V1.Payments`)
 - **Acceptance Criteria:** Sinh đúng mã QR động; từ chối mọi webhook giả mạo không đúng chữ ký.
 - **Estimated Size:** L
 
@@ -828,7 +828,7 @@ POS-System
 ### T47 — [INFRA/API][FEATURE] Implement SignalR PaymentHub for Realtime QR Payment Results
 
 - **Status:** MISSING | **Priority:** P1 - High | **Suggested Role:** BE / INFRA
-- **Description:** Xây dựng SignalR `PaymentHub`: Khi Webhook MoMo/VietQR xác nhận thành công, server push event `PaymentSuccess` về máy thu ngân tức thời.
+- **Description:** Xây dựng SignalR `PaymentHub`: Khi Webhook MoMo/BankTransfer xác nhận thành công, server push event `PaymentSuccess` về máy thu ngân tức thời.
 - **Dependencies:** T45, T46
 - **API Contracts:** SignalR Event Hub Payload mang `PaymentStatusResponse` / `QrPaymentResponse` (từ `POS.Contracts.V1.Payments`)
 - **Acceptance Criteria:** Máy thu ngân nhận kết quả thanh toán trong < 500ms mà không cần polling.
@@ -874,7 +874,7 @@ POS-System
 ### T51 — [FE][FEATURE] Implement Payment Selection & Dynamic QR Dialog (frmPaymentDialog)
 
 - **Status:** MISSING | **Priority:** P0 - Critical | **Suggested Role:** FE
-- **Description:** Hộp thoại thanh toán: Chọn Tiền mặt (gợi ý mệnh giá, tính tiền thừa), Hiện QR MoMo/VietQR, Chia tiền Split Payment, Lắng nghe SignalR tự động chốt đơn.
+- **Description:** Hộp thoại thanh toán: Chọn Tiền mặt (gợi ý mệnh giá, tính tiền thừa), Hiện QR MoMo/BankTransfer, Chia tiền Split Payment, Lắng nghe SignalR tự động chốt đơn.
 - **Dependencies:** T45, T47, T50
 - **API Contracts:** `PaymentApiClient` -> `GenerateQrPaymentRequest`, `PaymentSplitRequest`, `CheckoutOrderRequest` / Nhận `QrPaymentResponse`, `PaymentStatusResponse`, `CheckoutResponse`
 - **Acceptance Criteria:** Tự động hoàn tất đơn và in hóa đơn khi khách quét QR thành công trên điện thoại.
@@ -1103,10 +1103,10 @@ SPRINT 0: BASELINE INFRASTRUCTURE & REFERENCE SLICE [COMPLETED]
 ---
 
 ### 🏃 SPRINT 3 (Tuần 5 – Tuần 6): Đơn hàng, Cổng thanh toán, SignalR, Hóa đơn & AI Backend
-- **Mục tiêu Sprint:** Hoàn thiện 100% Backend API: Luồng giỏ hàng, kết nối cổng thanh toán MoMo/VietQR Webhook, SignalR push realtime, Kiểm kê kho, trừ kho tự động và Trợ lý AI.
+- **Mục tiêu Sprint:** Hoàn thiện 100% Backend API: Luồng giỏ hàng, kết nối cổng thanh toán MoMo/BankTransfer Webhook, SignalR push realtime, Kiểm kê kho, trừ kho tự động và Trợ lý AI.
 - **Phân bổ công việc:**
   - 👑 **Leader (3 tasks):** `T18` (RBAC Controller Endpoints), `T42` (Order Core Handlers & Giỏ hàng BE), `T43` (Order Checkout & Status Progression BE).
-  - 🅰️ **Member A (2 tasks):** `T46` (MoMo & VietQR Payment Adapters with Webhook), `T47` (SignalR PaymentHub for Realtime QR).
+  - 🅰️ **Member A (2 tasks):** `T46` (MoMo & BankTransfer Payment Adapters with Webhook), `T47` (SignalR PaymentHub for Realtime QR).
   - 🅱️ **Member B (1 task lớn):** `T32` (Stock Take Kiểm kê kho & Variance Approval BE/API).
   - 🅲 **Member C (2 tasks):** `T26` (Products, SKUs & Barcode Query Controller), `T28` (Bulk Product Excel Import ClosedXML).
   - 🅳 **Member D (2 tasks):** `T53` (Auto Inventory Deduction & Loyalty Trigger on Paid BE), `T54` (AI Chatbot Session & Provider BE).

@@ -143,7 +143,7 @@
                         <TextBlock Text="- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -"
                                    FontSize="11" Foreground="#CBD5E1" TextAlignment="Center" Margin="0,4,0,8"/>
 
-                        <!-- Tiện ích in bill: VietQR + WiFi -->
+                        <!-- Tiện ích in bill: BankTransfer + WiFi -->
                         <Grid Margin="0,0,0,8">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="*"/>
@@ -152,11 +152,11 @@
 
                             <!-- Khối QR Thanh toán -->
                             <StackPanel Grid.Column="0" HorizontalAlignment="Center">
-                                <TextBlock Text="{Binding Loc[settings.vietqr_pay]}" FontSize="10" FontWeight="SemiBold" Foreground="#334155" TextAlignment="Center"/>
+                                <TextBlock Text="{Binding Loc[settings.sepay_pay]}" FontSize="10" FontWeight="SemiBold" Foreground="#334155" TextAlignment="Center"/>
                                 <Border Width="56" Height="56" Background="#F8FAFC" BorderBrush="#E2E8F0" BorderThickness="1" CornerRadius="6" Margin="0,4,0,2">
                                     <ui:SymbolIcon Symbol="QrCode24" FontSize="36" Foreground="#0F172A" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                                 </Border>
-                                <TextBlock Text="{Binding Loc[settings.vietqr_scan]}" FontSize="9" Foreground="#64748B" TextAlignment="Center"/>
+                                <TextBlock Text="{Binding Loc[settings.sepay_scan]}" FontSize="9" Foreground="#64748B" TextAlignment="Center"/>
                             </StackPanel>
 
                             <!-- Khối WiFi miễn phí -->

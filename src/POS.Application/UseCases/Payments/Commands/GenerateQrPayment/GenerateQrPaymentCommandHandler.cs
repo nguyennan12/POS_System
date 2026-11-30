@@ -14,12 +14,14 @@ namespace POS.Application.UseCases.Payments.Commands.GenerateQrPayment;
 
 public sealed class GenerateQrPaymentCommandHandler(IOrderRepository orders, IPaymentRepository payments,
     IShiftRepository shifts, IStoreAccessPolicy access, IUnitOfWork uow, IEnumerable<IPaymentGateway> gateways,
-    QrPaymentOptions options, TimeProvider clock, IAuditLogRepository audit, ICurrentUser currentUser)
+    QrPaymentOptions options, TimeProvider clock, IAuditLogRepository audit, ICurrentUser currentUser,
+    POS.Application.UseCases.Orders.Services.ICheckoutGuardService checkoutGuard,
+    POS.Application.UseCases.Orders.Services.ICartCalculationService cartCalculation)
     : ICommandHandler<GenerateQrPaymentCommand, QrPaymentDto>
 {
     public async Task<Result<QrPaymentDto>> Handle(GenerateQrPaymentCommand command, CancellationToken cancellationToken)
     {
-        if (command.Method is not ("MoMo" or "VietQR")) return PaymentErrors.InvalidMethod;
+        if (command.Method is not ("MoMo" or "BankTransfer")) return PaymentErrors.InvalidMethod;
         var method = Enum.Parse<PaymentMethod>(command.Method);
         var gateway = gateways.SingleOrDefault(x => x.Method == method);
         if (gateway is null) return PaymentErrors.GatewayUnavailable;
@@ -30,11 +32,30 @@ public sealed class GenerateQrPaymentCommandHandler(IOrderRepository orders, IPa
             var order = await orders.GetByIdWithDetailsAsync(command.OrderId, ct);
             if (order is null) return PaymentErrors.InvalidOrder;
             if (!access.CanAccessStore(order.StoreId)) return PaymentErrors.InvalidStore;
+            {
+                var employee = await checkoutGuard.ValidateEmployeeAuthAsync(ct);
+                if (employee.IsFailure) return employee.Error;
+                var guards = await checkoutGuard.ValidatePreCheckoutGuardsAsync(order, employee.Value!, ct);
+                if (guards.IsFailure) return guards.Error;
+                var stock = await checkoutGuard.ValidateInventoryAsync(order, ct);
+                if (stock.IsFailure) return stock.Error;
+            }
+            if (order.Status == OrderStatus.Draft)
+            {
+                var previous = order.Discounts.ToList();
+                var calculated = await cartCalculation.RecalculateAsync(order, revalidateVoucher: true, cancellationToken: ct);
+                if (calculated.IsFailure) return calculated.Error;
+                orders.ReplaceDiscounts(previous, order.Discounts);
+                var confirmed = order.Confirm();
+                if (confirmed.IsFailure) return confirmed.Error;
+            }
             if (order.Status != OrderStatus.Confirmed) return PaymentErrors.InvalidOrder;
             if (order.CurrencyCode != "VND") return PaymentErrors.UnsupportedCurrency;
             var shift = await shifts.GetByIdAsync(order.ShiftId, ct);
             if (shift is null || shift.Status != ShiftStatus.Open || shift.StoreId != order.StoreId)
                 return PaymentErrors.ShiftClosed;
+            if (method == PaymentMethod.BankTransfer && await payments.HasUnreconciledBankReceiptsAsync(order.Id, ct))
+                return new Error(ErrorType.Invalid, "PAYMENT.RECONCILIATION_REQUIRED", "Có giao dịch ngân hàng cần đối soát trước khi tạo lại QR.");
             var now = clock.GetUtcNow();
             var expired = false;
             foreach (var pending in order.Payments.Where(x => x.Method == method && x.Status == PaymentStatus.Pending
@@ -53,8 +74,9 @@ public sealed class GenerateQrPaymentCommandHandler(IOrderRepository orders, IPa
             if (amount <= 0 || amount != decimal.Truncate(amount) || amount > 9999999999999999m)
                 return PaymentErrors.InvalidAmount;
             var reference = "POS" + Guid.NewGuid().ToString("N")[..20].ToUpperInvariant();
-            var session = new QrSessionDto("", null, now.AddMinutes(options.LifetimeMinutes));
-            var payment = Payment.CreatePendingQr(order.Id, method, amount, reference, session.ToJson());
+            var session = gateway.PrepareSession(new QrSessionDto("", null, now.AddMinutes(options.LifetimeMinutes)), reference);
+            if (session.IsFailure) return session.Error;
+            var payment = Payment.CreatePendingQr(order.Id, method, amount, reference, session.Value!.ToJson());
             await orders.AddPaymentsAsync([payment], ct);
             await audit.AddAsync(AuditLog.QrPaymentRequested(payment.Id, order.StoreId, currentUser.EmployeeId), ct);
             await uow.SaveChangesAsync(ct);

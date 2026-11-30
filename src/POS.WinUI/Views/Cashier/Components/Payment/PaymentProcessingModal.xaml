@@ -125,7 +125,7 @@
                         <Button Height="46"
                                 Padding="26,0"
                                 Command="{Binding ConfirmPaymentCommand}"
-                                IsEnabled="{Binding IsProcessingCheckout, Converter={StaticResource InverseBoolToVis}}"
+                                IsEnabled="{Binding IsProcessingCheckout, Converter={StaticResource InvertBoolConverter}}"
                                 Cursor="Hand">
                             <Button.Template>
                                 <ControlTemplate TargetType="Button">

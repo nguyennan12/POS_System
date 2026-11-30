@@ -52,14 +52,14 @@ public class PaymentStrategyTests
 
     [Theory]
     [InlineData("MoMo", PaymentMethod.MoMo)]
-    [InlineData("VietQR", PaymentMethod.VietQR)]
+    [InlineData("BankTransfer", PaymentMethod.BankTransfer)]
     [InlineData("Card", PaymentMethod.Card)]
     public async Task ElectronicPaymentStrategies_ShouldFail_WhenTransactionRefMissing(string methodStr, PaymentMethod expectedMethod)
     {
         IPaymentStrategy strategy = expectedMethod switch
         {
             PaymentMethod.MoMo => new MoMoPaymentStrategy(),
-            PaymentMethod.VietQR => new VietQrPaymentStrategy(),
+            PaymentMethod.BankTransfer => new SePayPaymentStrategy(),
             PaymentMethod.Card => new CardPaymentStrategy(),
             _ => throw new ArgumentException()
         };
@@ -70,7 +70,7 @@ public class PaymentStrategyTests
         var result = await strategy.ValidateAsync(payment, _dummyOrder);
 
         result.IsFailure.Should().BeTrue();
-        result.Error.Code.Should().Be(OrderErrors.TransactionRefRequired.Code);
+        result.Error.Code.Should().Be(expectedMethod == PaymentMethod.BankTransfer ? "PAYMENT.WEBHOOK_REQUIRED" : OrderErrors.TransactionRefRequired.Code);
     }
 
     [Fact]
@@ -146,7 +146,7 @@ public class PaymentStrategyTests
         {
             new CashPaymentStrategy(),
             new MoMoPaymentStrategy(),
-            new VietQrPaymentStrategy(),
+            new SePayPaymentStrategy(),
             new CardPaymentStrategy(),
             new PointsPaymentStrategy(_customerRepository)
         };
@@ -155,7 +155,7 @@ public class PaymentStrategyTests
 
         factory.GetStrategy(PaymentMethod.Cash).Should().BeOfType<CashPaymentStrategy>();
         factory.GetStrategy(PaymentMethod.MoMo).Should().BeOfType<MoMoPaymentStrategy>();
-        factory.GetStrategy(PaymentMethod.VietQR).Should().BeOfType<VietQrPaymentStrategy>();
+        factory.GetStrategy(PaymentMethod.BankTransfer).Should().BeOfType<SePayPaymentStrategy>();
         factory.GetStrategy(PaymentMethod.Card).Should().BeOfType<CardPaymentStrategy>();
         factory.GetStrategy(PaymentMethod.Points).Should().BeOfType<PointsPaymentStrategy>();
     }

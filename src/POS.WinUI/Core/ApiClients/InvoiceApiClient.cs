@@ -26,6 +26,9 @@ public sealed class InvoiceApiClient(HttpClient http, SessionService session) : 
     public async Task<InvoiceDetailResponse> GetByIdAsync(Guid id, CancellationToken ct = default) =>
         RequireData(await GetAsync<ApiResponse<InvoiceDetailResponse>>($"{Route}/{id}", ct));
 
+    public async Task<ReceiptDataResponse> GetSaleReceiptAsync(Guid id, int paperWidth, CancellationToken ct = default) =>
+        RequireData(await GetAsync<ApiResponse<ReceiptDataResponse>>($"{Route}/{id}/receipt?reprint=false&paperWidth={paperWidth}", ct));
+
     public async Task<ReceiptDataResponse> GetReprintReceiptAsync(Guid id, int paperWidth, CancellationToken ct = default) =>
         RequireData(await GetAsync<ApiResponse<ReceiptDataResponse>>($"{Route}/{id}/receipt?reprint=true&paperWidth={paperWidth}", ct));
 

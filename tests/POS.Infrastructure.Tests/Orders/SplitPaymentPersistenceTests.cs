@@ -548,11 +548,12 @@ public class SplitPaymentPersistenceTests
                 var employee = new Employee("Cashier", "payment_cashier", "unused", "unused", role.Id, storeId: store.Id);
                 employee.setPinLookUpHash(new string('a', 64));
                 fixture.employeeId = employee.Id;
-                var shift = Shift.Open(store.Id, employee.Id, 0, null);
+                var register = new PosRegister(store.Id, "Payment test terminal", "PAY-01");
+                var shift = Shift.Open(store.Id, register.Id, employee.Id, 0, null);
                 var category = Category.Create(store.Id, "Category");
                 var product = new Product(store.Id, category.Id, "Product", "piece");
                 var sku = new Sku(product.Id, store.Id, "PAY-SKU", "123456789", 100, 50, 0, true) { Product = product };
-                var tier = new MemberTier(MemberTierName.Normal, 0, 0, 0);
+                var tier = new MemberTier(MemberTierName.Normal, 0, 0, 0, pointRedemptionRate: 1);
                 var customer = new Customer("Customer", "0123456789", tier.Id);
                 var order = Order.CreateDraft(store.Id, shift.Id, employee.Id, customer.Id);
                 var second = Order.CreateDraft(store.Id, shift.Id, employee.Id, customer.Id);
@@ -564,7 +565,7 @@ public class SplitPaymentPersistenceTests
                 }
                 fixture.OrderId = order.Id;
                 fixture.SecondOrderId = second.Id;
-                db.AddRange(store, role, employee, shift, category, product, sku, tier, customer,
+                db.AddRange(store, role, employee, register, shift, category, product, sku, tier, customer,
                     new LoyaltyAccount(customer.Id, 200), new StockEntry(store.Id, sku.Id, 10), order, second);
                 await db.SaveChangesAsync();
                 return fixture;
@@ -584,7 +585,7 @@ public class SplitPaymentPersistenceTests
             var vouchers = new VoucherRepository(db);
             var strategies = new PaymentStrategyFactory([
                 new CashPaymentStrategy(), new CardPaymentStrategy(), new MoMoPaymentStrategy(),
-                new VietQrPaymentStrategy(), new PointsPaymentStrategy(customers)]);
+                new SePayPaymentStrategy(), new PointsPaymentStrategy(customers)]);
             var services = new ServiceCollection();
             services.AddLogging();
             services.AddApplication();
@@ -594,6 +595,7 @@ public class SplitPaymentPersistenceTests
             services.AddSingleton<IShiftRepository>(new ShiftRepository(db));
             services.AddSingleton<IEmployeeRepository>(new EmployeeRepository(db));
             services.AddSingleton<ICustomerRepository>(customers);
+            services.AddSingleton<IMemberTierRepository>(new MemberTierRepository(db));
             services.AddSingleton<IStockEntryRepository>(new StockEntryRepository(db));
             services.AddSingleton<IVoucherRepository>(vouchers);
             services.AddSingleton<IStockTransactionRepository>(new StockTransactionRepository(db));

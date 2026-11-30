@@ -12,7 +12,7 @@ public class GetInvoicesQueryValidator : AbstractValidator<GetInvoicesQuery>
             RuleFor(x => x.Filter.Search).MaximumLength(100)
                 .WithMessage("Từ khóa tìm kiếm tối đa 100 ký tự.");
             RuleFor(x => x.Filter.PaymentMethod)
-                .Must(value => value is null || new[] { "Cash", "Card", "MoMo", "VietQR", "Points" }
+                .Must(value => value is null || new[] { "Cash", "Card", "MoMo", "VietQR", "BankTransfer", "Points" }
                     .Contains(value, StringComparer.OrdinalIgnoreCase))
                 .WithMessage("Phương thức thanh toán không hợp lệ.");
             RuleFor(x => x.Filter.PageNumber).GreaterThanOrEqualTo(1)

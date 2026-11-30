@@ -74,7 +74,7 @@
         </Style>
     </UserControl.Resources>
 
-    <Border Background="#FFFFFF"
+    <Border IsEnabled="{Binding CanEditSePaySelection}" Background="#FFFFFF"
             BorderBrush="#E2E8F0"
             BorderThickness="1"
             CornerRadius="16"

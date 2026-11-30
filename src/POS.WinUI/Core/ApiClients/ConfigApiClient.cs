@@ -8,7 +8,7 @@ using POS.WinUI.Core.Services;
 namespace POS.WinUI.Core.ApiClients;
 
 /// <summary>Gọi REST API cho resource 'config' (SystemConfig và i18n).</summary>
-public sealed class ConfigApiClient : BaseApiClient
+public sealed partial class ConfigApiClient : BaseApiClient
 {
     public ConfigApiClient(HttpClient http, SessionService session)
         : base(http, session) { }

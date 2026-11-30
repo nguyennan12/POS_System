@@ -29,7 +29,7 @@ public sealed partial class OrdersViewModel : ManagementTabViewModelBase
     public bool CanRead => IsPreview || HasPermission(AppPermissions.Invoices.Read);
     public ObservableCollection<InvoiceViewItem> Invoices { get; } = [];
     public ObservableCollection<string> PrinterOptions { get; } = [];
-    public string[] PaymentMethods { get; } = ["Tất cả thanh toán", "Tiền mặt", "VietQR", "Thẻ ngân hàng", "MoMo", "Điểm thành viên"];
+    public string[] PaymentMethods { get; } = ["Tất cả thanh toán", "Tiền mặt", "SePay", "VietQR (lịch sử)", "Thẻ ngân hàng", "MoMo", "Điểm thành viên"];
     public int[] PaperWidths { get; } = [80, 58];
     public int[] CopyOptions { get; } = [1, 2, 3];
     [ObservableProperty] private string _search = "";
@@ -122,7 +122,7 @@ public sealed partial class OrdersViewModel : ManagementTabViewModelBase
     private static string? PaymentCode(string label) => label switch
     {
         "Tiền mặt" => "Cash", "Thẻ ngân hàng" => "Card", "Điểm thành viên" => "Points",
-        "VietQR" => "VietQR", "MoMo" => "MoMo", _ => null
+        "SePay" => "BankTransfer", "VietQR (lịch sử)" => "VietQR", "MoMo" => "MoMo", _ => null
     };
 
     private async Task LoadPageAsync(int page)

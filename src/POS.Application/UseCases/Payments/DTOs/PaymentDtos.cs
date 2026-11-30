@@ -4,7 +4,8 @@ using POS.Domain.Orders;
 namespace POS.Application.UseCases.Payments.DTOs;
 
 public record QrPaymentDto(Guid PaymentId, Guid OrderId, string Method, decimal Amount,
-    string QrCodeData, string? DeepLink, DateTimeOffset ExpiresAt);
+    string QrCodeData, string? DeepLink, DateTimeOffset ExpiresAt,
+    string? BankCode = null, string? AccountNo = null, string? AccountName = null, string? TransferContent = null, string? Mode = null);
 
 public record PaymentStatusDto(Guid PaymentId, Guid OrderId, string Method, decimal Amount,
     string Status, string? TransactionRef, DateTimeOffset? PaidAt)
@@ -16,7 +17,8 @@ public record PaymentStatusDto(Guid PaymentId, Guid OrderId, string Method, deci
 
 // Only whitelisted gateway fields are persisted. Never store webhook bodies or signatures here.
 public record QrSessionDto(string QrCodeData, string? DeepLink, DateTimeOffset ExpiresAt,
-    string? ProviderRef = null)
+    string? ProviderRef = null, string? BankCode = null, string? AccountNo = null,
+    string? AccountName = null, string? Gateway = null, string? Mode = null, string? TransferContent = null, string? WebhookAccountNo = null, string? SubAccount = null)
 {
     public string ToJson() => JsonSerializer.Serialize(this);
 
@@ -28,19 +30,19 @@ public record QrSessionDto(string QrCodeData, string? DeepLink, DateTimeOffset E
     }
 
     public QrPaymentDto ToDto(Payment payment) => new(payment.Id, payment.OrderId,
-        payment.Method.ToString(), payment.Amount, QrCodeData, DeepLink, ExpiresAt);
+        payment.Method.ToString(), payment.Amount, QrCodeData, DeepLink, ExpiresAt, BankCode, AccountNo, AccountName, TransferContent, Mode);
 }
 
 public record MomoWebhookDto(string PartnerCode, string OrderId, string RequestId, long Amount,
     string OrderInfo, string OrderType, long TransId, int ResultCode, string Message, string PayType,
     long ResponseTime, string ExtraData, string Signature);
 
-public record VietQrWebhookDto(string Gateway, string TransactionDate, string AccountNumber,
-    string? SubAccount, decimal Amount, string Content, string? TransferType, string? Description,
-    long TransactionId, string? ReferenceCode);
+public record SePayWebhookDto(long Id, string Gateway, string TransactionDate, string AccountNumber,
+    string? SubAccount, string? Code, string Content, string TransferType, string? Description,
+    decimal TransferAmount, decimal Accumulated, string? ReferenceCode);
 
-public record WebhookEnvelopeDto(MomoWebhookDto? Momo = null, VietQrWebhookDto? VietQr = null,
-    byte[]? RawBody = null, string? Signature = null);
+public record WebhookEnvelopeDto(MomoWebhookDto? Momo = null, SePayWebhookDto? SePay = null,
+    byte[]? RawBody = null, string? Signature = null, string? Timestamp = null);
 
 public record VerifiedWebhookDto(string MerchantReference, string TransactionReference,
     decimal Amount, bool Success, DateTimeOffset OccurredAt, Guid? OrderId = null,

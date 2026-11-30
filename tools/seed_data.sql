@@ -449,7 +449,7 @@ BEGIN
                 END IF;
                 INSERT INTO payments(id,order_id,method,amount,change_amount,transaction_ref,merchant_reference,status,gateway_response_json,paid_at)
                 VALUES(md5('seed-payment:'||v_order::text)::uuid,v_order,
-                       CASE v_order_no%5 WHEN 0 THEN 'Card' WHEN 1 THEN 'VietQR' WHEN 2 THEN 'MoMo' ELSE 'Cash' END,
+                       CASE v_order_no%5 WHEN 0 THEN 'Card' WHEN 1 THEN 'BankTransfer' WHEN 2 THEN 'MoMo' ELSE 'Cash' END,
                        CASE WHEN v_order_no%5=3 THEN v_total+20000 ELSE v_total END,
                        CASE WHEN v_order_no%5=3 THEN 20000 ELSE NULL END,
                        CASE WHEN v_order_no%5 IN (0,1,2) THEN 'DEMO-'||to_char(v_day,'YYYYMMDD')||'-'||lpad(v_order_no::text,3,'0') ELSE NULL END,
@@ -520,7 +520,7 @@ BEGIN
                'VND',CASE WHEN v_i=4 THEN 0 ELSE v_price END,0,
                CASE WHEN v_i=4 THEN 0 ELSE round(v_price*v_tax/100,2) END,
                CASE WHEN v_i=4 THEN 0 ELSE v_price+round(v_price*v_tax/100,2) END,
-               CASE v_i WHEN 1 THEN 'Khách đổi ý trước thanh toán' WHEN 2 THEN 'Chờ khách hoàn tất VietQR' WHEN 3 THEN 'Giao dịch thẻ bị từ chối' ELSE 'Giỏ hàng nháp chưa checkout' END,
+               CASE v_i WHEN 1 THEN 'Khách đổi ý trước thanh toán' WHEN 2 THEN 'Chờ khách hoàn tất BankTransfer' WHEN 3 THEN 'Giao dịch thẻ bị từ chối' ELSE 'Giỏ hàng nháp chưa checkout' END,
                v_cashier,(v_day+time '19:00') AT TIME ZONE 'Asia/Ho_Chi_Minh',NULL,
                CASE WHEN v_i=1 THEN 'Khách yêu cầu hủy trước khi thanh toán' ELSE NULL END)
         ON CONFLICT (id) DO NOTHING;
@@ -531,7 +531,7 @@ BEGIN
         END IF;
         IF v_i IN (2,3) THEN
             INSERT INTO payments(id,order_id,method,amount,change_amount,transaction_ref,merchant_reference,status,gateway_response_json,paid_at)
-            VALUES(md5('seed-edge-payment:'||v_i::text)::uuid,v_order,CASE WHEN v_i=2 THEN 'VietQR' ELSE 'Card' END,
+            VALUES(md5('seed-edge-payment:'||v_i::text)::uuid,v_order,CASE WHEN v_i=2 THEN 'BankTransfer' ELSE 'Card' END,
                    v_price+round(v_price*v_tax/100,2),NULL,
                    CASE WHEN v_i=3 THEN 'DEMO-DECLINED-20261016' ELSE NULL END,
                    CASE WHEN v_i=2 THEN 'MREF-PENDING-20261116' ELSE NULL END,
@@ -554,7 +554,7 @@ BEGIN
     VALUES(md5('seed-edge-item:qr-timeout')::uuid,v_order,v_sku,1,v_price,0,round(v_price*v_tax/100,2),v_price+round(v_price*v_tax/100,2))
     ON CONFLICT (id) DO NOTHING;
     INSERT INTO payments(id,order_id,method,amount,change_amount,transaction_ref,merchant_reference,status,gateway_response_json,paid_at)
-    VALUES(md5('seed-edge-payment:qr-timeout')::uuid,v_order,'VietQR',v_price+round(v_price*v_tax/100,2),NULL,NULL,
+    VALUES(md5('seed-edge-payment:qr-timeout')::uuid,v_order,'BankTransfer',v_price+round(v_price*v_tax/100,2),NULL,NULL,
            'MREF-TIMEOUT-20261221','Timeout','{"seed":true,"state":"expired"}'::jsonb,NULL)
     ON CONFLICT (id) DO NOTHING;
 

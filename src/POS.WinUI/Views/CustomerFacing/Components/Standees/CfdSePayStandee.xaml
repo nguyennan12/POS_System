@@ -1,4 +1,4 @@
-<UserControl x:Class="POS.WinUI.Views.CustomerFacing.Components.Standees.CfdVietQrStandee"
+<UserControl x:Class="POS.WinUI.Views.CustomerFacing.Components.Standees.CfdSePayStandee"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
@@ -7,9 +7,9 @@
              xmlns:vm="clr-namespace:POS.WinUI.ViewModels.CustomerFacing"
              mc:Ignorable="d" 
              d:DataContext="{d:DesignInstance vm:CfdLiveCartViewModel}">
-    <!-- ════════════════════ METHOD 1: VIETQR (BANK TRANSFER 24/7) ════════════════════ -->
+    <!-- ════════════════════ METHOD 1: SEPAY (BANK TRANSFER 24/7) ════════════════════ -->
     <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center"
-                Visibility="{Binding ShowSingleVietQr, Converter={StaticResource BoolToVis}}">
+                Visibility="{Binding ShowSingleSePay, Converter={StaticResource BoolToVis}}">
         
         <!-- Method Pill -->
         <Border HorizontalAlignment="Center" 
@@ -19,10 +19,10 @@
                 CornerRadius="22" 
                 Padding="18,6" 
                 Margin="0,0,0,8">
-            <TextBlock Text="THANH TOÁN VIETQR 24/7" FontSize="11" FontWeight="Black" Foreground="White" HorizontalAlignment="Center"/>
+            <TextBlock Text="THANH TOÁN SEPAY" FontSize="11" FontWeight="Black" Foreground="White" HorizontalAlignment="Center"/>
         </Border>
 
-        <!-- Standee VietQR Napas 247 Chính Hãng -->
+        <!-- Standee BankTransfer Napas 247 Chính Hãng -->
         <Border Width="340"
                 BorderBrush="#FED7AA"
                 BorderThickness="1.5"
@@ -32,19 +32,16 @@
                 Padding="14,12"
                 ClipToBounds="True">
             <Border.Background>
-                <ImageBrush ImageSource="/Resources/Assets/vietqr_standee_bg.png" Stretch="UniformToFill"/>
+                <SolidColorBrush Color="#EAF4FB"/>
             </Border.Background>
             <Border.Effect>
                 <DropShadowEffect BlurRadius="28" Color="#0F172A" Opacity="0.25" ShadowDepth="6" Direction="270"/>
             </Border.Effect>
 
             <StackPanel HorizontalAlignment="Center">
-                <!-- Header: VIETQR & NAPAS 247 Logos trong Badge Trắng bo góc -->
+                <!-- Header: SEPAY & NAPAS 247 Logos trong Badge Trắng bo góc -->
                 <Border Background="#FFFFFF" CornerRadius="10" Padding="14,5" HorizontalAlignment="Center" Margin="0,0,0,10">
-                    <Image Source="/Resources/Assets/vietqr_header.png"
-                           Height="28"
-                           Stretch="Uniform"
-                           RenderOptions.BitmapScalingMode="HighQuality"/>
+                    <TextBlock Text="SePay" FontSize="28" FontWeight="Bold" Foreground="#005BAA" HorizontalAlignment="Center"/>
                 </Border>
 
                 <!-- Scanner Frame with Blue Corner Brackets & Dynamic QR -->
@@ -76,7 +73,7 @@
                                 Visibility="{Binding PaymentQrImage, Converter={StaticResource InverseNullOrEmptyToVis}}">
                             <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
                                 <ui:SymbolIcon Symbol="QrCode24" FontSize="44" Foreground="#64748B"/>
-                                <TextBlock Text="Đang tạo mã VietQR..." FontSize="11.5" Foreground="#64748B" Margin="0,6,0,0" HorizontalAlignment="Center"/>
+                                <TextBlock Text="Đang tạo mã BankTransfer..." FontSize="11.5" Foreground="#64748B" Margin="0,6,0,0" HorizontalAlignment="Center"/>
                             </StackPanel>
                         </Border>
                     </Grid>
@@ -84,15 +81,12 @@
 
                 <!-- Footer: Bank Logos trong Badge Trắng -->
                 <Border Background="#FFFFFF" CornerRadius="8" Padding="12,4" HorizontalAlignment="Center" Margin="0,10,0,0">
-                    <Image Source="/Resources/Assets/vietqr_banks_footer.png"
-                           Height="20"
-                           Stretch="Uniform"
-                           RenderOptions.BitmapScalingMode="HighQuality"/>
+                    <TextBlock Text="Chuyển khoản ngân hàng" FontSize="11" Foreground="#64748B" HorizontalAlignment="Center"/>
                 </Border>
             </StackPanel>
         </Border>
 
-        <!-- 👑 VIP POINTS DEDUCTION BADGE (Dưới ảnh QR VietQR) -->
+        <!-- 👑 VIP POINTS DEDUCTION BADGE (Dưới ảnh QR BankTransfer) -->
         <Border Width="340"
                 Background="#FFFFFF" 
                 BorderBrush="#FDE68A" 

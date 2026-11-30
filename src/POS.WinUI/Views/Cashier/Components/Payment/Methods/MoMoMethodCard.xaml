@@ -115,7 +115,7 @@
                     <Border Background="#FCE7F3" CornerRadius="6" Padding="6,3" Visibility="{Binding IsMoMoInSplit, Converter={StaticResource BoolToVis}}">
                         <TextBlock Text="Đã chọn" FontSize="11" FontWeight="Bold" Foreground="#BE185D"/>
                     </Border>
-                    <Border Background="#F1F5F9" CornerRadius="6" Padding="6,3" Visibility="{Binding IsVietQrInSplit, Converter={StaticResource BoolToVis}}" ToolTip="Đã chọn phương thức VietQR (tối đa 1 hình thức QR)">
+                    <Border Background="#F1F5F9" CornerRadius="6" Padding="6,3" Visibility="{Binding IsSePayInSplit, Converter={StaticResource BoolToVis}}" ToolTip="Đã chọn phương thức BankTransfer (tối đa 1 hình thức QR)">
                         <TextBlock Text="Tối đa 1 QR" FontSize="11" FontWeight="SemiBold" Foreground="#94A3B8"/>
                     </Border>
                     <Border Background="#F1F5F9" CornerRadius="6" Padding="6,3" Visibility="{Binding CanAddMoMo, Converter={StaticResource BoolToVis}}">

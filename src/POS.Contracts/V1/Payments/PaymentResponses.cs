@@ -7,7 +7,8 @@ public record QrPaymentResponse(
     decimal Amount,
     string QrCodeData,
     string? DeepLink,
-    DateTimeOffset ExpiresAt
+    DateTimeOffset ExpiresAt,
+    string? BankCode = null, string? AccountNo = null, string? AccountName = null, string? TransferContent = null, string? Mode = null
 );
 
 public record PaymentStatusResponse(
@@ -25,7 +26,7 @@ public record MomoWebhookResponse(
     string Message
 );
 
-public record VietQrWebhookResponse(
+public record SePayWebhookResponse(
     bool Success,
     string Message
 );

@@ -10,6 +10,8 @@ public class DeviceSettingsData
     public string? StoreName { get; set; }
     public string? RegisterId { get; set; }
     public string? RegisterName { get; set; }
+    public Guid? PendingBankOrderId { get; set; }
+    public string? PendingBankEmployeeId { get; set; }
     public DateTime? LastUpdated { get; set; }
 }
 
@@ -55,6 +57,14 @@ public sealed class LocalDeviceSettingsService
         _settings.RegisterName = registerName;
         _settings.LastUpdated = DateTime.UtcNow;
 
+        PersistSettings();
+    }
+
+    public Guid? GetPendingBankOrder(string? employeeId) => _settings.PendingBankEmployeeId == employeeId ? _settings.PendingBankOrderId : null;
+    public void SavePendingBankOrder(Guid? orderId, string? employeeId)
+    {
+        _settings.PendingBankOrderId = orderId;
+        _settings.PendingBankEmployeeId = employeeId;
         PersistSettings();
     }
 

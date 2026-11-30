@@ -38,6 +38,11 @@ public class AuditLog : BaseEntity
         EntityId = paymentId, Action = "QrPaymentRequested"
     };
 
+    public static AuditLog PaymentOperation(Guid entityId, Guid? storeId, Guid? actorId, string action) => new()
+    {
+        EmployeeId = actorId, StoreId = storeId, EntityType = "Payment", EntityId = entityId, Action = action
+    };
+
     public Guid? StoreId { get; private set; }
     public Store? Store { get; private set; }
 

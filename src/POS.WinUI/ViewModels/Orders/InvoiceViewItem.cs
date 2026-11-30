@@ -48,6 +48,6 @@ public sealed partial class InvoiceViewItem : ObservableObject
     public static string Money(decimal value) => value.ToString("N0", CultureInfo.GetCultureInfo("vi-VN")) + " ₫";
     public static string PaymentLabel(string method) => method switch
     {
-        "Cash" => "Tiền mặt", "Card" => "Thẻ ngân hàng", "Points" => "Điểm thành viên", _ => method
+        "BankTransfer" => "SePay · Chuyển khoản", "VietQR" => "VietQR (lịch sử)", "Cash" => "Tiền mặt", "Card" => "Thẻ ngân hàng", "Points" => "Điểm thành viên", _ => method
     };
 }

@@ -4,10 +4,13 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Documents;
 using System.Windows.Media;
+using System.Windows.Media.Imaging;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Win32;
 using POS.Contracts.V1.Orders;
 using POS.WinUI.ViewModels.Orders;
+using ZXing;
+using ZXing.QrCode;
 
 namespace POS.WinUI.Core.Services;
 
@@ -15,12 +18,17 @@ public interface IInvoiceOutputService
 {
     IReadOnlyList<string> GetPrinterNames();
     bool PrintReceipt(ReceiptDataResponse receipt, string printerName, int copies);
+    bool PrintReceipt(ReceiptDataResponse receipt, string printerName, int copies, string? wifiSsid, string? wifiPassword)
+        => PrintReceipt(receipt, printerName, copies);
+    bool PrintSaleReceipt(ReceiptDataResponse receipt, string printerName, int copies) => false;
     bool SavePdf(byte[] bytes, string invoiceNo);
 }
 
 public sealed class InvoiceOutputService(IConfiguration configuration) : IInvoiceOutputService
 {
     public const string ChoosePrinter = "Chọn máy in trong hộp thoại…";
+    public const string DefaultWifiSsid = "OraPOS_Store_WiFi";
+    public const string DefaultWifiPassword = "matkhaucuahang";
 
     public IReadOnlyList<string> GetPrinterNames()
     {
@@ -33,9 +41,24 @@ public sealed class InvoiceOutputService(IConfiguration configuration) : IInvoic
         return names;
     }
 
-    public bool PrintReceipt(ReceiptDataResponse receipt, string printerName, int copies)
+    public bool PrintReceipt(ReceiptDataResponse receipt, string printerName, int copies) =>
+        PrintReceipt(receipt, printerName, copies, null, null);
+
+    public bool PrintReceipt(ReceiptDataResponse receipt, string printerName, int copies, string? wifiSsid, string? wifiPassword)
     {
         if (!receipt.IsReprint) throw new InvalidOperationException("Phiếu in lại phải có dấu bản sao.");
+        return PrintDocument(receipt, printerName, copies, wifiSsid, wifiPassword);
+    }
+
+    public bool PrintSaleReceipt(ReceiptDataResponse receipt, string printerName, int copies)
+    {
+        if (receipt.IsReprint || receipt.AmountPaid != receipt.GrandTotal)
+            throw new InvalidOperationException("Chỉ in hóa đơn gốc khi backend đã xác nhận thanh toán đủ.");
+        return PrintDocument(receipt, printerName, copies, null, null);
+    }
+
+    private bool PrintDocument(ReceiptDataResponse receipt, string printerName, int copies, string? wifiSsid, string? wifiPassword)
+    {
         if (copies is < 1 or > 3) throw new InvalidOperationException("Số bản in phải từ 1 đến 3.");
         var dialog = new PrintDialog();
         using var server = new LocalPrintServer();
@@ -49,58 +72,497 @@ public sealed class InvoiceOutputService(IConfiguration configuration) : IInvoic
             dialog.PrintQueue = configuredQueue;
             dialog.PrintTicket = configuredQueue!.DefaultPrintTicket;
         }
+
         var width = (receipt.PaperWidth == 58 ? 58 : 80) * 96d / 25.4;
-        var document = CreateReceiptDocument(receipt, Math.Min(width, dialog.PrintableAreaWidth));
+        var effectiveSsid = !string.IsNullOrWhiteSpace(wifiSsid) ? wifiSsid : configuration["PrinterSettings:WifiSsid"] ?? DefaultWifiSsid;
+        var effectivePassword = !string.IsNullOrWhiteSpace(wifiPassword) ? wifiPassword : configuration["PrinterSettings:WifiPassword"] ?? DefaultWifiPassword;
+
+        var document = CreateReceiptDocument(receipt, Math.Min(width, dialog.PrintableAreaWidth), effectiveSsid, effectivePassword);
         document.PageHeight = dialog.PrintableAreaHeight;
-        // A failure is surfaced without automatic retry, which could print duplicate copies.
         dialog.PrintTicket ??= new PrintTicket();
         dialog.PrintTicket.CopyCount = copies;
         dialog.PrintDocument(((IDocumentPaginatorSource)document).DocumentPaginator, $"BẢN SAO - {receipt.InvoiceNo}");
         return true;
     }
 
-    public static FlowDocument CreateReceiptDocument(ReceiptDataResponse receipt, double width)
+    public static FlowDocument CreateReceiptDocument(ReceiptDataResponse receipt, double width, string? wifiSsid = null, string? wifiPassword = null)
     {
+        var effectiveWidth = Math.Max(220, width);
+        var innerWidth = effectiveWidth - 16;
+        var isK58 = receipt.PaperWidth == 58;
+
         var document = new FlowDocument
         {
-            FontFamily = new FontFamily("Segoe UI"), FontSize = 11,
-            PageWidth = width, ColumnWidth = width, PagePadding = new Thickness(10),
-            Foreground = Brushes.Black, Background = Brushes.White
+            FontFamily = new FontFamily("Segoe UI"),
+            FontSize = isK58 ? 9.5 : 10.5,
+            PageWidth = effectiveWidth,
+            ColumnWidth = effectiveWidth,
+            PagePadding = new Thickness(8, 10, 8, 10),
+            Foreground = Brushes.Black,
+            Background = Brushes.White
         };
-        void Line(string text, bool bold = false, bool center = false) => document.Blocks.Add(
-            new Paragraph(new Run(text))
-            {
-                Margin = new Thickness(0, 0, 0, 5), FontWeight = bold ? FontWeights.Bold : FontWeights.Normal,
-                TextAlignment = center ? TextAlignment.Center : TextAlignment.Left
-            });
+
+        var textMuted = new SolidColorBrush(Color.FromRgb(0x47, 0x55, 0x69));
+        var borderMuted = new SolidColorBrush(Color.FromRgb(0xCB, 0xD5, 0xE1));
+        var highlightBrush = new SolidColorBrush(Color.FromRgb(0xD9, 0x77, 0x06)); // Cam ấm chuẩn POS
         static string Money(decimal amount) => InvoiceViewItem.Money(amount);
-        Line(receipt.StoreName, true, true);
-        foreach (var value in new[] { receipt.StoreAddress, receipt.StorePhone, receipt.ReceiptHeader })
-            if (!string.IsNullOrWhiteSpace(value)) Line(value, center: true);
-        Line("HÓA ĐƠN BÁN LẺ", true, true);
-        Line("BẢN SAO / REPRINT", true, true);
-        Line(receipt.InvoiceNo ?? receipt.OrderNo, true);
-        Line($"Ngày: {receipt.IssuedAt ?? receipt.CreatedAt:dd/MM/yyyy HH:mm}");
-        Line($"Thu ngân: {receipt.CashierName}");
-        Line($"Khách: {receipt.BuyerName ?? "Khách lẻ"}");
-        if (!string.IsNullOrWhiteSpace(receipt.BuyerTaxCode)) Line($"MST: {receipt.BuyerTaxCode}");
-        if (!string.IsNullOrWhiteSpace(receipt.BuyerAddress)) Line(receipt.BuyerAddress);
-        Line("────────────────────────");
+
+        UIElement DottedDivider() => new TextBlock
+        {
+            Text = "- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -",
+            FontSize = 10,
+            Foreground = borderMuted,
+            TextAlignment = TextAlignment.Center,
+            Margin = new Thickness(0, 4, 0, 4)
+        };
+
+        // 1. Header Block: Cửa hàng & Thông tin chung
+        var headerPanel = new StackPanel { Width = innerWidth };
+
+        headerPanel.Children.Add(new TextBlock
+        {
+            Text = receipt.StoreName,
+            FontSize = isK58 ? 12.5 : 14,
+            FontWeight = FontWeights.Bold,
+            TextAlignment = TextAlignment.Center,
+            TextWrapping = TextWrapping.Wrap,
+            Margin = new Thickness(0, 0, 0, 3)
+        });
+
+        foreach (var text in new[] { receipt.StoreAddress, receipt.StorePhone, receipt.ReceiptHeader })
+        {
+            if (!string.IsNullOrWhiteSpace(text))
+            {
+                headerPanel.Children.Add(new TextBlock
+                {
+                    Text = text,
+                    FontSize = isK58 ? 8.5 : 9.5,
+                    Foreground = textMuted,
+                    TextAlignment = TextAlignment.Center,
+                    TextWrapping = TextWrapping.Wrap,
+                    Margin = new Thickness(0, 0, 0, 2)
+                });
+            }
+        }
+
+        headerPanel.Children.Add(DottedDivider());
+
+        // 2. Tiêu đề Hóa đơn
+        headerPanel.Children.Add(new TextBlock
+        {
+            Text = "HÓA ĐƠN BÁN HÀNG",
+            FontSize = isK58 ? 12 : 13.5,
+            FontWeight = FontWeights.Bold,
+            TextAlignment = TextAlignment.Center,
+            Margin = new Thickness(0, 2, 0, 2)
+        });
+
+        if (receipt.IsReprint)
+        {
+            var reprintBorder = new Border
+            {
+                BorderBrush = Brushes.Black,
+                BorderThickness = new Thickness(1),
+                Padding = new Thickness(8, 3, 8, 3),
+                Margin = new Thickness(0, 3, 0, 5),
+                HorizontalAlignment = HorizontalAlignment.Center,
+                Child = new TextBlock
+                {
+                    Text = "BẢN SAO / REPRINT",
+                    FontWeight = FontWeights.Bold,
+                    FontSize = 10,
+                    TextAlignment = TextAlignment.Center
+                }
+            };
+            headerPanel.Children.Add(reprintBorder);
+        }
+
+        // Meta thông tin: Ngày giờ & Số hóa đơn
+        var metaGrid1 = new Grid { Margin = new Thickness(0, 3, 0, 2) };
+        metaGrid1.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        metaGrid1.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Auto) });
+
+        var dateText = new TextBlock
+        {
+            Text = $"Ngày: {receipt.IssuedAt ?? receipt.CreatedAt:dd/MM/yyyy HH:mm}",
+            FontSize = isK58 ? 8.5 : 9.5,
+            Foreground = textMuted
+        };
+        Grid.SetColumn(dateText, 0);
+        metaGrid1.Children.Add(dateText);
+
+        var noText = new TextBlock
+        {
+            Text = $"Số: {receipt.InvoiceNo ?? receipt.OrderNo}",
+            FontSize = isK58 ? 8.5 : 9.5,
+            Foreground = textMuted,
+            FontWeight = FontWeights.SemiBold
+        };
+        Grid.SetColumn(noText, 1);
+        metaGrid1.Children.Add(noText);
+        headerPanel.Children.Add(metaGrid1);
+
+        // Thu ngân & Khách hàng
+        var metaGrid2 = new Grid { Margin = new Thickness(0, 1, 0, 3) };
+        metaGrid2.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        metaGrid2.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Auto) });
+
+        var cashierText = new TextBlock
+        {
+            Text = $"Thu ngân: {receipt.CashierName}",
+            FontSize = isK58 ? 8.5 : 9.5,
+            Foreground = textMuted
+        };
+        Grid.SetColumn(cashierText, 0);
+        metaGrid2.Children.Add(cashierText);
+
+        var buyerText = new TextBlock
+        {
+            Text = $"Khách: {receipt.BuyerName ?? "Khách lẻ"}",
+            FontSize = isK58 ? 8.5 : 9.5,
+            Foreground = textMuted
+        };
+        Grid.SetColumn(buyerText, 1);
+        metaGrid2.Children.Add(buyerText);
+        headerPanel.Children.Add(metaGrid2);
+
+        if (!string.IsNullOrWhiteSpace(receipt.BuyerTaxCode))
+        {
+            headerPanel.Children.Add(new TextBlock
+            {
+                Text = $"MST: {receipt.BuyerTaxCode}",
+                FontSize = 9,
+                Foreground = textMuted,
+                Margin = new Thickness(0, 1, 0, 1)
+            });
+        }
+
+        if (!string.IsNullOrWhiteSpace(receipt.BuyerAddress))
+        {
+            headerPanel.Children.Add(new TextBlock
+            {
+                Text = $"Địa chỉ: {receipt.BuyerAddress}",
+                FontSize = 9,
+                Foreground = textMuted,
+                TextWrapping = TextWrapping.Wrap,
+                Margin = new Thickness(0, 1, 0, 2)
+            });
+        }
+
+        headerPanel.Children.Add(DottedDivider());
+        document.Blocks.Add(new BlockUIContainer(headerPanel) { Margin = new Thickness(0) });
+
+        // 3. Bảng Sản phẩm (Items Table)
+        var tablePanel = new StackPanel { Width = innerWidth };
+        var tableGrid = new Grid { Margin = new Thickness(0, 2, 0, 4) };
+        tableGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(isK58 ? 14 : 18) }); // #
+        tableGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) }); // Tên SP
+        tableGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(isK58 ? 24 : 28) }); // SL
+        tableGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(isK58 ? 48 : 56) }); // Đơn giá
+        tableGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(isK58 ? 54 : 64) }); // Thành tiền
+
+        // Header Row
+        tableGrid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        void AddTableHeader(string title, int col, TextAlignment align = TextAlignment.Left)
+        {
+            var tb = new TextBlock
+            {
+                Text = title,
+                FontSize = isK58 ? 8.5 : 9.5,
+                FontWeight = FontWeights.Bold,
+                Foreground = new SolidColorBrush(Color.FromRgb(0x33, 0x41, 0x55)),
+                TextAlignment = align,
+                Margin = new Thickness(0, 0, 0, 4)
+            };
+            Grid.SetColumn(tb, col);
+            Grid.SetRow(tb, 0);
+            tableGrid.Children.Add(tb);
+        }
+
+        AddTableHeader("#", 0);
+        AddTableHeader("Tên sản phẩm", 1);
+        AddTableHeader("SL", 2, TextAlignment.Right);
+        AddTableHeader("Đơn giá", 3, TextAlignment.Right);
+        AddTableHeader("Thành tiền", 4, TextAlignment.Right);
+
+        // Item Rows
+        var rowIndex = 1;
         foreach (var item in receipt.Items)
         {
-            Line(item.ProductName, true);
-            Line($"{item.Qty:0.###} × {Money(item.UnitPrice)}    {Money(item.LineTotal)}");
+            tableGrid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+
+            var numTb = new TextBlock
+            {
+                Text = rowIndex.ToString(),
+                FontSize = isK58 ? 8.5 : 9.5,
+                Foreground = textMuted,
+                Margin = new Thickness(0, 2, 0, 2)
+            };
+            Grid.SetColumn(numTb, 0);
+            Grid.SetRow(numTb, rowIndex);
+            tableGrid.Children.Add(numTb);
+
+            var nameTb = new TextBlock
+            {
+                Text = item.ProductName,
+                FontSize = isK58 ? 8.5 : 9.5,
+                Foreground = Brushes.Black,
+                TextWrapping = TextWrapping.Wrap,
+                Margin = new Thickness(0, 2, 2, 2)
+            };
+            Grid.SetColumn(nameTb, 1);
+            Grid.SetRow(nameTb, rowIndex);
+            tableGrid.Children.Add(nameTb);
+
+            var qtyTb = new TextBlock
+            {
+                Text = item.Qty.ToString("0.###"),
+                FontSize = isK58 ? 8.5 : 9.5,
+                Foreground = textMuted,
+                TextAlignment = TextAlignment.Right,
+                Margin = new Thickness(0, 2, 0, 2)
+            };
+            Grid.SetColumn(qtyTb, 2);
+            Grid.SetRow(qtyTb, rowIndex);
+            tableGrid.Children.Add(qtyTb);
+
+            var priceTb = new TextBlock
+            {
+                Text = Money(item.UnitPrice),
+                FontSize = isK58 ? 8.5 : 9.5,
+                Foreground = textMuted,
+                TextAlignment = TextAlignment.Right,
+                Margin = new Thickness(0, 2, 0, 2)
+            };
+            Grid.SetColumn(priceTb, 3);
+            Grid.SetRow(priceTb, rowIndex);
+            tableGrid.Children.Add(priceTb);
+
+            var totalTb = new TextBlock
+            {
+                Text = Money(item.LineTotal),
+                FontSize = isK58 ? 8.5 : 9.5,
+                FontWeight = FontWeights.SemiBold,
+                Foreground = Brushes.Black,
+                TextAlignment = TextAlignment.Right,
+                Margin = new Thickness(0, 2, 0, 2)
+            };
+            Grid.SetColumn(totalTb, 4);
+            Grid.SetRow(totalTb, rowIndex);
+            tableGrid.Children.Add(totalTb);
+
+            rowIndex++;
         }
-        Line("────────────────────────");
-        Line($"Tạm tính: {Money(receipt.Subtotal)}");
-        Line($"Giảm giá: {Money(receipt.DiscountTotal)}");
-        Line($"Thuế: {Money(receipt.TaxTotal)}");
-        Line($"TỔNG CỘNG: {Money(receipt.GrandTotal)}", true);
-        foreach (var payment in receipt.Payments) Line($"{InvoiceViewItem.PaymentLabel(payment.Method)}: {Money(payment.Amount)}");
-        Line($"Đã thanh toán: {Money(receipt.AmountPaid)}");
-        Line($"Tiền thừa: {Money(receipt.ChangeAmount)}");
-        if (!string.IsNullOrWhiteSpace(receipt.ReceiptFooter)) Line(receipt.ReceiptFooter, center: true);
+
+        tablePanel.Children.Add(tableGrid);
+        tablePanel.Children.Add(DottedDivider());
+        document.Blocks.Add(new BlockUIContainer(tablePanel) { Margin = new Thickness(0) });
+
+        // 4. Khối Tổng kết tài chính (Totals Panel)
+        var totalsPanel = new StackPanel { Width = innerWidth };
+
+        void AddAmountRow(string label, decimal amount, bool bold = false, bool highlight = false, double customFontSize = 0)
+        {
+            var rowGrid = new Grid { Margin = new Thickness(0, 2, 0, 2) };
+            rowGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            rowGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Auto) });
+
+            var fSize = customFontSize > 0 ? customFontSize : (isK58 ? 9 : 10);
+            var fg = highlight ? highlightBrush : (bold ? Brushes.Black : textMuted);
+
+            var lbl = new TextBlock
+            {
+                Text = label,
+                FontSize = fSize,
+                FontWeight = bold ? FontWeights.Bold : FontWeights.Normal,
+                Foreground = highlight ? Brushes.Black : fg
+            };
+            Grid.SetColumn(lbl, 0);
+            rowGrid.Children.Add(lbl);
+
+            var val = new TextBlock
+            {
+                Text = Money(amount),
+                FontSize = highlight ? fSize + 1 : fSize,
+                FontWeight = (bold || highlight) ? FontWeights.Bold : FontWeights.Normal,
+                Foreground = fg,
+                TextAlignment = TextAlignment.Right
+            };
+            Grid.SetColumn(val, 1);
+            rowGrid.Children.Add(val);
+
+            totalsPanel.Children.Add(rowGrid);
+        }
+
+        AddAmountRow("Tạm tính:", receipt.Subtotal);
+        AddAmountRow("Giảm giá:", receipt.DiscountTotal);
+        if (receipt.TaxTotal > 0)
+        {
+            AddAmountRow("Thuế GTGT:", receipt.TaxTotal);
+        }
+
+        AddAmountRow("TỔNG CỘNG:", receipt.GrandTotal, bold: true, highlight: true, customFontSize: isK58 ? 11.5 : 13);
+
+        foreach (var payment in receipt.Payments)
+        {
+            AddAmountRow(InvoiceViewItem.PaymentLabel(payment.Method) + ":", payment.Amount);
+        }
+
+        AddAmountRow("Đã thanh toán:", receipt.AmountPaid);
+        if (receipt.ChangeAmount > 0)
+        {
+            AddAmountRow("Tiền thừa:", receipt.ChangeAmount);
+        }
+
+        totalsPanel.Children.Add(DottedDivider());
+        document.Blocks.Add(new BlockUIContainer(totalsPanel) { Margin = new Thickness(0) });
+
+        // 5. Khối Tiện ích: QR Tra cứu / Thanh toán + WiFi
+        var utilityPanel = new StackPanel { Width = innerWidth };
+        var utilGrid = new Grid { Margin = new Thickness(0, 4, 0, 4) };
+        utilGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        utilGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+
+        // Left Column: QR Code
+        var qrPanel = new StackPanel { HorizontalAlignment = HorizontalAlignment.Center };
+        // A persisted invoice is already settled; never manufacture another bank payment request on a bill.
+        const string qrTitle = "Tra cứu hóa đơn";
+        const string qrSub = "Quét mã để tra cứu";
+        var qrContent = $"https://orapos.vn/tra-cuu/{receipt.InvoiceNo ?? receipt.OrderNo}";
+
+        qrPanel.Children.Add(new TextBlock
+        {
+            Text = qrTitle,
+            FontSize = isK58 ? 8.5 : 9.5,
+            FontWeight = FontWeights.SemiBold,
+            TextAlignment = TextAlignment.Center,
+            Foreground = new SolidColorBrush(Color.FromRgb(0x33, 0x41, 0x55)),
+            Margin = new Thickness(0, 0, 0, 3)
+        });
+
+        var qrBmp = GenerateQrBitmap(qrContent, 160);
+        if (qrBmp != null)
+        {
+            var qrImg = new Image
+            {
+                Source = qrBmp,
+                Width = isK58 ? 48 : 58,
+                Height = isK58 ? 48 : 58,
+                HorizontalAlignment = HorizontalAlignment.Center,
+                Margin = new Thickness(0, 1, 0, 3)
+            };
+            qrPanel.Children.Add(qrImg);
+        }
+
+        qrPanel.Children.Add(new TextBlock
+        {
+            Text = qrSub,
+            FontSize = isK58 ? 7.5 : 8.5,
+            Foreground = textMuted,
+            TextAlignment = TextAlignment.Center
+        });
+
+        Grid.SetColumn(qrPanel, 0);
+        utilGrid.Children.Add(qrPanel);
+
+        // Right Column: WiFi
+        var wifiPanel = new StackPanel { HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
+        wifiPanel.Children.Add(new TextBlock
+        {
+            Text = "📶 WiFi Miễn Phí",
+            FontSize = isK58 ? 8.5 : 9.5,
+            FontWeight = FontWeights.SemiBold,
+            TextAlignment = TextAlignment.Center,
+            Foreground = new SolidColorBrush(Color.FromRgb(0x33, 0x41, 0x55)),
+            Margin = new Thickness(0, 0, 0, 4)
+        });
+
+        wifiPanel.Children.Add(new TextBlock
+        {
+            Text = $"Tên: {wifiSsid ?? DefaultWifiSsid}",
+            FontSize = isK58 ? 7.5 : 8.5,
+            Foreground = textMuted,
+            TextAlignment = TextAlignment.Center,
+            TextWrapping = TextWrapping.Wrap,
+            Margin = new Thickness(0, 0, 0, 2)
+        });
+
+        wifiPanel.Children.Add(new TextBlock
+        {
+            Text = $"Pass: {wifiPassword ?? DefaultWifiPassword}",
+            FontSize = isK58 ? 7.5 : 8.5,
+            Foreground = textMuted,
+            TextAlignment = TextAlignment.Center,
+            Margin = new Thickness(0, 0, 0, 2)
+        });
+
+        Grid.SetColumn(wifiPanel, 1);
+        utilGrid.Children.Add(wifiPanel);
+
+        utilityPanel.Children.Add(utilGrid);
+        utilityPanel.Children.Add(DottedDivider());
+        document.Blocks.Add(new BlockUIContainer(utilityPanel) { Margin = new Thickness(0) });
+
+        // 6. Chân trang (Footer)
+        var footerPanel = new StackPanel { Width = innerWidth, Margin = new Thickness(0, 2, 0, 4) };
+        footerPanel.Children.Add(new TextBlock
+        {
+            Text = "Cảm ơn và hẹn gặp lại quý khách! ♥",
+            FontSize = isK58 ? 9.5 : 10.5,
+            FontWeight = FontWeights.Bold,
+            TextAlignment = TextAlignment.Center,
+            Margin = new Thickness(0, 2, 0, 2)
+        });
+
+        if (!string.IsNullOrWhiteSpace(receipt.ReceiptFooter))
+        {
+            footerPanel.Children.Add(new TextBlock
+            {
+                Text = receipt.ReceiptFooter,
+                FontSize = isK58 ? 8 : 9,
+                Foreground = textMuted,
+                TextAlignment = TextAlignment.Center,
+                TextWrapping = TextWrapping.Wrap,
+                Margin = new Thickness(0, 1, 0, 2)
+            });
+        }
+
+        document.Blocks.Add(new BlockUIContainer(footerPanel) { Margin = new Thickness(0) });
+
         return document;
+    }
+
+    private static BitmapSource? GenerateQrBitmap(string content, int size = 160)
+    {
+        try
+        {
+            var writer = new BarcodeWriterPixelData
+            {
+                Format = BarcodeFormat.QR_CODE,
+                Options = new QrCodeEncodingOptions
+                {
+                    Height = size,
+                    Width = size,
+                    Margin = 1
+                }
+            };
+            var pixelData = writer.Write(content);
+            var bmp = BitmapSource.Create(
+                pixelData.Width,
+                pixelData.Height,
+                96,
+                96,
+                PixelFormats.Bgra32,
+                null,
+                pixelData.Pixels,
+                pixelData.Width * 4);
+            bmp.Freeze();
+            return bmp;
+        }
+        catch
+        {
+            return null;
+        }
     }
 
     public bool SavePdf(byte[] bytes, string invoiceNo)

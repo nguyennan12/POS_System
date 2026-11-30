@@ -148,6 +148,9 @@ public class CheckoutOrderCommandHandler(
             || (p.Method != PaymentMethod.Cash && (p.ChangeAmount ?? 0) != 0)))
             return OrderErrors.InvalidPaymentState;
 
+        if (order.Payments.Any(p => p.Method == PaymentMethod.BankTransfer && p.Status == PaymentStatus.Pending && p.MerchantReference != null))
+            return new Error(ErrorType.Invalid, "PAYMENT.BANK_PENDING", "Đơn đang chờ chuyển khoản. Hãy kiểm tra hoặc hủy yêu cầu trước khi đổi phương thức.");
+
         var parsedPayments = new List<(PaymentMethod Method, decimal Amount, string? TransactionRef)>();
         var remaining = order.GrandTotal - order.GetPaymentTotals().TotalApplied;
         if (remaining < 0) return OrderErrors.InvalidPaymentState;

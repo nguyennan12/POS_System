@@ -25,7 +25,7 @@ public class PaymentStrategyFactory : IPaymentStrategyFactory
     public Result<PaymentMethod> ParseMethod(string methodString)
     {
         if (!Enum.TryParse<PaymentMethod>(methodString, ignoreCase: true, out var method)
-            || !Enum.IsDefined(typeof(PaymentMethod), method))
+            || !Enum.IsDefined(typeof(PaymentMethod), method) || method == PaymentMethod.VietQR)
         {
             return OrderErrors.InvalidPaymentMethod;
         }

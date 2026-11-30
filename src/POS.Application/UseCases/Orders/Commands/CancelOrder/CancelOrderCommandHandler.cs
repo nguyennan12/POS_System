@@ -20,6 +20,8 @@ public class CancelOrderCommandHandler(
         CancelOrderCommand command,
         CancellationToken cancellationToken)
     {
+        return await unitOfWork.ExecuteSerializableAsync<OrderDetailDto>(async ct =>
+        {
         if (currentUser.EmployeeId is null)
             return OrderErrors.Unauthorized;
 
@@ -46,10 +48,13 @@ public class CancelOrderCommandHandler(
             return OrderErrors.CannotCancelOrderWithPayments;
 
         order.Cancel(command.Reason);
+        foreach (var payment in order.Payments.Where(p => p.Status == PaymentStatus.Pending && p.MerchantReference != null))
+            payment.ExpireQr();
         orderRepository.Update(order);
         await unitOfWork.SaveChangesAsync(cancellationToken);
 
         var updatedOrder = await orderRepository.GetByIdWithDetailsAsync(order.Id, cancellationToken) ?? order;
         return Result<OrderDetailDto>.Success(updatedOrder.ToDetailDto());
+        }, cancellationToken);
     }
 }
