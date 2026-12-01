@@ -65,17 +65,14 @@ internal static class InvoiceDocument
                         .Bold().FontSize(isK58 ? 6.5f : 7.5f);
                 });
 
-                // Meta: Thu ngân & Người mua
-                column.Item().Row(row =>
+                // Keep cashier and buyer on separate lines so neither is clipped on narrow receipts.
+                column.Item().Text("Thu ngân: " + ReceiptFormatting.Text(receipt.CashierName))
+                    .FontSize(isK58 ? 6.5f : 7.5f).FontColor("#475569");
+                if (invoice.BuyerName is not null)
                 {
-                    row.RelativeItem().Text("Thu ngân: " + ReceiptFormatting.Text(receipt.CashierName))
+                    column.Item().Text("Người mua: " + ReceiptFormatting.Text(invoice.BuyerName))
                         .FontSize(isK58 ? 6.5f : 7.5f).FontColor("#475569");
-                    if (invoice.BuyerName is not null)
-                    {
-                        row.AutoItem().Text("Người mua: " + ReceiptFormatting.Text(invoice.BuyerName))
-                            .FontSize(isK58 ? 6.5f : 7.5f).FontColor("#475569");
-                    }
-                });
+                }
 
                 if (invoice.BuyerTaxCode is not null)
                 {
@@ -186,7 +183,7 @@ internal static class InvoiceDocument
                     // Cột phải: WiFi Miễn Phí
                     row.RelativeItem().Column(c =>
                     {
-                        c.Item().AlignCenter().Text("📶 WiFi Miễn Phí").Bold().FontSize(isK58 ? 6.5f : 7.5f);
+                        c.Item().AlignCenter().Text("WiFi Miễn Phí").Bold().FontSize(isK58 ? 6.5f : 7.5f);
                         c.Item().PaddingTop(2).AlignCenter().Text("Tên: OraPOS_Store_WiFi").FontSize(isK58 ? 6f : 7f).FontColor("#475569");
                         c.Item().AlignCenter().Text("Pass: matkhaucuahang").FontSize(isK58 ? 6f : 7f).FontColor("#475569");
                     });
@@ -195,7 +192,7 @@ internal static class InvoiceDocument
                 DottedDivider();
 
                 // 6. Chân trang
-                column.Item().PaddingTop(1).AlignCenter().Text("Cảm ơn và hẹn gặp lại quý khách! ♥")
+                column.Item().PaddingTop(1).AlignCenter().Text("Cảm ơn và hẹn gặp lại quý khách!")
                     .Bold().FontSize(isK58 ? 8f : 9f);
 
                 if (!string.IsNullOrWhiteSpace(receipt.ReceiptFooter))
