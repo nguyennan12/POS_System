@@ -1,24 +1,185 @@
+using System.Diagnostics;
+using System.Text.Encodings.Web;
+using System.Text.Json;
+using System.Text.Json.Serialization;
+using Microsoft.Extensions.Logging;
 using POS.Application.Abstractions.AI;
 using POS.Application.Abstractions.Messaging;
-using POS.Domain.Common;
 using POS.Application.UseCases.AI.Prompts;
+using POS.Application.UseCases.AI.Retrieval;
+using POS.Application.UseCases.AI.Tools.Common;
+using POS.Domain.Common;
 
 namespace POS.Application.UseCases.AI.Queries.AskAi;
 
-public sealed class AskAiQueryHandler(IAiModelClient aiModelClient)
-    : IQueryHandler<AskAiQuery, string>
+public sealed class AskAiQueryHandler(
+    IAiModelClient aiModelClient,
+    AiToolRetriever retriever,
+    IAiToolExecutor toolExecutor,
+    ILogger<AskAiQueryHandler> logger) : IQueryHandler<AskAiQuery, AskAiResult>
 {
-    public async Task<Result<string>> Handle(AskAiQuery query, CancellationToken cancellationToken)
+    private const int MaxToolCallRounds = 3;
+
+    private static readonly JsonSerializerOptions ToolResultSerializerOptions = new()
     {
-        var messages = query.History
-            .TakeLast(19)
-            .Append(new AiConversationTurn("user", query.Message.Trim()))
-            .ToArray();
+        PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
+        Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping,
+        DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull
+    };
 
-        var response = await aiModelClient.GenerateAsync(
-            new AiGenerationRequest(AiSystemPrompt.BasicAssistant, messages),
-            cancellationToken);
+    public async Task<Result<AskAiResult>> Handle(AskAiQuery query, CancellationToken cancellationToken)
+    {
+        var start = Stopwatch.GetTimestamp();
+        var modelCalls = 0;
+        var schemasSent = 0;
+        var usageTurns = 0;
+        long? inputTokens = null;
+        long? outputTokens = null;
+        var outcome = "UNEXPECTED";
 
-        return Result<string>.Success(response.Text);
+        try
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            var windowStart = AiChatContext.GetWindowStart(query.History, query.HistoryMessageLimit);
+            var history = query.History.Skip(windowStart).ToArray();
+            var summary = await AiChatContext.RollSummaryAsync(aiModelClient, query, windowStart, cancellationToken);
+            var retrieval = retriever.Retrieve(query.Message, history, summary);
+            if (retrieval.Tools.Count == 0 && retrieval.Guide.Length == 0 && !retrieval.IsGreeting)
+            {
+                outcome = retrieval.IsGuidance ? "GUIDANCE_GAP" : "CLARIFICATION";
+                return Reply(retrieval.IsGuidance
+                    ? "Tài liệu POS hiện chưa có đủ hướng dẫn cho thao tác này. Bạn đang ở màn hình nào?"
+                    : "Bạn muốn tra cứu gì trong POS? Cho tôi thêm tên sản phẩm, mã đơn hoặc mục bạn cần xem nhé.");
+            }
+
+            var conversation = new List<AiConversationTurn>();
+            if (!retrieval.IsGreeting)
+            {
+                if (!string.IsNullOrWhiteSpace(summary))
+                    conversation.Add(AiConversationTurn.Assistant("Tóm tắt hội thoại trước:\n" + summary));
+                conversation.AddRange(history);
+            }
+            conversation.Add(AiConversationTurn.User(query.Message.Trim()));
+            var instruction = AiSystemPrompt.Build(DateTimeOffset.UtcNow, retrieval.Guide, retrieval.IsGuidance);
+            var candidates = retrieval.Tools.ToDictionary(tool => tool.Name, StringComparer.Ordinal);
+            var customerOrders = retrieval.CustomerOrderLookup ? new CustomerOrderLookup(retrieval) : null;
+            var roundLimit = customerOrders is null ? MaxToolCallRounds : customerOrders.RoundLimit;
+
+            for (var round = 0; ; round++)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                var offered = candidates.Values.ToArray();
+                var offeredNames = offered.Select(tool => tool.Name).ToHashSet(StringComparer.Ordinal);
+                modelCalls++;
+                schemasSent += offered.Length;
+                var turnStart = Stopwatch.GetTimestamp();
+                var turnOutcome = "UNEXPECTED";
+                AiGenerationResponse? response = null;
+                try
+                {
+                    response = await aiModelClient.GenerateAsync(
+                        new AiGenerationRequest(instruction, conversation.ToArray(), offered),
+                        cancellationToken);
+                    turnOutcome = response.Status.ToString();
+                }
+                catch (AiModelException exception)
+                {
+                    turnOutcome = exception.Code;
+                    throw;
+                }
+                catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+                {
+                    turnOutcome = "CANCELED";
+                    throw;
+                }
+                finally
+                {
+                    logger.LogInformation(
+                        "AI model turn {ModelCall} sent {SchemaCount} schemas in {ElapsedMs} ms. InputTokens={InputTokens} OutputTokens={OutputTokens} ResultCode={ResultCode}",
+                        modelCalls, offered.Length, (long)Stopwatch.GetElapsedTime(turnStart).TotalMilliseconds,
+                        response?.InputTokens, response?.OutputTokens, turnOutcome);
+                }
+
+                if (response.InputTokens.HasValue || response.OutputTokens.HasValue)
+                    usageTurns++;
+                if (response.InputTokens is int input)
+                    inputTokens = (inputTokens ?? 0) + input;
+                if (response.OutputTokens is int output)
+                    outputTokens = (outputTokens ?? 0) + output;
+
+                if (response.Status == AiModelStatus.Completed)
+                {
+                    if (string.IsNullOrWhiteSpace(response.Text))
+                        throw CreateInvalidResponseException();
+
+                    outcome = "OK";
+                    return Reply(response.Text);
+                }
+
+                if (response.Status != AiModelStatus.RequiresAction ||
+                    response.ToolCalls is not { Count: > 0 } toolCalls ||
+                    toolCalls.Any(c => c is null || string.IsNullOrWhiteSpace(c.Id) || string.IsNullOrWhiteSpace(c.Name)))
+                    throw CreateInvalidResponseException();
+
+                if (round >= roundLimit)
+                {
+                    outcome = AiToolErrors.AiToolLoopLimit;
+                    return Result<AskAiResult>.Failure(new Error(
+                        ErrorType.Invalid, outcome,
+                        "Yêu cầu cần quá nhiều bước tra cứu liên tiếp. Vui lòng thu hẹp câu hỏi."));
+                }
+
+                conversation.Add(AiConversationTurn.AssistantToolCalls(response.Text, toolCalls));
+
+                // A shared scoped DbContext requires sequential execution. Each call is checked
+                // against the exact schemas sent on this round, even when the next round can expand.
+                foreach (var call in toolCalls)
+                {
+                    cancellationToken.ThrowIfCancellationRequested();
+                    var toolResult = offeredNames.Contains(call.Name) && (customerOrders?.CanExecute(call) ?? true)
+                        ? await toolExecutor.ExecuteAsync(call, cancellationToken)
+                        : await toolExecutor.RejectAsync(call, cancellationToken);
+                    var projected = customerOrders?.Project(toolResult.Result) ?? toolResult.Result;
+                    var serializedResult = JsonSerializer.Serialize(projected, ToolResultSerializerOptions);
+                    conversation.Add(AiConversationTurn.Tool(toolResult.CallId, call.Name, serializedResult));
+
+                    if (customerOrders?.NextTool(call.Name, toolResult.Result) is { } nextTool)
+                        Offer(nextTool);
+
+                    if (retrieval.ExpandInventory && toolResult is { IsError: false, Result: { Success: true, TotalCount: 1 } }
+                        && call.Name == AiToolNames.SearchProducts)
+                        Offer(AiToolNames.GetInventory);
+                }
+            }
+
+            Result<AskAiResult> Reply(string text) =>
+                Result<AskAiResult>.Success(new AskAiResult(text, summary, windowStart));
+
+            void Offer(string name)
+            {
+                if (candidates.Count < AiToolRetriever.MaxTools && retriever.Find(name) is { } definition)
+                    candidates.TryAdd(name, definition);
+            }
+        }
+        catch (AiModelException exception)
+        {
+            outcome = exception.Code;
+            throw;
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            outcome = "CANCELED";
+            throw;
+        }
+        finally
+        {
+            logger.LogInformation(
+                "AI ask used {ModelCalls} model calls and sent {SchemasSent} schemas in {ElapsedMs} ms. UsageTurns={UsageTurns} InputTokens={InputTokens} OutputTokens={OutputTokens} ResultCode={ResultCode}",
+                modelCalls, schemasSent, (long)Stopwatch.GetElapsedTime(start).TotalMilliseconds,
+                usageTurns, inputTokens, outputTokens, outcome);
+        }
     }
+
+    private static AiModelException CreateInvalidResponseException() =>
+        new("AI_INVALID_RESPONSE", "Dịch vụ AI trả về kết quả không hợp lệ. Vui lòng thử lại.", 502);
 }

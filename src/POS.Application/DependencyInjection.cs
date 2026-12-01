@@ -2,7 +2,10 @@ using FluentValidation;
 using Microsoft.Extensions.DependencyInjection;
 using POS.Application.Abstractions.Auth;
 using POS.Application.Common.Behaviors;
+using POS.Application.UseCases.AI.Tools;
 using POS.Application.UseCases.Auth;
+using POS.Application.UseCases.Promotions.Queries;
+using POS.Application.UseCases.Promotions.Services;
 
 namespace POS.Application;
 
@@ -24,8 +27,11 @@ public static class DependencyInjection
     services.AddTransient(typeof(MediatR.IPipelineBehavior<,>), typeof(AuthorizationBehavior<,>));
 
     services.AddScoped<POS.Domain.Promotions.Services.IPromotionEngine, POS.Domain.Promotions.Services.PromotionEngine>();
+    services.AddScoped<PromotionDetailsReader>();
+    services.AddScoped<IPromotionPreviewService, PromotionPreviewService>();
     services.AddScoped<POS.Application.UseCases.Orders.Services.ICartCalculationService, POS.Application.UseCases.Orders.Services.CartCalculationService>();
     services.AddScoped<POS.Application.UseCases.Orders.Services.ICheckoutGuardService, POS.Application.UseCases.Orders.Services.CheckoutGuardService>();
+    services.AddAiTooling();
 
     // ---- Payment Strategies & Factory ----
     services.AddScoped<POS.Application.Abstractions.Payments.IPaymentStrategy, POS.Application.UseCases.Payments.Strategies.CashPaymentStrategy>();
@@ -38,10 +44,6 @@ public static class DependencyInjection
     // ---- Store Layout & Pathfinding ----
     services.AddScoped<POS.Application.Abstractions.StoreLayouts.IPathFindingService, POS.Application.UseCases.StoreLayouts.Services.BreadthFirstPathFindingService>();
     services.AddScoped<POS.Application.UseCases.StoreLayouts.Services.IStoreLayoutValidationService, POS.Application.UseCases.StoreLayouts.Services.StoreLayoutValidationService>();
-
-    // ---- AI Tool Handlers ----
-    services.AddScoped<POS.Application.Abstractions.AI.IAiToolHandler, POS.Application.UseCases.AI.Tools.StoreLayouts.GetProductLocationsToolHandler>();
-    services.AddScoped<POS.Application.Abstractions.AI.IAiToolHandler, POS.Application.UseCases.AI.Tools.StoreLayouts.PreviewPickingRouteToolHandler>();
 
     return services;
   }

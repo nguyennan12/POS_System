@@ -1,3 +1,4 @@
+using System.Globalization;
 using MediatR;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -24,6 +25,7 @@ public sealed class AiAssistantController(
     [HttpPost("ask")]
     [ProducesResponseType(typeof(ApiResponse<AskAiResponse>), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status429TooManyRequests)]
     [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status503ServiceUnavailable)]
     public async Task<ActionResult<ApiResponse<AskAiResponse>>> Ask(
         [FromBody] AskAiRequest request,
@@ -41,7 +43,7 @@ public sealed class AiAssistantController(
         }
 
         var history = request.History ?? Array.Empty<AiChatTurnRequest?>();
-        if (history.Count > groqOptions.Value.MaxHistoryMessages || history.Any(turn => turn is null))
+        if (history.Count > AskAiRequest.MaxHistoryMessages || history.Any(turn => turn is null))
         {
             return BadRequest(ApiResponse<object>.Fail(new ApiError
             {
@@ -53,7 +55,9 @@ public sealed class AiAssistantController(
 
         var query = new AskAiQuery(
             request.Message,
-            history.Select(turn => new AiConversationTurn(turn!.Role, turn.Content)).ToArray());
+            history.Select(turn => new AiConversationTurn(turn!.Role, turn.Content)).ToArray(),
+            request.Summary,
+            groqOptions.Value.MaxHistoryMessages);
 
         try
         {
@@ -63,11 +67,15 @@ public sealed class AiAssistantController(
                 return this.ToActionResult(result);
             }
 
+            var reply = result.Value!;
             return Ok(ApiResponse<AskAiResponse>.Ok(
-                new AskAiResponse(result.Value!, DateTimeOffset.UtcNow)));
+                new AskAiResponse(reply.Reply, DateTimeOffset.UtcNow, reply.Summary, reply.SummarizedHistoryCount)));
         }
         catch (AiModelException exception)
         {
+            if (exception.RetryAfter is { } delay)
+                Response.Headers.RetryAfter = ((long)delay.TotalSeconds).ToString(CultureInfo.InvariantCulture);
+
             logger.LogWarning(
                 "AI request failed with code {ErrorCode} and HTTP status {StatusCode}.",
                 exception.Code,

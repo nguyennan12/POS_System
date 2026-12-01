@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using POS.WinUI.Core.ApiClients;
 using POS.WinUI.Core.Services;
@@ -39,6 +40,7 @@ public static class ServiceCollectionExtensions
     {
         // ── Core Services ─────────────────────────────────────────
         services.AddSingleton<LocalDeviceSettingsService>();
+        services.AddSingleton<AiChatHistoryStore>();
         services.AddSingleton<SessionService>();
         services.AddSingleton<NetworkStatusService>();
         services.AddSingleton<INavigationService, NavigationService>();
@@ -67,7 +69,15 @@ public static class ServiceCollectionExtensions
         services.AddTransient<ConfigApiClient>();
         services.AddTransient<ReportApiClient>();
         services.AddTransient<EmployeeApiClient>();
-        services.AddTransient<AiAssistantApiClient>();
+        // AI turns can execute and audit several POS tools before a provider error.
+        // Use a client without automatic retries so a send is never replayed.
+        services.AddHttpClient<AiAssistantApiClient>((provider, client) =>
+        {
+            var configuration = provider.GetRequiredService<IConfiguration>();
+            client.BaseAddress = new Uri(configuration["ApiSettings:BaseUrl"] ?? "http://localhost:5000/");
+            client.Timeout = TimeSpan.FromSeconds(130);
+            client.DefaultRequestHeaders.TryAddWithoutValidation("X-Device-Id", Environment.MachineName);
+        }).AddHttpMessageHandler<NetworkStatusHandler>();
         services.AddTransient<StoreLayoutApiClient>();
         services.AddTransient<ProductPlacementApiClient>();
         services.AddTransient<CashierScannerApiClient>();

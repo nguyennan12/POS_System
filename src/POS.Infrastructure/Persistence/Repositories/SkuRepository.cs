@@ -1,3 +1,5 @@
+using System.Text;
+using System.Text.RegularExpressions;
 using Microsoft.EntityFrameworkCore;
 using POS.Application.Abstractions.Persistence;
 using POS.Domain.Products;
@@ -129,7 +131,8 @@ public class SkuRepository(AppDbContext dbContext) : ISkuRepository
         string? search,
         int pageNumber,
         int pageSize,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default,
+        bool matchVietnameseWithoutAccents = false)
     {
         var query = from sku in dbContext.Skus.AsNoTracking()
                     join product in dbContext.Products.AsNoTracking() on sku.ProductId equals product.Id
@@ -185,11 +188,22 @@ public class SkuRepository(AppDbContext dbContext) : ISkuRepository
 
         if (!string.IsNullOrWhiteSpace(search))
         {
-            var s = search.Trim().ToLower();
-            query = query.Where(x => x.Name.ToLower().Contains(s) ||
-                                     x.SkuCode.ToLower().Contains(s) ||
-                                     x.Barcode.ToLower().Contains(s) ||
-                                     (x.Brand != null && x.Brand.ToLower().Contains(s)));
+            var s = search.Trim().ToLowerInvariant();
+            if (matchVietnameseWithoutAccents && s.All(character => char.IsAscii(character)))
+            {
+                var pattern = VietnameseLiteralPattern(s);
+                query = query.Where(x =>
+                    x.SkuCode.ToLower().Contains(s) || x.Barcode.ToLower().Contains(s) ||
+                    Regex.IsMatch(x.Name.ToLower(), pattern) ||
+                    (x.Brand != null && Regex.IsMatch(x.Brand.ToLower(), pattern)));
+            }
+            else
+            {
+                query = query.Where(x => x.Name.ToLower().Contains(s) ||
+                                         x.SkuCode.ToLower().Contains(s) ||
+                                         x.Barcode.ToLower().Contains(s) ||
+                                         (x.Brand != null && x.Brand.ToLower().Contains(s)));
+            }
         }
 
         var total = await query.CountAsync(cancellationToken);
@@ -218,5 +232,27 @@ public class SkuRepository(AppDbContext dbContext) : ISkuRepository
         )).ToList();
 
         return (items, total);
+    }
+
+    private static string VietnameseLiteralPattern(string term)
+    {
+        var pattern = new StringBuilder();
+        foreach (var character in term)
+        {
+            pattern.Append(character switch
+            {
+                'a' => "[aàáảãạăằắẳẵặâầấẩẫậ]",
+                'd' => "[dđ]",
+                'e' => "[eèéẻẽẹêềếểễệ]",
+                'i' => "[iìíỉĩị]",
+                'o' => "[oòóỏõọôồốổỗộơờớởỡợ]",
+                'u' => "[uùúủũụưừứửữự]",
+                'y' => "[yỳýỷỹỵ]",
+                ' ' => " ",
+                _ => Regex.Escape(character.ToString())
+            });
+        }
+
+        return pattern.ToString();
     }
 }
