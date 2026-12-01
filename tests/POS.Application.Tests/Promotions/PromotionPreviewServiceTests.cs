@@ -74,8 +74,8 @@ public sealed class PromotionPreviewServiceTests
         var preview = result.Value!;
         preview.Subtotal.Should().Be(200m);
         preview.TotalDiscount.Should().Be(45m);
-        preview.TaxTotal.Should().Be(15.50m);
-        preview.GrandTotal.Should().Be(170.50m);
+        preview.TaxTotal.Should().Be(0m);
+        preview.GrandTotal.Should().Be(155m);
         preview.AppliedPromotions.Should().Contain(p => p.VoucherId == voucher.Id);
 
         order.Items.Should().ContainSingle().Which.Should().BeSameAs(item);

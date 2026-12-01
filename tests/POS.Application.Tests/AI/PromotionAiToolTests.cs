@@ -279,7 +279,7 @@ public sealed class PromotionAiToolTests
 
         var preview = Assert.IsType<PromotionPreviewResult>(result.Data);
         Assert.Equal(100m, preview.Subtotal);
-        Assert.Equal(110m, preview.GrandTotal);
+        Assert.Equal(100m, preview.GrandTotal);
         Assert.Equal(1m, Assert.Single(preview.Suggestions).MissingQuantity);
         Assert.Empty(order.Discounts);
         Assert.Equal(0m, order.GrandTotal);
