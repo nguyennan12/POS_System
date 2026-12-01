@@ -20,7 +20,7 @@ public sealed partial class SePayAdapter(HttpClient http, IOptions<SePayOptions>
     {
         var o = options.Value;
         if (!o.IsConfigured) return PaymentErrors.GatewayUnavailable;
-        return session with { BankCode = o.BankCode, AccountNo = o.AccountNo, AccountName = o.AccountName,
+        return session with { BankCode = NormalizeBankCode(o.BankCode), AccountNo = o.AccountNo, AccountName = o.AccountName,
             Gateway = o.ExpectedGateway, Mode = o.Mode, WebhookAccountNo = string.IsNullOrWhiteSpace(o.WebhookAccountNo) ? o.AccountNo : o.WebhookAccountNo, SubAccount = o.SubAccount, TransferContent = (o.TransferPrefix + " " + merchantReference).Trim() };
     }
 
@@ -29,7 +29,7 @@ public sealed partial class SePayAdapter(HttpClient http, IOptions<SePayOptions>
         var o = options.Value;
         if (!o.IsConfigured || payment.Amount <= 0 || payment.Amount != decimal.Truncate(payment.Amount)
             || payment.MerchantReference is null) return PaymentErrors.GatewayUnavailable;
-        session = session with { BankCode = session.BankCode ?? o.BankCode, AccountNo = session.AccountNo ?? o.AccountNo,
+        session = session with { BankCode = NormalizeBankCode(session.BankCode ?? o.BankCode), AccountNo = session.AccountNo ?? o.AccountNo,
             AccountName = session.AccountName ?? o.AccountName, Gateway = session.Gateway ?? o.ExpectedGateway,
             Mode = session.Mode ?? o.Mode, TransferContent = session.TransferContent ??
                 (o.TransferPrefix + " " + payment.MerchantReference).Trim() };
@@ -79,6 +79,9 @@ public sealed partial class SePayAdapter(HttpClient http, IOptions<SePayOptions>
         return new VerifiedWebhookDto(ExtractCode(p.Content, p.Code) ?? "", p.Id.ToString(CultureInfo.InvariantCulture),
             p.TransferAmount, p.TransferType == "in", occurredAt);
     }
+
+    // SePay accepts bank codes/short names, e.g. TPBank, rather than display names like "TP Bank".
+    private static string NormalizeBankCode(string value) => string.Concat(value.Where(c => !char.IsWhiteSpace(c)));
 
     public static bool TryDate(string value, out DateTimeOffset at)
     {

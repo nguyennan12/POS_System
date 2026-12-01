@@ -143,15 +143,18 @@ public class QrGatewayTests
         Assert.Equal(PaymentStatus.Pending, payment.Status);
     }
 
-    [Fact]
-    public async Task SePay_QrUsesOfficialImageContractAndImmutableBeneficiarySnapshot()
+    [Theory]
+    [InlineData("MB", "MB")]
+    [InlineData(" TP Bank ", "TPBank")]
+    public async Task SePay_QrUsesOfficialImageContractAndImmutableBeneficiarySnapshot(string bankCode, string expectedCode)
     {
-        var configured = new SePayOptions { Enabled = true, Mode = "Sandbox", BankCode = "MB", AccountNo = "123",
-            ExpectedGateway = "MBBank", AccountName = "TEST ACCOUNT", WebhookSecret = Secret };
+        var configured = new SePayOptions { Enabled = true, Mode = "Sandbox", BankCode = bankCode, AccountNo = "123",
+            AccountName = "TEST ACCOUNT", WebhookSecret = Secret };
         var client = new HttpClient(new CallbackHandler(request =>
         {
             Assert.Equal("vietqr.app", request.RequestUri!.Host);
             Assert.Contains("acc=123", request.RequestUri.Query);
+            Assert.Contains("bank=" + expectedCode, request.RequestUri.Query);
             Assert.Contains("amount=100000", request.RequestUri.Query);
             Assert.Contains("des=POS0123456789ABCDEF0123", request.RequestUri.Query);
             Assert.DoesNotContain("CHANGED", request.RequestUri.Query);
@@ -163,10 +166,13 @@ public class QrGatewayTests
         var adapter = new SePayAdapter(client, Options.Create(configured), [], TimeProvider.System);
         var payment = Payment.CreatePendingQr(Guid.NewGuid(), PaymentMethod.BankTransfer, 100000, "POS0123456789ABCDEF0123", "{}");
         var prepared = adapter.PrepareSession(new("", null, DateTimeOffset.UtcNow.AddMinutes(15)), payment.MerchantReference!);
+        Assert.Equal(expectedCode, prepared.Value!.BankCode);
         configured.AccountNo = "CHANGED";
-        var result = await adapter.GenerateAsync(payment, prepared.Value!, default);
+        // A reserved session created before normalization must also remain retryable.
+        var result = await adapter.GenerateAsync(payment, prepared.Value with { BankCode = bankCode }, default);
         Assert.True(result.IsSuccess);
         Assert.Equal("123", result.Value!.AccountNo);
+        Assert.Equal(expectedCode, result.Value.BankCode);
         Assert.StartsWith("data:image/png;base64,", result.Value.QrCodeData);
         configured.Enabled = false;
         Assert.True(adapter.PrepareSession(new("", null, default), "POS0123456789ABCDEF0123").IsFailure);

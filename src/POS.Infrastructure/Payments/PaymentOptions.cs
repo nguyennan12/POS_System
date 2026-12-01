@@ -31,6 +31,6 @@ public sealed class SePayOptions
     public string ApiBaseUrl => Mode == "Production" ? "https://userapi.sepay.vn/v2/" : "https://userapi-sandbox.sepay.vn/v2/";
     public bool IsConfigured => Enabled && Mode is "Sandbox" or "Production"
         && !string.IsNullOrWhiteSpace(BankCode) && !string.IsNullOrWhiteSpace(AccountNo)
-        && !string.IsNullOrWhiteSpace(AccountName) && !string.IsNullOrWhiteSpace(ExpectedGateway)
+        && !string.IsNullOrWhiteSpace(AccountName)
         && !string.IsNullOrWhiteSpace(WebhookSecret);
 }

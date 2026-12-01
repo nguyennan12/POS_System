@@ -59,7 +59,7 @@
                     </StackPanel>
                 </Grid>
 
-                <Expander Header="SePay · Chuyển khoản ngân hàng" Margin="0,0,0,16">
+                <Expander Header="Thanh toán chuyển khoản" Margin="0,0,0,16">
                     <StackPanel Margin="14">
                         <TextBlock Text="Cấu hình nhận tiền được quản lý tập trung trên backend. Thông tin bên dưới không bao gồm khóa bí mật." TextWrapping="Wrap" Margin="0,0,0,10"/>
                         <WrapPanel>
@@ -94,7 +94,7 @@
                             <DatePicker SelectedDate="{Binding SePayRecoveryFrom}" Width="150" Margin="0,0,8,0"/>
                             <Button Content="Đối soát từ ngày đã chọn" Command="{Binding RequestSePayRecoveryCommand}"/>
                         </StackPanel>
-                        <Button Content="Làm mới SePay" Command="{Binding LoadSePayCommand}" HorizontalAlignment="Left" Margin="0,10,0,0"/>
+                        <Button Content="Làm mới trạng thái" Command="{Binding LoadSePayCommand}" HorizontalAlignment="Left" Margin="0,10,0,0"/>
                     </StackPanel>
                 </Expander>
 

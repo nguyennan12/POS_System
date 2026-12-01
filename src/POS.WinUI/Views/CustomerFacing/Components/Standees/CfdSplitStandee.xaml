@@ -5,19 +5,19 @@
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
              xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
              xmlns:vm="clr-namespace:POS.WinUI.ViewModels.CustomerFacing"
-             mc:Ignorable="d" 
+             mc:Ignorable="d"
              d:DataContext="{d:DesignInstance vm:CfdLiveCartViewModel}">
     <!-- ════════════════════ METHOD 6: SPLIT PAYMENT (THANH TOÁN KẾT HỢP) ════════════════════ -->
     <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center"
                 Visibility="{Binding ShowSplitPayment, Converter={StaticResource BoolToVis}}">
-        
+
         <!-- Split Mode Top Pill -->
-        <Border HorizontalAlignment="Center" 
-                Background="#33FFFFFF" 
-                BorderBrush="#66FFFFFF" 
-                BorderThickness="1.5" 
-                CornerRadius="22" 
-                Padding="18,6" 
+        <Border HorizontalAlignment="Center"
+                Background="#33FFFFFF"
+                BorderBrush="#66FFFFFF"
+                BorderThickness="1.5"
+                CornerRadius="22"
+                Padding="18,6"
                 Margin="0,0,0,8">
             <TextBlock Text="THANH TOÁN KẾT HỢP" FontSize="11" FontWeight="Black" Foreground="White" HorizontalAlignment="Center"/>
         </Border>
@@ -44,9 +44,9 @@
             </ItemsControl>
         </Border>
 
-        <!-- A1. If BankTransfer is in Split -> Display BankTransfer Standee + Separate Bank Details Card -->
+        <!-- A1. If VietQR is in Split -> Display VietQR Standee + Separate Bank Details Card -->
         <StackPanel Visibility="{Binding IsSplitSePay, Converter={StaticResource BoolToVis}}" HorizontalAlignment="Center">
-            <!-- Standee BankTransfer Napas 247 Chính Hãng -->
+            <!-- Standee VietQR Napas 247 Chính Hãng -->
             <Border Width="340"
                     BorderBrush="#FED7AA"
                     BorderThickness="1.5"
@@ -56,7 +56,7 @@
                     Padding="12,10"
                     ClipToBounds="True">
                 <Border.Background>
-                    <SolidColorBrush Color="#EAF4FB"/>
+                    <ImageBrush ImageSource="/POS.WinUI;component/Resources/Assets/vietqr_standee_bg.png" Stretch="UniformToFill"/>
                 </Border.Background>
                 <Border.Effect>
                     <DropShadowEffect BlurRadius="26" Color="#0F172A" Opacity="0.25" ShadowDepth="6" Direction="270"/>
@@ -65,7 +65,10 @@
                 <StackPanel HorizontalAlignment="Center">
                     <!-- QR Header Logo -->
                     <Border Background="#FFFFFF" CornerRadius="8" Padding="12,4" HorizontalAlignment="Center" Margin="0,0,0,8">
-                        <TextBlock Text="SePay" FontSize="28" FontWeight="Bold" Foreground="#005BAA" HorizontalAlignment="Center"/>
+                        <Image Source="/POS.WinUI;component/Resources/Assets/vietqr_header.png"
+                               Height="24"
+                               Stretch="Uniform"
+                               RenderOptions.BitmapScalingMode="HighQuality"/>
                     </Border>
 
                     <!-- Scanner Frame with Dynamic QR -->
@@ -85,16 +88,19 @@
                             <Border Width="18" Height="18" HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="4"
                                     BorderBrush="#2563EB" BorderThickness="0,0,3,3" CornerRadius="0,0,4,0"/>
 
-                            <Image Source="{Binding PaymentQrImage}" 
-                                   RenderOptions.BitmapScalingMode="NearestNeighbor" 
-                                   Stretch="Uniform" 
+                            <Image Source="{Binding PaymentQrImage}"
+                                   RenderOptions.BitmapScalingMode="NearestNeighbor"
+                                   Stretch="Uniform"
                                    Margin="7"/>
                         </Grid>
                     </Border>
 
                     <!-- Footer: Bank Logos trong Badge Trắng -->
                     <Border Background="#FFFFFF" CornerRadius="6" Padding="10,3" HorizontalAlignment="Center" Margin="0,8,0,0">
-                        <TextBlock Text="Chuyển khoản ngân hàng" FontSize="11" Foreground="#64748B" HorizontalAlignment="Center"/>
+                        <Image Source="/POS.WinUI;component/Resources/Assets/vietqr_banks_footer.png"
+                               Height="16"
+                               Stretch="Uniform"
+                               RenderOptions.BitmapScalingMode="HighQuality"/>
                     </Border>
                 </StackPanel>
             </Border>
@@ -125,7 +131,7 @@
                         </Grid.ColumnDefinitions>
                         <StackPanel Grid.Column="0">
                             <TextBlock Text="Chủ tài khoản" FontSize="9.5" FontWeight="Bold" Foreground="#64748B"/>
-                            <TextBlock Text="{Binding PaymentAccountName, FallbackValue='TNHH OraPos', TargetNullValue='TNHH OraPos'}" FontWeight="Black" FontSize="12" Foreground="#0F172A" Margin="0,1,0,0"/>
+                            <TextBlock Text="{Binding PaymentAccountName}" FontWeight="Black" FontSize="12" Foreground="#0F172A" Margin="0,1,0,0"/>
                         </StackPanel>
                         <StackPanel Grid.Column="1" HorizontalAlignment="Right">
                             <TextBlock Text="Số tài khoản" FontSize="9.5" FontWeight="Bold" Foreground="#64748B" HorizontalAlignment="Right"/>
@@ -162,20 +168,20 @@
                     <Border.Effect>
                         <DropShadowEffect BlurRadius="26" Color="#0F172A" Opacity="0.25" ShadowDepth="6" Direction="270"/>
                     </Border.Effect>
-                    <Image Source="/Resources/Assets/momo_standee_bg.png" 
-                           Stretch="Uniform" 
+                    <Image Source="/POS.WinUI;component/Resources/Assets/momo_standee_bg.png"
+                           Stretch="Uniform"
                            RenderOptions.BitmapScalingMode="HighQuality"/>
                 </Border>
 
                 <!-- Scanner Frame MoMo Pink -->
-                <Border Width="135" 
-                        Height="135" 
+                <Border Width="135"
+                        Height="135"
                         Background="#FFFFFF"
                         BorderBrush="#FCE7F3"
                         BorderThickness="1"
                         CornerRadius="12"
-                        HorizontalAlignment="Center" 
-                        VerticalAlignment="Top" 
+                        HorizontalAlignment="Center"
+                        VerticalAlignment="Top"
                         Margin="0,68,0,0">
                     <Grid>
                         <Border Width="16" Height="16" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="4"
@@ -187,9 +193,9 @@
                         <Border Width="16" Height="16" HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="4"
                                 BorderBrush="#A50064" BorderThickness="0,0,3,3" CornerRadius="0,0,4,0"/>
 
-                        <Image Source="{Binding PaymentQrImage}" 
-                               RenderOptions.BitmapScalingMode="NearestNeighbor" 
-                               Stretch="Uniform" 
+                        <Image Source="{Binding PaymentQrImage}"
+                               RenderOptions.BitmapScalingMode="NearestNeighbor"
+                               Stretch="Uniform"
                                Margin="6"/>
                     </Grid>
                 </Border>
@@ -287,11 +293,11 @@
 
         <!-- 👑 Points deduction badge in split mode (if points were used) -->
         <Border Width="340"
-                Background="#FFFFFF" 
-                BorderBrush="#FDE68A" 
-                BorderThickness="1.5" 
-                CornerRadius="12" 
-                Padding="12,6" 
+                Background="#FFFFFF"
+                BorderBrush="#FDE68A"
+                BorderThickness="1.5"
+                CornerRadius="12"
+                Padding="12,6"
                 Margin="0,0,0,6"
                 HorizontalAlignment="Center"
                 Visibility="{Binding HasPointsDiscount, Converter={StaticResource BoolToVis}}">

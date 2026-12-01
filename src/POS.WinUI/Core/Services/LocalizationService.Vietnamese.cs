@@ -191,7 +191,7 @@ public sealed partial class LocalizationService
         ["settings.generate_qr"] = "Tạo mã QR",
         ["settings.preview_title"] = "Mẫu xem trước hóa đơn",
         ["settings.preview_bill_title"] = "HÓA ĐƠN BÁN HÀNG",
-        ["settings.sepay_pay"] = "Thanh toán SePay",
+        ["settings.sepay_pay"] = "Thanh toán VietQR",
         ["settings.sepay_scan"] = "Quét mã thanh toán",
         ["settings.free_wifi"] = "WiFi Miễn Phí",
         ["settings.thank_you"] = "Cảm ơn và hẹn gặp lại quý khách! ❤️",

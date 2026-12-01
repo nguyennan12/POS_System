@@ -21,7 +21,7 @@
 
             <!-- ── 1. TOP HEADER BADGE ── -->
             <StackPanel Grid.Row="0" Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,0,8">
-                
+
                 <!-- 1. Cash Badge -->
                 <Border Width="36" Height="36" Background="#FFFFFF" BorderBrush="#E2E8F0" BorderThickness="1" CornerRadius="10" Margin="0,0,10,0">
                     <Border.Style>
@@ -37,7 +37,7 @@
                     <ui:SymbolIcon Symbol="Money24" FontSize="20" Foreground="#16A34A"/>
                 </Border>
 
-                <!-- 2. BankTransfer Badge -->
+                <!-- 2. VietQR Badge -->
                 <Border Width="36" Height="36" Background="#FFFFFF" BorderBrush="#E2E8F0" BorderThickness="1" CornerRadius="10" Margin="0,0,10,0" Padding="3">
                     <Border.Style>
                         <Style TargetType="Border">
@@ -49,7 +49,7 @@
                             </Style.Triggers>
                         </Style>
                     </Border.Style>
-                    <TextBlock Text="SePay" FontSize="12" FontWeight="Bold" Foreground="#005BAA" VerticalAlignment="Center"/>
+                    <Image Source="/POS.WinUI;component/Resources/Assets/ic_vietqr.png" RenderOptions.BitmapScalingMode="HighQuality" Stretch="Uniform"/>
                 </Border>
 
                 <!-- 3. MoMo Badge -->
@@ -64,7 +64,7 @@
                             </Style.Triggers>
                         </Style>
                     </Border.Style>
-                    <Image Source="/Resources/Assets/ic_momo.png" RenderOptions.BitmapScalingMode="HighQuality" Stretch="UniformToFill"/>
+                    <Image Source="/POS.WinUI;component/Resources/Assets/ic_momo.png" RenderOptions.BitmapScalingMode="HighQuality" Stretch="UniformToFill"/>
                 </Border>
 
                 <!-- 4. Card Badge -->
@@ -83,19 +83,19 @@
                 </Border>
 
                 <StackPanel VerticalAlignment="Center">
-                    <TextBlock Text="{Binding SelectedPaymentMethodTitle, FallbackValue='Thanh toán'}" 
-                               FontSize="14.5" 
-                               FontWeight="Bold" 
+                    <TextBlock Text="{Binding SelectedPaymentMethodTitle}"
+                               FontSize="14.5"
+                               FontWeight="Bold"
                                Foreground="{StaticResource TextPrimaryBrush}"/>
-                    <TextBlock Text="{Binding SelectedPaymentMethodDescription, FallbackValue='Vui lòng làm theo hướng dẫn'}" 
-                               FontSize="11.5" 
+                    <TextBlock Text="{Binding SelectedPaymentMethodDescription}"
+                               FontSize="11.5"
                                Foreground="{StaticResource TextMutedBrush}"/>
                 </StackPanel>
             </StackPanel>
 
             <!-- ── 2. VÙNG THAO TÁC TRUNG TÂM THEO TỪNG PHƯƠNG THỨC ── -->
             <Grid Grid.Row="1" VerticalAlignment="Center" Margin="0,4">
-                
+
                 <!-- 1. Tiền mặt (Cash Center View) -->
                 <methods:CashCenterView>
                     <methods:CashCenterView.Style>
@@ -110,7 +110,7 @@
                     </methods:CashCenterView.Style>
                 </methods:CashCenterView>
 
-                <!-- 2. SePay · Chuyển khoản (BankTransfer Center View) -->
+                <!-- 2. VietQR Banking (VietQR Center View) -->
                 <methods:SePayCenterView>
                     <methods:SePayCenterView.Style>
                         <Style TargetType="methods:SePayCenterView">

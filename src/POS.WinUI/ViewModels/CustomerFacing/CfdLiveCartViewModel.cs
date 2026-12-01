@@ -19,6 +19,7 @@ public sealed partial class CfdLiveCartViewModel : ObservableObject,
     IRecipient<CfdClosePaymentMessage>
 {
   private readonly SessionService _sessionService;
+  private readonly Dispatcher _dispatcher = Dispatcher.CurrentDispatcher;
   private DispatcherTimer? _successDismissTimer;
 
   // ════════════════════ HEADER & STORE INFO ════════════════════
@@ -53,14 +54,15 @@ public sealed partial class CfdLiveCartViewModel : ObservableObject,
   [ObservableProperty] private bool _isPaymentMode;
   [ObservableProperty] private string _paymentMethod = "Cash";
   [ObservableProperty] private decimal _paymentGrandTotal;
+  [ObservableProperty] private decimal _paymentQrAmount;
   [ObservableProperty] private decimal _paymentTenderedCash;
   [ObservableProperty] private decimal _paymentChangeAmount;
   [ObservableProperty] private string? _paymentQrDataUrl;
   [ObservableProperty] private string? _paymentOrderCode;
-  [ObservableProperty] private string? _paymentBankName = "MB Bank";
-  [ObservableProperty] private string? _paymentAccountNumber = "0988888888";
-  [ObservableProperty] private string? _paymentAccountName = "TNHH OraPos";
-  [ObservableProperty] private string? _paymentTransferContent = "THANHTOAN";
+  [ObservableProperty] private string? _paymentBankName = "";
+  [ObservableProperty] private string? _paymentAccountNumber = "";
+  [ObservableProperty] private string? _paymentAccountName = "";
+  [ObservableProperty] private string? _paymentTransferContent = "";
   [ObservableProperty] private string _paymentStatusText = "Đang chờ thanh toán...";
   [ObservableProperty] private bool _isPaymentCompleted;
   [ObservableProperty] private string _paymentSuccessTime = DateTime.Now.ToString("dd/MM/yyyy HH:mm:ss");
@@ -100,7 +102,7 @@ public sealed partial class CfdLiveCartViewModel : ObservableObject,
       if (IsSplitPayment) return "THANH TOÁN KẾT HỢP (SPLIT)";
       return PaymentMethod?.ToUpperInvariant() switch
       {
-        "SEPAY" => "CHUYỂN KHOẢN SEPAY 24/7",
+        "BANKTRANSFER" => "CHUYỂN KHOẢN VIETQR 24/7",
         "MOMO" => "VÍ ĐIỆN TỬ MOMO",
         "CARD" => "THẺ NGÂN HÀNG / POS",
         "POINTS" => "ĐIỂM THƯỞNG ORACLUB",
@@ -211,14 +213,15 @@ public sealed partial class CfdLiveCartViewModel : ObservableObject,
 
       GrandTotal = state.GrandTotal;
       PaymentGrandTotal = state.GrandTotal;
+      PaymentQrAmount = state.QrAmount ?? (state.IsSplitPayment ? state.SplitQrAmount : state.GrandTotal);
       PaymentTenderedCash = state.TenderedCash;
       PaymentChangeAmount = state.ChangeAmount;
       PaymentQrDataUrl = state.QrDataUrl;
       PaymentOrderCode = state.OrderCode;
-      PaymentBankName = !string.IsNullOrWhiteSpace(state.BankName) ? state.BankName : "MB Bank";
-      PaymentAccountNumber = !string.IsNullOrWhiteSpace(state.AccountNumber) ? state.AccountNumber : "0988888888";
-      PaymentAccountName = !string.IsNullOrWhiteSpace(state.AccountName) ? state.AccountName : "TNHH OraPos";
-      PaymentTransferContent = !string.IsNullOrWhiteSpace(state.TransferContent) ? state.TransferContent : "THANHTOAN";
+      PaymentBankName = state.BankName ?? "";
+      PaymentAccountNumber = state.AccountNumber ?? "";
+      PaymentAccountName = state.AccountName ?? "";
+      PaymentTransferContent = state.TransferContent ?? "";
       PaymentStatusText = !string.IsNullOrWhiteSpace(state.StatusText) ? state.StatusText : (state.IsCompleted ? "Thanh toán thành công! ✅" : "Đang chờ thanh toán...");
       IsPaymentCompleted = state.IsCompleted;
 
@@ -271,9 +274,9 @@ public sealed partial class CfdLiveCartViewModel : ObservableObject,
       NotifyPaymentMethodChanged();
     }
 
-    if (Application.Current?.Dispatcher?.CheckAccess() == false)
+    if (!_dispatcher.CheckAccess())
     {
-      Application.Current.Dispatcher.Invoke(Update);
+      _dispatcher.Invoke(Update);
     }
     else
     {

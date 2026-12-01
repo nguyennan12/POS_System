@@ -225,6 +225,25 @@ public class QrPaymentPersistenceTests
     }
 
     [PostgresFact]
+    public async Task SePay_OptionalGatewayStillValidatesReceivingAccount_AndExplicitGateway()
+    {
+        foreach (var (gateway, account, expectedStatus) in new[] {
+            ("", "123", "Processed"), ("", "other-account", "RequiresReconciliation"),
+            ("OtherBank", "123", "RequiresReconciliation") })
+        {
+            await using var f = await Database.CreateAsync(seedPayment: false);
+            var payment = await f.AddPaymentAsync(f.OrderId, PaymentMethod.BankTransfer, 100, gateway, account);
+            await f.ReceiveBankAsync(payment, 100, "gateway-test-reference");
+            await using var db = f.Db();
+            await f.BankProcessor(db).ProcessNextAsync(default);
+            Assert.Equal(expectedStatus, (await db.Set<POS.Infrastructure.Payments.SePayBankTransaction>().SingleAsync()).Status);
+            Assert.Equal(expectedStatus == "Processed" ? PaymentStatus.Success : PaymentStatus.Pending,
+                (await db.Payments.SingleAsync()).Status);
+            Assert.Equal(expectedStatus == "Processed" ? 1 : 0, await db.Invoices.CountAsync());
+        }
+    }
+
+    [PostgresFact]
     public async Task SePay_UnexpectedMoneyIsRetainedWithoutSettlement()
     {
         await using var f = await Database.CreateAsync(seedPayment: false);
@@ -465,11 +484,11 @@ public class QrPaymentPersistenceTests
         public AppDbContext Db(params IInterceptor[] interceptors) => new(new DbContextOptionsBuilder<AppDbContext>()
             .UseNpgsql(connection).AddInterceptors(interceptors).Options);
 
-        public async Task<Payment> AddPaymentAsync(Guid orderId, PaymentMethod method, decimal amount)
+        public async Task<Payment> AddPaymentAsync(Guid orderId, PaymentMethod method, decimal amount, string? gateway = "MBBank", string accountNo = "123")
         {
             var p = Payment.CreatePendingQr(orderId, method, amount, "POS" + Guid.NewGuid().ToString("N")[..20].ToUpperInvariant(),
                 new QrSessionDto("qr", null, DateTimeOffset.UtcNow.AddMinutes(15),
-                    BankCode: "MB", AccountNo: "123", AccountName: "TEST", Gateway: "MBBank", Mode: "Sandbox", TransferContent: null).ToJson());
+                    BankCode: "MB", AccountNo: accountNo, AccountName: "TEST", Gateway: gateway, Mode: "Sandbox", TransferContent: null).ToJson());
             await using var db = Db();
             db.Payments.Add(p);
             await db.SaveChangesAsync();

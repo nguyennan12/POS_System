@@ -26,7 +26,7 @@ public sealed partial class SettingsViewModel
             SePayTransactions.Clear();
             if (response?.Data is { } data) foreach (var row in data.Items) SePayTransactions.Add(row);
         }
-        catch (Exception ex) { ShowError("Không thể tải SePay: " + ex.Message); }
+        catch (Exception ex) { ShowError("Không thể tải cấu hình chuyển khoản: " + ex.Message); }
     }
 
     [ObservableProperty] private DateTime? _sePayRecoveryFrom = DateTime.Today.AddDays(-7);

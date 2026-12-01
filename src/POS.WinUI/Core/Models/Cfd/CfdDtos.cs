@@ -75,5 +75,6 @@ public record CfdPaymentStateDto(
     bool IsSplitPayment = false,
     IReadOnlyList<CfdSplitPaymentItemDto>? SplitItems = null,
     string? ActiveSplitQrMethod = null,
-    decimal SplitQrAmount = 0
+    decimal SplitQrAmount = 0,
+    decimal? QrAmount = null
 );

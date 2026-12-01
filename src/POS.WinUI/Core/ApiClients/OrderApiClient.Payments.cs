@@ -6,6 +6,9 @@ namespace POS.WinUI.Core.ApiClients;
 
 public sealed partial class OrderApiClient
 {
+    public Task<ApiResponse<SePaySettingsResponse>?> GetBankTransferSettingsAsync(CancellationToken ct = default) =>
+        GetAsync<ApiResponse<SePaySettingsResponse>>("api/v1/payments/sepay/settings", ct);
+
     public Task<ApiResponse<QrPaymentResponse>?> GenerateBankQrAsync(Guid orderId, CancellationToken ct = default) => GenerateQrAsync(orderId, "BankTransfer", ct);
     public Task<ApiResponse<QrPaymentResponse>?> GenerateQrAsync(Guid orderId, string method, CancellationToken ct = default) =>
         PostAsync<ApiResponse<QrPaymentResponse>>("api/v1/payments/qr/generate", new GenerateQrPaymentRequest(orderId, method), ct);

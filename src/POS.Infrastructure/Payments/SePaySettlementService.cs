@@ -57,7 +57,7 @@ public sealed class SePaySettlementService(AppDbContext db, IPublisher events,
             var shift = await db.Shifts.AsNoTracking().FirstOrDefaultAsync(x => x.Id == payment.Order.ShiftId, ct);
             reason ??= string.IsNullOrEmpty(receipt.BankReference) ? "MissingBankReference"
                 : session is null || session.Mode != receipt.Mode ? "SessionModeMismatch"
-                : (session.WebhookAccountNo ?? session.AccountNo) != receipt.AccountNo || session.Gateway != receipt.Gateway
+                : (session.WebhookAccountNo ?? session.AccountNo) != receipt.AccountNo || (!string.IsNullOrWhiteSpace(session.Gateway) && session.Gateway != receipt.Gateway)
                     || (!string.IsNullOrWhiteSpace(session.SubAccount) && session.SubAccount != receipt.SubAccount) ? "BeneficiaryMismatch"
                 : !string.IsNullOrEmpty(session.TransferContent) && !receipt.Content.Contains(session.TransferContent, StringComparison.OrdinalIgnoreCase) ? "MemoMismatch"
                 : receipt.Amount != payment.Amount ? "AmountMismatch"

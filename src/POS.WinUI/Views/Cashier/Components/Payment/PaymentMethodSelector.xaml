@@ -23,7 +23,7 @@
             <!-- 1. Tiền mặt (Cash) -->
             <methods:CashMethodCard />
 
-            <!-- 2. SePay · Chuyển khoản -->
+            <!-- 2. VietQR Banking -->
             <methods:SePayMethodCard />
 
             <!-- 3. Ví MoMo -->

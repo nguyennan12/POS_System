@@ -85,7 +85,7 @@ public partial class PosCashierMainViewModel
         switch (method)
         {
             case "BankTransfer":
-                SelectedPaymentMethodTitle = "SePay · Chuyển khoản";
+                SelectedPaymentMethodTitle = "VietQR Banking";
                 SelectedPaymentMethodDescription = "Quét mã QR chuyển khoản tự động qua ngân hàng";
                 break;
             case "MoMo":
@@ -111,7 +111,7 @@ public partial class PosCashierMainViewModel
         switch (method)
         {
             case "BankTransfer":
-                SePayStatus = "Bấm Thanh toán để tạo QR SePay theo tổng tiền từ máy chủ.";
+                GenerateDynamicQrs();
                 break;
             case "MoMo":
                 MoMoStatus = "Đang chờ quét mã ví MoMo...";

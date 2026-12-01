@@ -20,6 +20,7 @@ public partial class PosCashierMainViewModel
   private bool _isPaymentModalOpen = false;
 
   [ObservableProperty]
+  [NotifyPropertyChangedFor(nameof(CanEditSePaySelection))]
   private bool _isProcessingCheckout = false;
 
   [ObservableProperty]
@@ -81,16 +82,42 @@ public partial class PosCashierMainViewModel
   }
 
   [RelayCommand]
-  private void ClosePaymentModal()
+  private async Task ClosePaymentModalAsync()
   {
-    if (_sePayOrderId.HasValue)
+    if (IsProcessingCheckout || _bankQrAutoCreating) return;
+    if (_sePayOrderId is { } orderId)
     {
-      ShowWarning("Đơn đang chờ SePay. Kiểm tra trạng thái hoặc hủy đơn từ quản lý đơn hàng trước khi rời màn hình.");
-      return;
+      try
+      {
+        var snapshot = (await _orderApiClient.GetOrderByIdAsync(orderId))?.Data
+            ?? throw new InvalidOperationException("Không thể kiểm tra đơn đang chờ.");
+        if (snapshot.Status == "Paid") { await FinishPaidOrderAsync(orderId); return; }
+        if (snapshot.Payments.Any(p => p.Status == "Success"))
+        {
+          ShowWarning("Đơn đã thu một phần tiền. Hãy tiếp tục thanh toán hoặc xử lý đơn trong quản lý."); return;
+        }
+        var pending = snapshot.Payments.FirstOrDefault(p => p.Method == "BankTransfer" && p.Status == "Pending");
+        if (pending is not null)
+        {
+          var cancelled = await _orderApiClient.CancelBankPaymentAsync(pending.Id);
+          if (cancelled?.Data?.Status == "Success") { await ApplySePayStatusAsync(cancelled.Data); return; }
+          if (cancelled?.Success != true) throw new InvalidOperationException(cancelled?.Error?.Message ?? "Không thể hủy yêu cầu chuyển khoản.");
+        }
+        var cancelledOrder = await _orderApiClient.CancelOrderAsync(orderId, new CancelOrderRequest("Thu ngân đóng cửa sổ thanh toán"));
+        if (cancelledOrder?.Success != true) throw new InvalidOperationException(cancelledOrder?.Error?.Message ?? "Không thể hủy đơn đang chờ.");
+        _sePayOrderId = null;
+        _sePayPaymentId = null;
+        _sePayQrData = null;
+        SePayCodeImage = null;
+        _localDeviceSettingsService.SavePendingBankOrder(null, _sessionService.EmployeeId);
+        OnPropertyChanged(nameof(HasSavedSePayOrder));
+        OnPropertyChanged(nameof(CanEditSePaySelection));
+      }
+      catch (Exception ex) { ShowError(ex.Message); return; }
     }
     _sePayMonitorCts?.Cancel();
     IsPaymentModalOpen = false;
-    _ = _cfdSyncService.ClosePaymentAsync();
+    await _cfdSyncService.ClosePaymentAsync();
     SyncToCfd();
   }
 
@@ -217,7 +244,8 @@ public partial class PosCashierMainViewModel
         IsSplitPayment: isSplit,
         SplitItems: splitDtos,
         ActiveSplitQrMethod: activeSplitQrMethod,
-        SplitQrAmount: splitQrAmount
+        SplitQrAmount: splitQrAmount,
+        QrAmount: qrUrl is not null ? SePayAmount : null
     );
 
     _ = _cfdSyncService.SyncPaymentStateAsync(dto);
@@ -227,7 +255,9 @@ public partial class PosCashierMainViewModel
   /// Thực hiện gọi API xử lý đơn hàng và hoàn tất thanh toán
   /// </summary>
   [RelayCommand]
-  private async Task ConfirmPaymentAsync()
+  private Task ConfirmPaymentAsync() => _bankQrAutoCreating ? Task.CompletedTask : CreatePaymentSessionAsync();
+
+  private async Task CreatePaymentSessionAsync()
   {
     if (IsProcessingCheckout) return;
     if (_sePayOrderId.HasValue)

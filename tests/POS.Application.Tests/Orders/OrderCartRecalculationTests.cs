@@ -47,6 +47,28 @@ public class OrderCartRecalculationTests
     }
 
     [Fact]
+    public async Task CheckoutPrice_20000_WithStoredEightPercentVat_Remains20000()
+    {
+        var storeId = Guid.NewGuid();
+        var product = new Product(storeId, Guid.NewGuid(), "No extra VAT", "piece");
+        var sku = new Sku(product.Id, storeId, "VAT-REGRESSION", "VAT-REGRESSION", 20_000, 10_000, 8, true);
+        sku.Product = product;
+        var order = Order.CreateDraft(storeId, Guid.NewGuid(), Guid.NewGuid(), null, "VND", null);
+        order.Items.Add(new OrderItem(order.Id, sku.Id, 1, 20_000));
+        _skuRepository.GetByIdsWithProductAsync(Arg.Any<IEnumerable<Guid>>(), Arg.Any<CancellationToken>()).Returns([sku]);
+        _promotionRepository.GetActiveAutomaticPromotionsAsync(storeId, Arg.Any<DateTime>(), Arg.Any<CancellationToken>()).Returns([]);
+
+        var result = await _cartCalculationService.RecalculateAsync(order, revalidateVoucher: true);
+
+        result.IsSuccess.Should().BeTrue();
+        order.Subtotal.Should().Be(20_000);
+        order.TaxTotal.Should().Be(0);
+        order.GrandTotal.Should().Be(20_000);
+        order.Items.Single().TaxAmount.Should().Be(0);
+        order.Items.Single().LineTotal.Should().Be(20_000);
+    }
+
+    [Fact]
     public async Task CreateOrder_ShouldFail_WhenShiftIsClosed()
     {
         // Arrange
@@ -153,7 +175,7 @@ public class OrderCartRecalculationTests
     }
 
     [Fact]
-    public async Task AddOrderItem_ShouldRecalculatePromotionsAndTax_Instantly()
+    public async Task AddOrderItem_ShouldRecalculatePromotions_WithoutAddingSkuVat()
     {
         // Arrange
         var storeId = Guid.NewGuid();
@@ -231,17 +253,17 @@ public class OrderCartRecalculationTests
         // Subtotal = 60,000
         // Discount 20% = 12,000
         // Net = 48,000
-        // Tax (10%) = 4,800
-        // GrandTotal = 48,000 + 4,800 = 52,800
+        // No additional VAT = 0
+        // GrandTotal = 48,000
         result.IsSuccess.Should().BeTrue();
         result.Value!.Subtotal.Should().Be(60_000);
         result.Value.DiscountTotal.Should().Be(12_000);
-        result.Value.TaxTotal.Should().Be(4_800);
-        result.Value.GrandTotal.Should().Be(52_800);
+        result.Value.TaxTotal.Should().Be(0);
+        result.Value.GrandTotal.Should().Be(48_000);
         result.Value.Items.Should().HaveCount(1);
         result.Value.Items[0].DiscountAmount.Should().Be(12_000);
-        result.Value.Items[0].TaxAmount.Should().Be(4_800);
-        result.Value.Items[0].LineTotal.Should().Be(52_800);
+        result.Value.Items[0].TaxAmount.Should().Be(0);
+        result.Value.Items[0].LineTotal.Should().Be(48_000);
     }
 
     [Fact]
@@ -308,15 +330,15 @@ public class OrderCartRecalculationTests
         // Assert: Tổng Qty = 3.
         // Subtotal = 20,000 * 3 = 60,000.
         // Discount = 0.
-        // Tax = 60,000 * 8% = 4,800.
-        // GrandTotal = 64,800.
+        // No additional VAT = 0.
+        // GrandTotal = 60,000.
         result.IsSuccess.Should().BeTrue();
         result.Value!.Items.Should().HaveCount(1);
         result.Value.Items[0].Qty.Should().Be(3);
         result.Value.Subtotal.Should().Be(60_000);
         result.Value.DiscountTotal.Should().Be(0);
-        result.Value.TaxTotal.Should().Be(4_800);
-        result.Value.GrandTotal.Should().Be(64_800);
+        result.Value.TaxTotal.Should().Be(0);
+        result.Value.GrandTotal.Should().Be(60_000);
     }
 
     [Fact]
@@ -452,13 +474,13 @@ public class OrderCartRecalculationTests
         // Subtotal = 100,000
         // Voucher Discount = 30,000
         // Net = 70,000
-        // Tax (10%) = 7,000
-        // GrandTotal = 77,000
+        // No additional VAT = 0
+        // GrandTotal = 70,000
         result.IsSuccess.Should().BeTrue();
         result.Value!.Subtotal.Should().Be(100_000);
         result.Value.DiscountTotal.Should().Be(30_000);
-        result.Value.TaxTotal.Should().Be(7_000);
-        result.Value.GrandTotal.Should().Be(77_000);
+        result.Value.TaxTotal.Should().Be(0);
+        result.Value.GrandTotal.Should().Be(70_000);
         result.Value.Discounts.Should().HaveCount(1);
         result.Value.Discounts[0].DiscountAmount.Should().Be(30_000);
     }

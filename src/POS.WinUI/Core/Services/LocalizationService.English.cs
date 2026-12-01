@@ -191,7 +191,7 @@ public sealed partial class LocalizationService
         ["settings.generate_qr"] = "Generate QR",
         ["settings.preview_title"] = "Live Receipt Preview",
         ["settings.preview_bill_title"] = "SALES RECEIPT",
-        ["settings.sepay_pay"] = "SePay Payment",
+        ["settings.sepay_pay"] = "VietQR Payment",
         ["settings.sepay_scan"] = "Scan to pay",
         ["settings.free_wifi"] = "Free WiFi",
         ["settings.thank_you"] = "Thank you! Please visit again! ❤️",

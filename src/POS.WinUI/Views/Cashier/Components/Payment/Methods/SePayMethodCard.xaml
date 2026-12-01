@@ -34,10 +34,10 @@
         </Style>
     </UserControl.Resources>
 
-    <!-- 2. SePay · Chuyển khoản -->
+    <!-- 2. VietQR Banking -->
     <Button Command="{Binding SelectPaymentMethodCommand}"
             CommandParameter="BankTransfer"
-            ToolTip="Quét mã BankTransfer chuyển khoản ngân hàng">
+            ToolTip="Quét mã VietQR chuyển khoản ngân hàng">
         <Button.Style>
             <Style TargetType="Button" BasedOn="{StaticResource PaymentMethodCardBase}">
                 <Style.Triggers>
@@ -60,13 +60,13 @@
                 <ColumnDefinition Width="Auto"/>
             </Grid.ColumnDefinitions>
 
-            <!-- Icon BankTransfer Official Logo (Box Nền Trắng) -->
+            <!-- Icon VietQR Official Logo (Box Nền Trắng) -->
             <Border Grid.Column="0" Width="38" Height="38" Background="#FFFFFF" BorderBrush="#E2E8F0" BorderThickness="1" CornerRadius="10" Margin="0,0,10,0" Padding="3">
-                <TextBlock Text="SePay" FontSize="12" FontWeight="Bold" Foreground="#005BAA" VerticalAlignment="Center"/>
+                <Image Source="/POS.WinUI;component/Resources/Assets/ic_vietqr.png" RenderOptions.BitmapScalingMode="HighQuality" Stretch="Uniform"/>
             </Border>
 
             <StackPanel Grid.Column="1" VerticalAlignment="Center">
-                <TextBlock Text="SePay · Chuyển khoản" FontSize="13.5" FontWeight="SemiBold" Foreground="#075985"/>
+                <TextBlock Text="VietQR Banking" FontSize="13.5" FontWeight="SemiBold" Foreground="#075985"/>
                 <TextBlock Text="Quét QR chuyển khoản tự động" FontSize="11" Foreground="{StaticResource TextMutedBrush}"/>
             </StackPanel>
 

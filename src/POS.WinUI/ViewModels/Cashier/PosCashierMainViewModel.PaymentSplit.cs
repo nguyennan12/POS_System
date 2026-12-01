@@ -92,9 +92,9 @@ public partial class PosCashierMainViewModel
         switch (method)
         {
             case "BankTransfer":
-                item.Title = "SePay · Chuyển khoản";
+                item.Title = "VietQR Banking";
                 item.Icon = SymbolRegular.QrCode24;
-                item.ImagePath = string.Empty;
+                item.ImagePath = "/Resources/Assets/ic_vietqr.png";
                 item.IconColor = "#0284C7";
                 item.IconBackground = "#FFFFFF";
                 item.BadgeBg = "#E0F2FE";
@@ -157,13 +157,13 @@ public partial class PosCashierMainViewModel
 
         if (method == "BankTransfer" && IsMoMoInSplit)
         {
-            ShowWarning("Chỉ được chọn 1 phương thức quét mã QR (SePay hoặc MoMo) trong cùng một hóa đơn!");
+            ShowWarning("Chỉ được chọn 1 phương thức quét mã QR (VietQR hoặc MoMo) trong cùng một hóa đơn!");
             return;
         }
 
         if (method == "MoMo" && IsSePayInSplit)
         {
-            ShowWarning("Chỉ được chọn 1 phương thức quét mã QR (SePay hoặc MoMo) trong cùng một hóa đơn!");
+            ShowWarning("Chỉ được chọn 1 phương thức quét mã QR (VietQR hoặc MoMo) trong cùng một hóa đơn!");
             return;
         }
 

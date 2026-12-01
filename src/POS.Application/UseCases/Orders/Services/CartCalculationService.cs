@@ -66,7 +66,8 @@ public class CartCalculationService(
                 UnitPrice: item.UnitPrice
             ));
 
-            skuTaxRates[sku.Id] = sku.TaxRate;
+            // POS selling prices are final: do not add SKU VAT to checkout or QR amounts.
+            skuTaxRates[sku.Id] = 0;
         }
 
         // 4. Khôi phục voucher từ Order nếu không được truyền trực tiếp
