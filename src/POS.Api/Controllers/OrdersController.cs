@@ -19,6 +19,15 @@ namespace POS.Api.Controllers;
 [Route("api/v1/orders")]
 public class OrdersController(ISender mediator) : ControllerBase
 {
+  [HttpPut("{id:guid}/items/{skuId:guid}")]
+  public async Task<ActionResult> SetItem(Guid id, Guid skuId, SetDraftOrderItemRequest request, CancellationToken ct)
+  {
+    var result = await mediator.Send(new POS.Application.UseCases.Orders.Commands.SetDraftOrderItem.SetDraftOrderItemCommand(id, skuId, request.Quantity), ct);
+    if (result.IsFailure) return this.ToActionResult(result);
+    return Ok(ApiResponse<OrderDetailResponse>.Ok(result.Value!.ToResponse()));
+  }
+  [HttpDelete("{id:guid}/items/{skuId:guid}")]
+  public Task<ActionResult> RemoveItem(Guid id, Guid skuId, CancellationToken ct) => SetItem(id, skuId, new(0), ct);
 
   /// Tạo mới đơn hàng ở trạng thái Draft gắn với ca làm việc.
   /// </summary>

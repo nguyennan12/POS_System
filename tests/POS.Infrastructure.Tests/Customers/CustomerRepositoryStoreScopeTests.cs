@@ -47,8 +47,9 @@ public sealed class CustomerRepositoryStoreScopeTests
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {
             base.OnModelCreating(modelBuilder);
-            // This PostgreSQL jsonb property is unused by the CRM test.
+            // These PostgreSQL-specific properties are unused by the CRM test.
             modelBuilder.Entity<Sku>().Ignore(sku => sku.Attributes);
+            modelBuilder.Entity<Product>().Ignore("SearchVector");
         }
     }
 }

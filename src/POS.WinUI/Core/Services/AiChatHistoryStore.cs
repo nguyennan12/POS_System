@@ -9,7 +9,8 @@ internal readonly record struct AiChatScope(Guid EmployeeId, Guid StoreId);
 
 internal sealed record AiChatExchange(
     Guid Id, string Prompt, DateTimeOffset SentAt,
-    string? Reply = null, DateTimeOffset? RepliedAt = null);
+    string? Reply = null, DateTimeOffset? RepliedAt = null,
+    POS.Contracts.V1.AI.AiOrderProposalResponse? OrderProposal = null);
 
 internal sealed record AiChatHistory(
     List<AiChatExchange> Exchanges, string? Summary = null, int SummarizedHistoryCount = 0)

@@ -39,7 +39,9 @@ public interface ISkuRepository
     void Remove(Sku sku);
 
     /// <summary>
-    /// Lấy danh mục sản phẩm phẳng tối ưu cho màn hình thu ngân POS (kèm giá bán, barcode và tồn kho)
+    /// Lấy danh mục sản phẩm phẳng tối ưu cho màn hình thu ngân POS (kèm giá bán, barcode và tồn kho).
+    /// matchVietnameseWithoutAccents: AI tìm không dấu theo mọi từ khóa, không phụ thuộc thứ tự;
+    /// giữ các từ chỉ dung tích/quy cách và khớp tên, thương hiệu, mã SKU hoặc barcode.
     /// </summary>
     Task<(List<POS.Application.UseCases.Products.PosCatalogDto> Items, int TotalCount)> GetPosCatalogAsync(
         Guid storeId,

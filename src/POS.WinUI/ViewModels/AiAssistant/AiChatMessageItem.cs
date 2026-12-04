@@ -5,4 +5,5 @@ public sealed record AiChatMessageItem(
     bool IsUser,
     string TimeLabel,
     bool IsError = false,
-    Guid? ExchangeId = null);
+    Guid? ExchangeId = null,
+    AiOrderProposalViewModel? OrderProposal = null);

@@ -109,9 +109,9 @@ public class EmployeeRulesIntegrationTests
                 response = await Create(client, f, pin: "100006", store: allowed ? f.B.Id : f.A.Id);
                 expected = allowed ? HttpStatusCode.Created : HttpStatusCode.Conflict;
                 break;
-            case 13: // Chain owner PIN belongs only to the primary store
+            case 13: // Chain owner PIN works at every store and cannot be shadowed by a local employee.
                 await f.LoginAsync(client, "chain");
-                response = await Create(client, f, pin: "100002", store: allowed ? f.B.Id : f.A.Id);
+                response = await Create(client, f, pin: allowed ? "654320" : "100002", store: f.B.Id);
                 expected = allowed ? HttpStatusCode.Created : HttpStatusCode.Conflict;
                 break;
             case 14:

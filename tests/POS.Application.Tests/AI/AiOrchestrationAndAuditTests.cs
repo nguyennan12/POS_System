@@ -217,9 +217,83 @@ public sealed class AiOrchestrationAndAuditTests
         toolExecutionCount.Should().Be(3); // Chỉ thực thi tối đa 3 vòng; vòng thứ 4 bị chặn trước khi gọi tool
     }
 
+    [Theory]
+    [InlineData(4)] [InlineData(6)]
+    public async Task AskAiHandler_UsesOnlyRecentHistory_WithoutSummaryModelCall(int limit)
+    {
+        var history = Enumerable.Range(0, 10).SelectMany(i => new[]
+        {
+            AiConversationTurn.User($"Tìm Coca lượt {i}"), AiConversationTurn.Assistant($"Đã xử lý lượt {i}")
+        }).ToArray();
+        var model = Substitute.For<IAiModelClient>();
+        model.GenerateAsync(Arg.Any<AiGenerationRequest>(), Arg.Any<CancellationToken>()).Returns(call =>
+        {
+            var r = call.Arg<AiGenerationRequest>();
+            Assert.Equal(limit + 1, r.Messages.Count);
+            Assert.Equal("Tìm Coca 330ml", r.Messages.Last().Content);
+            Assert.DoesNotContain(r.Messages, t => t.Content?.Contains("legacy-summary-marker") == true);
+            Assert.Equal(new[] { AiToolNames.SearchProducts }, r.Tools!.Select(t => t.Name));
+            return AiGenerationResponse.Completed("Đã tìm.");
+        });
+        var result = await CreateHandler(model, Substitute.For<IAiToolExecutor>()).Handle(
+            new("Tìm Coca 330ml", history, "legacy-summary-marker", limit), default);
+        Assert.True(result.IsSuccess); Assert.Null(result.Value!.Summary); Assert.Equal(0, result.Value.SummarizedHistoryCount);
+        await model.Received(1).GenerateAsync(Arg.Any<AiGenerationRequest>(), Arg.Any<CancellationToken>());
+    }
+
+    [Theory]
+    [InlineData("Tạo đơn 2 Coca")]
+    [InlineData("Tạo đơn khách lẻ 2 Coca")]
+    [InlineData("tạo cho tui đơn hàng khách lẻ 1 gói mì samyang")]
+    [InlineData("Tạo giúp mình một đơn hàng khách lẻ gồm 1 gói mì Samyang")]
+    [InlineData("Lập cho tôi đơn hàng 2 Coca")]
+    [InlineData("Lên giúp em đơn 1 sữa Vinamilk")]
+    [InlineData("Cho tui mua 1 gói mì Samyang")]
+    [InlineData("Lấy cho tôi 10 gói mì Samyang")]
+    public async Task PrepareOrder_SendsOnlyItsSchema_AndReturnsCardWithoutAnExtraModelCall(string message)
+    {
+        var definition = POS.Application.UseCases.AI.Tools.Orders.PrepareOrderDraftToolHandler.Definition;
+        var registry = new AiToolRegistry([definition]);
+        var model = Substitute.For<IAiModelClient>();
+        model.GenerateAsync(Arg.Any<AiGenerationRequest>(), Arg.Any<CancellationToken>()).Returns(call =>
+        {
+            Assert.Equal("prepare_order_draft", Assert.Single(call.Arg<AiGenerationRequest>().Tools!).Name);
+            return AiGenerationResponse.RequiresAction([new("prepare-1", "prepare_order_draft",
+                JsonSerializer.SerializeToElement(new { items = new[] { new { query = "Coca", quantity = 2 } } }))]);
+        });
+        var proposal = new POS.Contracts.V1.AI.AiOrderProposalResponse(Guid.NewGuid(), "Pending", 1,
+            DateTime.UtcNow.AddMinutes(10), [], 0, 0, 0, 0, null);
+        var executor = Substitute.For<IAiToolExecutor>();
+        executor.ExecuteAsync(Arg.Any<AiToolCall>(), Arg.Any<CancellationToken>()).Returns(call =>
+            new AiToolResult(call.Arg<AiToolCall>().Id, "prepare_order_draft", AiToolExecutionResult.Ok(proposal, 1), false));
+        var handler = new AskAiQueryHandler(model, new AiToolRetriever(registry, new AiGuideRetriever()), executor,
+            NullLogger<AskAiQueryHandler>.Instance);
+        var result = await handler.Handle(new(message, []), default);
+        Assert.Equal(proposal, result.Value!.OrderProposal);
+        await model.Received(1).GenerateAsync(Arg.Any<AiGenerationRequest>(), Arg.Any<CancellationToken>());
+        await executor.Received(1).ExecuteAsync(Arg.Any<AiToolCall>(), Arg.Any<CancellationToken>());
+    }
+
     private static AskAiQueryHandler CreateHandler(IAiModelClient modelClient, IAiToolExecutor executor) =>
         new(modelClient, new AiToolRetriever(new AiToolRegistry(), new AiGuideRetriever()), executor,
             NullLogger<AskAiQueryHandler>.Instance);
+
+    [Theory]
+    [InlineData("Không tạo đơn khách lẻ, chỉ tìm mì Samyang")]
+    [InlineData("Đừng tạo cho tui đơn hàng, chỉ xem thông tin khách")]
+    public async Task DeclinedCreation_DoesNotOfferTheProposalTool(string message)
+    {
+        var definition = POS.Application.UseCases.AI.Tools.Orders.PrepareOrderDraftToolHandler.Definition;
+        var model = Substitute.For<IAiModelClient>();
+        model.GenerateAsync(Arg.Any<AiGenerationRequest>(), Arg.Any<CancellationToken>()).Returns(call =>
+        {
+            Assert.DoesNotContain(call.Arg<AiGenerationRequest>().Tools!, tool => tool.Name == definition.Name);
+            return AiGenerationResponse.Completed("Chưa tạo đề xuất.");
+        });
+        var handler = new AskAiQueryHandler(model, new AiToolRetriever(new AiToolRegistry([definition]), new AiGuideRetriever()),
+            Substitute.For<IAiToolExecutor>(), NullLogger<AskAiQueryHandler>.Instance);
+        Assert.True((await handler.Handle(new(message, []), default)).IsSuccess);
+    }
 
     private sealed class DelegateHandler(
         string name,

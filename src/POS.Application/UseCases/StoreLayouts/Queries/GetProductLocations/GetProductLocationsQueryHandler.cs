@@ -28,7 +28,8 @@ public class GetProductLocationsQueryHandler : IQueryHandler<GetProductLocations
         var storeId = storeResult.Value;
 
         var sku = await _skuRepository.GetByIdAsync(request.SkuId, cancellationToken);
-        if (sku == null || sku.StoreId != storeId)
+        if (sku == null || !sku.IsActive || sku.StoreId != storeId || sku.Product is null ||
+            sku.Product.StoreId != storeId || sku.Product.Status != Domain.Products.Enums.ProductStatus.Active)
         {
             return Result<ProductLocationsDto>.Failure(StoreLayoutErrors.SkuNotInStore);
         }

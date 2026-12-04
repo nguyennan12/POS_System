@@ -4,6 +4,7 @@ namespace POS.Application.Abstractions.Persistence;
 
 public interface IShiftRepository
 {
+  Task<int> CountOpenShiftsForEmployeeAsync(Guid storeId, Guid employeeId, CancellationToken cancellationToken = default);
   Task<Shift?> GetByIdAsync(Guid id, CancellationToken cancellationToken = default);
   Task<Shift?> GetOpenShiftAsync(Guid storeId, Guid? registerId = null, CancellationToken cancellationToken = default, Guid? employeeId = null);
   Task<Shift?> GetOpenShiftByRegisterAsync(Guid registerId, CancellationToken cancellationToken = default);

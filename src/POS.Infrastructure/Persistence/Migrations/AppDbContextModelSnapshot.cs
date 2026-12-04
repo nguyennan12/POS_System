@@ -5,6 +5,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
+using NpgsqlTypes;
 using POS.Infrastructure.Persistence;
 
 #nullable disable
@@ -22,6 +23,157 @@ namespace POS.Infrastructure.Migrations
                 .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
+
+            modelBuilder.Entity("POS.Domain.AI.Orders.AiOrderProposal", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid?>("CommittedOrderId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("committed_order_id");
+
+                    b.Property<DateTime?>("ConfirmedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("confirmed_at");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid?>("CustomerId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("customer_id");
+
+                    b.Property<Guid>("EmployeeId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("employee_id");
+
+                    b.Property<DateTime>("ExpiresAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("expires_at");
+
+                    b.Property<string>("Note")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("note");
+
+                    b.Property<decimal>("PreviewDiscount")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("preview_discount");
+
+                    b.Property<decimal>("PreviewSubtotal")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("preview_subtotal");
+
+                    b.Property<decimal>("PreviewTax")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("preview_tax");
+
+                    b.Property<decimal>("PreviewTotal")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("preview_total");
+
+                    b.Property<int>("Revision")
+                        .IsConcurrencyToken()
+                        .HasColumnType("integer")
+                        .HasColumnName("revision");
+
+                    b.Property<Guid>("ShiftId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("shift_id");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("status");
+
+                    b.Property<Guid>("StoreId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("store_id");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CommittedOrderId")
+                        .IsUnique()
+                        .HasFilter("committed_order_id IS NOT NULL");
+
+                    b.HasIndex("EmployeeId", "Status", "CreatedAt");
+
+                    b.HasIndex("StoreId", "Status", "ExpiresAt");
+
+                    b.ToTable("ai_order_proposals", (string)null);
+                });
+
+            modelBuilder.Entity("POS.Domain.AI.Orders.AiOrderProposalItem", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("OriginalQuery")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("original_query");
+
+                    b.Property<string>("ProductNameSnapshot")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("product_name_snapshot");
+
+                    b.Property<Guid>("ProposalId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("proposal_id");
+
+                    b.Property<decimal?>("QtyOnHandSnapshot")
+                        .HasPrecision(18, 3)
+                        .HasColumnType("numeric(18,3)")
+                        .HasColumnName("qty_on_hand_snapshot");
+
+                    b.Property<decimal>("RequestedQty")
+                        .HasPrecision(18, 3)
+                        .HasColumnType("numeric(18,3)")
+                        .HasColumnName("requested_qty");
+
+                    b.Property<string>("Resolution")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("resolution");
+
+                    b.Property<Guid?>("ResolvedSkuId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("resolved_sku_id");
+
+                    b.Property<bool>("SelectedByUser")
+                        .HasColumnType("boolean")
+                        .HasColumnName("selected_by_user");
+
+                    b.Property<string>("SkuCodeSnapshot")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("sku_code_snapshot");
+
+                    b.Property<decimal?>("UnitPriceSnapshot")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("unit_price_snapshot");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ProposalId", "ResolvedSkuId");
+
+                    b.ToTable("ai_order_proposal_items", (string)null);
+                });
 
             modelBuilder.Entity("POS.Domain.Auditing.AuditLog", b =>
                 {
@@ -1684,6 +1836,12 @@ namespace POS.Infrastructure.Migrations
                         .HasColumnType("character varying(300)")
                         .HasColumnName("name");
 
+                    b.Property<NpgsqlTsVector>("SearchVector")
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("tsvector")
+                        .HasColumnName("search_vector")
+                        .HasComputedColumnSql("to_tsvector('simple'::regconfig,\n    regexp_replace(\n        translate(lower(coalesce(name, '') || ' ' || coalesce(brand, '')),\n            'àáạảãâầấậẩẫăằắặẳẵèéẹẻẽêềếệểễìíịỉĩòóọỏõôồốộổỗơờớợởỡùúụủũưừứựửữỳýỵỷỹđ',\n            'aaaaaaaaaaaaaaaaaeeeeeeeeeeeiiiiiooooooooooooooooouuuuuuuuuuuyyyyyd'),\n        '(?<=[[:alpha:]])(?=[[:digit:]])|(?<=[[:digit:]])(?=[[:alpha:]])', ' ', 'g'))", true);
+
                     b.Property<string>("Status")
                         .IsRequired()
                         .ValueGeneratedOnAdd()
@@ -1705,6 +1863,11 @@ namespace POS.Infrastructure.Migrations
                     b.HasKey("Id");
 
                     b.HasIndex("CategoryId");
+
+                    b.HasIndex("SearchVector")
+                        .HasDatabaseName("ix_products_search_vector");
+
+                    NpgsqlIndexBuilderExtensions.HasMethod(b.HasIndex("SearchVector"), "GIN");
 
                     b.HasIndex("StoreId", "Status")
                         .HasFilter("status = 'Active'");
@@ -3039,6 +3202,23 @@ namespace POS.Infrastructure.Migrations
                     b.ToTable("sepay_reconciliation_checkpoints", (string)null);
                 });
 
+            modelBuilder.Entity("POS.Domain.AI.Orders.AiOrderProposal", b =>
+                {
+                    b.HasOne("POS.Domain.Orders.Order", null)
+                        .WithMany()
+                        .HasForeignKey("CommittedOrderId")
+                        .OnDelete(DeleteBehavior.Restrict);
+                });
+
+            modelBuilder.Entity("POS.Domain.AI.Orders.AiOrderProposalItem", b =>
+                {
+                    b.HasOne("POS.Domain.AI.Orders.AiOrderProposal", null)
+                        .WithMany("Items")
+                        .HasForeignKey("ProposalId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("POS.Domain.Auditing.AuditLog", b =>
                 {
                     b.HasOne("POS.Domain.Employees.Employee", "Employee")
@@ -3807,6 +3987,11 @@ namespace POS.Infrastructure.Migrations
                         .HasForeignKey("StoreId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
+                });
+
+            modelBuilder.Entity("POS.Domain.AI.Orders.AiOrderProposal", b =>
+                {
+                    b.Navigation("Items");
                 });
 
             modelBuilder.Entity("POS.Domain.Inventory.StockIn.StockInVoucher", b =>

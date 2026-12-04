@@ -135,7 +135,7 @@ public partial class PosCashierMainViewModel
     [RelayCommand]
     private void ApplyAllPoints()
     {
-        var basePayable = Math.Max(0, SubTotal - VoucherDiscount);
+        var basePayable = BasePayable;
         var maxPointsForBill = (decimal)Math.Ceiling((double)basePayable / 1000.0);
         MaxRedeemablePoints = Math.Min(CustomerLoyaltyPoints, maxPointsForBill);
         PointsToRedeem = MaxRedeemablePoints;
@@ -146,7 +146,7 @@ public partial class PosCashierMainViewModel
     [RelayCommand]
     private void ApplyHalfPoints()
     {
-        var basePayable = Math.Max(0, SubTotal - VoucherDiscount);
+        var basePayable = BasePayable;
         var maxPointsForBill = (decimal)Math.Ceiling((double)basePayable / 1000.0);
         MaxRedeemablePoints = Math.Min(CustomerLoyaltyPoints, maxPointsForBill);
         PointsToRedeem = Math.Floor(MaxRedeemablePoints / 2);
@@ -165,7 +165,7 @@ public partial class PosCashierMainViewModel
         else if (param is long l) points = l;
         else if (decimal.TryParse(param.ToString(), out var pDec)) points = pDec;
 
-        var basePayable = Math.Max(0, SubTotal - VoucherDiscount);
+        var basePayable = BasePayable;
         var maxPointsForBill = (decimal)Math.Ceiling((double)basePayable / 1000.0);
         MaxRedeemablePoints = Math.Min(CustomerLoyaltyPoints, maxPointsForBill);
         PointsToRedeem = Math.Min(points, MaxRedeemablePoints);
@@ -183,7 +183,7 @@ public partial class PosCashierMainViewModel
 
     partial void OnPointsToRedeemInputChanged(string value)
     {
-        var basePayable = Math.Max(0, SubTotal - VoucherDiscount);
+        var basePayable = BasePayable;
         var maxPointsForBill = (decimal)Math.Ceiling((double)basePayable / 1000.0);
         MaxRedeemablePoints = Math.Min(CustomerLoyaltyPoints, maxPointsForBill);
 
@@ -204,7 +204,7 @@ public partial class PosCashierMainViewModel
 
     public void RecalculatePoints()
     {
-        var basePayable = Math.Max(0, SubTotal - VoucherDiscount);
+        var basePayable = BasePayable;
         var maxPointsForBill = (decimal)Math.Ceiling((double)basePayable / 1000.0);
         MaxRedeemablePoints = Math.Min(CustomerLoyaltyPoints, maxPointsForBill);
 

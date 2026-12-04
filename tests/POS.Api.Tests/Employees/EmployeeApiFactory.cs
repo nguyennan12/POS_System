@@ -138,6 +138,8 @@ internal sealed class EmployeeApiFactory : WebApplicationFactory<AuthController>
             ["Jwt:AccessTokenExpiryHours"] = "1", ["Jwt:RefreshTokenExpiryDays"] = "1",
             ["Auth:PinLookupSecret"] = "employee-test-pin-lookup-secret",
             ["ConnectionStrings:Default"] = connection,
+            ["AiOrders:Enabled"] = "false",
+            ["StoreLayouts:AiToolsEnabled"] = "false",
             ["Redis:ConnectionString"] = "localhost:6379", ["Serilog:LokiUrl"] = ""
         }));
         return base.CreateHost(builder);

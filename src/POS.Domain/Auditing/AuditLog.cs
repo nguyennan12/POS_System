@@ -6,6 +6,12 @@ namespace POS.Domain.Auditing;
 
 public class AuditLog : BaseEntity
 {
+    public static AuditLog AiOrderOperation(Guid proposalId, Guid? storeId, Guid? actorId,
+        string action, string? errorCode = null, Guid? orderId = null) => new()
+    {
+        EmployeeId = actorId, StoreId = storeId, EntityType = "AiOrderProposal", EntityId = proposalId,
+        Action = action, Description = $"OrderId={orderId}; ErrorCode={errorCode}"
+    };
     public AuditLog() : base()
     {
     }

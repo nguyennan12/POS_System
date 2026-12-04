@@ -67,7 +67,6 @@ public sealed class AiToolIntegrationTests(ITestOutputHelper output)
             "selected-order" => $"Mã đơn {orderCode}",
             _ => followUp
         };
-        const string rolling = "Mục tiêu đang chờ: tìm khách Trần Hoàng Nam, tra đơn để xem mặt hàng và phương thức thanh toán. Đã hỏi số điện thoại.";
         var reply = scenario switch
         {
             "duplicate-customers" => chooseCustomer,
@@ -90,20 +89,8 @@ public sealed class AiToolIntegrationTests(ITestOutputHelper output)
 
             if (!body.TryGetProperty("tools", out _))
             {
-                Assert.Equal("long", scenario);
-                if (last == "Cảm ơn")
-                    return GroqStub.Answer("Rất vui được hỗ trợ!");
-                using var transcript = JsonDocument.Parse(last!);
-                var evicted = transcript.RootElement.GetProperty("turns")[0].GetProperty("Content").GetString();
-                var previousSummary = transcript.RootElement.GetProperty("previous");
-                if (previousSummary.ValueKind == JsonValueKind.Null)
-                    Assert.Equal(question, evicted);
-                else
-                {
-                    Assert.Equal(rolling, previousSummary.GetString());
-                    Assert.Equal("Doanh thu ngày 1 thế nào?", evicted);
-                }
-                return GroqStub.Answer(rolling);
+                Assert.Equal("Cảm ơn", last);
+                return GroqStub.Answer("Rất vui được hỗ trợ!");
             }
 
             var offered = ToolNames(body);
@@ -114,9 +101,8 @@ public sealed class AiToolIntegrationTests(ITestOutputHelper output)
                     Assert.Equal(currentMessage, last);
                     if (scenario == "long")
                     {
-                        Assert.Equal(10, messages.GetArrayLength() - 1); // summary, four exchanges, current prompt
-                        Assert.Contains(rolling, messages[1].GetProperty("content").GetString());
-                        Assert.DoesNotContain(messages.EnumerateArray(), turn => turn.GetProperty("content").GetString() == question);
+                        Assert.Equal(7, messages.GetArrayLength() - 1); // three exchanges plus the current prompt; no summary call
+                        Assert.Contains(messages.EnumerateArray(), turn => turn.GetProperty("content").GetString() == question);
                     }
                     else
                     {
@@ -150,7 +136,7 @@ public sealed class AiToolIntegrationTests(ITestOutputHelper output)
                     }
 
                     Assert.Equal(customerId, Assert.Single(matches.EnumerateArray()).GetProperty("customerId").GetGuid());
-                    Assert.Equal(new[] { AiToolNames.SearchCustomers, AiToolNames.ListOrders }, offered);
+                    Assert.Equal(new[] { AiToolNames.ListOrders }, offered);
                     return GroqStub.Tools(GroqStub.Call(1, AiToolNames.ListOrders,
                         scenario == "selected-order" ? new { customerId, orderCode, limit = 1 } : new { customerId, limit = 1 }));
                 case 3:
@@ -167,7 +153,7 @@ public sealed class AiToolIntegrationTests(ITestOutputHelper output)
                     var match = Assert.Single(orders.GetProperty("data").EnumerateArray());
                     Assert.Equal(orderId, match.GetProperty("orderId").GetGuid());
                     Assert.Equal(orderCode, match.GetProperty("orderCode").GetString());
-                    Assert.Equal(new[] { AiToolNames.SearchCustomers, AiToolNames.ListOrders, AiToolNames.GetOrderDetail }, offered);
+                    Assert.Equal(new[] { AiToolNames.GetOrderDetail }, offered);
                     return GroqStub.Tools(GroqStub.Call(2, AiToolNames.GetOrderDetail, new { orderId }));
                 case 4:
                     var order = ReadLastTool(messages, "call_2").GetProperty("data");
@@ -219,14 +205,17 @@ public sealed class AiToolIntegrationTests(ITestOutputHelper output)
                 history.Add(new("user", $"Doanh thu ngày {index + 1} thế nào?"));
                 history.Add(new("assistant", "Đã xem báo cáo."));
             }
+            // The current goal must be within the configured six-turn context window.
+            history.Add(new("user", question));
+            history.Add(new("assistant", clarification));
         }
 
         using var answer = await client.PostAsJsonAsync("/api/v1/ai/ask", new AskAiRequest(currentMessage, history));
         Assert.Equal(HttpStatusCode.OK, answer.StatusCode);
         var response = (await answer.Content.ReadFromJsonAsync<ApiResponse<AskAiResponse>>())!.Data!;
         Assert.Equal(reply, response.Reply);
-        Assert.Equal(scenario == "long" ? 2 : 0, response.SummarizedHistoryCount);
-        Assert.Equal(scenario == "long" ? rolling : null, response.Summary);
+        Assert.Equal(0, response.SummarizedHistoryCount);
+        Assert.Null(response.Summary);
         if (scenario == "long")
         {
             history.RemoveRange(0, response.SummarizedHistoryCount);
@@ -235,8 +224,8 @@ public sealed class AiToolIntegrationTests(ITestOutputHelper output)
             using var next = await client.PostAsJsonAsync("/api/v1/ai/ask", new AskAiRequest("Cảm ơn", history, response.Summary));
             Assert.Equal(HttpStatusCode.OK, next.StatusCode);
             var nextReply = (await next.Content.ReadFromJsonAsync<ApiResponse<AskAiResponse>>())!.Data!;
-            Assert.Equal(2, nextReply.SummarizedHistoryCount);
-            Assert.Equal(rolling, nextReply.Summary);
+            Assert.Equal(0, nextReply.SummarizedHistoryCount);
+            Assert.Null(nextReply.Summary);
         }
         output.WriteLine($"Replies via mocked Groq: {response.Reply}");
         output.WriteLine($"Groq request bytes: {string.Join(", ", groq.BodyBytes)}");

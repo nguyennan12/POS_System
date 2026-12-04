@@ -21,6 +21,7 @@ using POS.Domain.Employees;
 using POS.Domain.Inventory.Stock;
 using POS.Domain.Orders;
 using POS.Domain.Orders.Enums;
+using POS.Domain.Orders.Events;
 using POS.Domain.Products;
 using POS.Domain.Promotions;
 using POS.Domain.Promotions.Enums;
@@ -248,11 +249,11 @@ public class SplitPaymentPersistenceTests
     }
 
     [PostgresFact]
-    public async Task Checkout_ShouldRollbackAllWrites_WhenNestedInvoiceReturnsFailure() =>
+    public async Task Checkout_ShouldRollbackAllWrites_WhenInvoiceConflicts() =>
         await AssertInvoiceRollback(throwException: false);
 
     [PostgresFact]
-    public async Task Checkout_ShouldRollbackAllWrites_WhenNestedInvoiceThrows() =>
+    public async Task Checkout_ShouldRollbackAllWrites_WhenInvoiceSideEffectThrows() =>
         await AssertInvoiceRollback(throwException: true);
 
     private static async Task AssertInvoiceRollback(bool throwException)
@@ -260,12 +261,12 @@ public class SplitPaymentPersistenceTests
         await using var fixture = await PaymentDatabase.CreateAsync();
         await using var db = fixture.Db();
         var behavior = new FailInvoiceAfterWriting(db, throwException);
-        var handler = fixture.Handler(db, invoiceBehavior: behavior);
+        var handler = fixture.Handler(db, afterPaid: behavior);
         var command = new CheckoutOrderCommand(fixture.OrderId, [new("Points", 100, "invoice-rollback")]);
         if (throwException)
             await Assert.ThrowsAsync<InjectedPaymentFailure>(() => handler.Handle(command, default));
         else
-            Assert.Equal("Invoice.InjectedFailure", (await handler.Handle(command, default)).Error.Code);
+            Assert.Equal("Persistence.ConcurrentModification", (await handler.Handle(command, default)).Error.Code);
 
         Assert.True(behavior.Written);
         Assert.Empty(db.ChangeTracker.Entries());
@@ -434,18 +435,15 @@ public class SplitPaymentPersistenceTests
     private sealed class InjectedPaymentFailure : Exception;
 
     private sealed class FailInvoiceAfterWriting(AppDbContext db, bool throwException)
-        : IPipelineBehavior<GenerateInvoiceCommand, Result>
+        : INotificationHandler<OrderPaidDomainEvent>
     {
         public bool Written { get; private set; }
 
-        public async Task<Result> Handle(GenerateInvoiceCommand request, RequestHandlerDelegate<Result> next,
-            CancellationToken cancellationToken)
+        public async Task Handle(OrderPaidDomainEvent request, CancellationToken cancellationToken)
         {
             var transaction = db.Database.CurrentTransaction;
             Assert.NotNull(transaction);
             Assert.Equal(System.Data.IsolationLevel.Serializable, transaction.GetDbTransaction().IsolationLevel);
-            var result = await next();
-            Assert.True(result.IsSuccess, result.Error.Code);
             Assert.Same(transaction, db.Database.CurrentTransaction);
             // Flush every side effect before failure: absence of SaveChanges cannot mask a missing rollback.
             await db.SaveChangesAsync(cancellationToken);
@@ -456,7 +454,7 @@ public class SplitPaymentPersistenceTests
             Assert.Equal(9, (await db.StockEntries.AsNoTracking().SingleAsync(cancellationToken)).QtyOnHand);
             Written = true;
             if (throwException) throw new InjectedPaymentFailure();
-            return Result.Failure(new Error(ErrorType.Invalid, "Invoice.InjectedFailure", "Injected failure after writing invoice."));
+            throw new PersistenceConflictException("IX_invoices_invoice_no", new InvalidOperationException("Injected invoice conflict after writing."));
         }
     }
 
@@ -590,7 +588,7 @@ public class SplitPaymentPersistenceTests
             new DbContextOptionsBuilder<AppDbContext>().UseNpgsql(connection).AddInterceptors(interceptors).Options);
 
         public CheckoutOrderCommandHandler Handler(AppDbContext db, IOrderRepository? orders = null,
-            IPipelineBehavior<GenerateInvoiceCommand, Result>? invoiceBehavior = null)
+            INotificationHandler<OrderPaidDomainEvent>? afterPaid = null)
         {
             var user = Substitute.For<ICurrentUser>();
             user.EmployeeId.Returns(employeeId);
@@ -614,7 +612,7 @@ public class SplitPaymentPersistenceTests
             services.AddSingleton<IStockTransactionRepository>(new StockTransactionRepository(db));
             services.AddSingleton<IVoucherUsageRepository>(new VoucherUsageRepository(db));
             services.AddSingleton<IInvoiceRepository>(new InvoiceRepository(db));
-            if (invoiceBehavior is not null) services.AddSingleton(invoiceBehavior);
+            if (afterPaid is not null) services.AddSingleton(afterPaid);
             var provider = services.BuildServiceProvider();
             providers.Add(provider);
             var orderRepo = orders ?? new OrderRepository(db);

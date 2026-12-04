@@ -8,6 +8,8 @@ namespace POS.Infrastructure.Persistence.Repositories;
 
 public class ShiftRepository(AppDbContext context) : IShiftRepository
 {
+    public Task<int> CountOpenShiftsForEmployeeAsync(Guid storeId, Guid employeeId, CancellationToken cancellationToken = default) =>
+        context.Shifts.CountAsync(s => s.StoreId == storeId && s.EmployeeId == employeeId && s.Status == ShiftStatus.Open, cancellationToken);
     public async Task<Shift?> GetByIdAsync(Guid id, CancellationToken cancellationToken = default)
     {
         return await context.Shifts

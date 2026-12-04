@@ -60,7 +60,7 @@ public sealed class AiAssistantViewModelTests
     }
 
     [Fact]
-    public async Task ReopeningRestoresAllMessagesAndTheRollingSummaryOnlyForTheSameAccountAndBranch()
+    public async Task ReopeningRestoresAllMessagesButSendsOnlySixRecentTurnsAndNoSummary()
     {
         using var directory = new TestDirectory();
         using var wire = new HistoryApi();
@@ -88,8 +88,8 @@ public sealed class AiAssistantViewModelTests
         Assert.Equal("Phản hồi Câu hỏi 22", reopened.Messages[^1].Content);
         Assert.Equal(44, reopened.Messages.Count(message => message.ExchangeId.HasValue));
         await Send(reopened, "Câu hỏi tiếp theo");
-        Assert.NotNull(wire.Requests[^1].Summary);
-        Assert.Equal(10, wire.Requests[^1].History!.Count);
+        Assert.Null(wire.Requests[^1].Summary);
+        Assert.Equal(6, wire.Requests[^1].History!.Count);
         Assert.DoesNotContain(wire.Requests[^1].History!, turn => turn!.Content == "Câu hỏi 1");
 
         restarted.SetStore(secondBranch.ToString());

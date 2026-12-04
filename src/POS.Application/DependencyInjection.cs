@@ -29,6 +29,7 @@ public static class DependencyInjection
     services.AddScoped<POS.Domain.Promotions.Services.IPromotionEngine, POS.Domain.Promotions.Services.PromotionEngine>();
     services.AddScoped<PromotionDetailsReader>();
     services.AddScoped<IPromotionPreviewService, PromotionPreviewService>();
+    services.AddScoped<POS.Application.UseCases.AI.Orders.AiOrderProposalService>();
     services.AddScoped<POS.Application.UseCases.Orders.Services.ICartCalculationService, POS.Application.UseCases.Orders.Services.CartCalculationService>();
     services.AddScoped<POS.Application.UseCases.Orders.Services.ICheckoutGuardService, POS.Application.UseCases.Orders.Services.CheckoutGuardService>();
     services.AddAiTooling();
