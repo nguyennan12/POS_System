@@ -14,4 +14,7 @@
     <ProjectReference Include="..\POS.Domain\POS.Domain.csproj" />
     <ProjectReference Include="..\POS.Contracts\POS.Contracts.csproj" />
   </ItemGroup>
+  <ItemGroup>
+    <EmbeddedResource Include="..\..\docs\pos_business_logic.md" LogicalName="POS.AI.BusinessGuide" />
+  </ItemGroup>
 </Project>

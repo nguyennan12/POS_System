@@ -17,14 +17,15 @@ public class DeviceSettingsData
 
 public sealed class LocalDeviceSettingsService
 {
+    internal static string AppDataDirectory => Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "OraPOS");
+
     private readonly string _settingsFilePath;
     private DeviceSettingsData _settings = new();
 
     public LocalDeviceSettingsService()
     {
-        var appDataDir = Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-            "OraPOS");
+        var appDataDir = AppDataDirectory;
 
         if (!Directory.Exists(appDataDir))
         {

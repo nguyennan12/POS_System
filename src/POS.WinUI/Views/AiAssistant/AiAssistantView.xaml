@@ -4,12 +4,16 @@
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
              xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
+             xmlns:local="clr-namespace:POS.WinUI.Views.AiAssistant"
              mc:Ignorable="d"
              d:DesignHeight="760" d:DesignWidth="1180">
+    <UserControl.Resources>
+        <BooleanToVisibilityConverter x:Key="BoolToVis"/>
+    </UserControl.Resources>
     <Grid>
         <!-- Khung hội thoại nổi phía trên nút chatbot -->
         <Border x:Name="ChatPanel"
-                Width="370" Height="510"
+                Width="560" Height="700"
                 HorizontalAlignment="Left" VerticalAlignment="Bottom"
                 Margin="18,0,0,122"
                 Background="White" BorderBrush="#FFE2E8F0" BorderThickness="1"
@@ -52,7 +56,7 @@
 
                 <Border Grid.Row="1" Background="#FFFFF7ED" BorderBrush="#FFFED7AA"
                         BorderThickness="0,1,0,1" Padding="13,9">
-                    <TextBlock Text="Đang hỗ trợ kiến thức chung. Tra cứu và thao tác POS chưa bật; không gửi mật khẩu, mã PIN hoặc dữ liệu nhạy cảm."
+                    <TextBlock Text="Tra cứu và chuẩn bị đề xuất đơn theo quyền đăng nhập. Chỉ tạo đơn nháp khi bạn bấm xác nhận. Không gửi mật khẩu hoặc mã PIN."
                                FontSize="11" Foreground="#FF9A3412" TextWrapping="Wrap"/>
                 </Border>
 
@@ -63,13 +67,27 @@
                             <ItemsControl.ItemTemplate>
                                 <DataTemplate>
                                     <Border x:Name="MessageBubble" HorizontalAlignment="Left"
-                                            MaxWidth="300" Background="#FFF1F5F9" CornerRadius="13"
+                                            MaxWidth="500" Background="#FFF1F5F9" CornerRadius="13"
                                             Padding="12,9" Margin="0,0,0,9">
                                         <StackPanel>
                                             <TextBlock Text="{Binding Content}" TextWrapping="Wrap"
-                                                       FontSize="13" Foreground="#FF0F172A"/>
+                                                       FontSize="14" Foreground="#FF0F172A"/>
                                             <TextBlock Text="{Binding TimeLabel}" HorizontalAlignment="Right"
                                                        FontSize="10" Foreground="#FF64748B" Margin="0,5,0,0"/>
+                                            <ContentControl Content="{Binding OrderProposal}">
+                                                <ContentControl.ContentTemplate>
+                                                    <DataTemplate><local:AiOrderProposalCard/></DataTemplate>
+                                                </ContentControl.ContentTemplate>
+                                                <ContentControl.Style>
+                                                    <Style TargetType="ContentControl">
+                                                        <Style.Triggers>
+                                                            <Trigger Property="Content" Value="{x:Null}">
+                                                                <Setter Property="Visibility" Value="Collapsed"/>
+                                                            </Trigger>
+                                                        </Style.Triggers>
+                                                    </Style>
+                                                </ContentControl.Style>
+                                            </ContentControl>
                                             <Button Content="Thử lại"
                                                     Command="{Binding DataContext.RetryMessageCommand, RelativeSource={RelativeSource AncestorType={x:Type ItemsControl}}}"
                                                     CommandParameter="{Binding}"
@@ -103,22 +121,36 @@
                     </StackPanel>
                 </ScrollViewer>
 
-                <Grid Grid.Row="3" Margin="12,4,12,12">
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="*"/>
-                        <ColumnDefinition Width="Auto"/>
-                    </Grid.ColumnDefinitions>
-                    <TextBox Grid.Column="0" Text="{Binding MessageDraft, UpdateSourceTrigger=PropertyChanged}"
-                             x:Name="MessageInput"
-                             AcceptsReturn="True" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto"
-                             MinHeight="44" MaxHeight="86" Padding="11,8"
-                             VerticalContentAlignment="Center" FontSize="13"
-                             PreviewKeyDown="OnMessageInputPreviewKeyDown"
-                             ToolTip="Enter để gửi, Shift+Enter để xuống dòng"/>
-                    <Button Grid.Column="1" Content="Gửi" Command="{Binding SendMessageCommand}"
-                            MinWidth="58" Height="44" Margin="8,0,0,0" VerticalAlignment="Bottom"
-                            FontSize="12"/>
-                </Grid>
+                <StackPanel Grid.Row="3" Margin="12,4,12,12">
+                    <TextBlock Text="{Binding StatusMessage}" FontSize="11" Foreground="#FF9A3412"
+                               TextWrapping="Wrap" Margin="0,0,0,6">
+                        <TextBlock.Style>
+                            <Style TargetType="TextBlock">
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding StatusMessage}" Value="">
+                                        <Setter Property="Visibility" Value="Collapsed"/>
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </TextBlock.Style>
+                    </TextBlock>
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="Auto"/>
+                        </Grid.ColumnDefinitions>
+                        <TextBox Grid.Column="0" Text="{Binding MessageDraft, UpdateSourceTrigger=PropertyChanged}"
+                                 x:Name="MessageInput"
+                                 AcceptsReturn="True" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto"
+                                 MinHeight="44" MaxHeight="86" Padding="11,8"
+                                 VerticalContentAlignment="Center" FontSize="13"
+                                 PreviewKeyDown="OnMessageInputPreviewKeyDown"
+                                 ToolTip="Enter để gửi, Shift+Enter để xuống dòng"/>
+                        <Button Grid.Column="1" Content="Gửi" Command="{Binding SendMessageCommand}"
+                                MinWidth="58" Height="44" Margin="8,0,0,0" VerticalAlignment="Bottom"
+                                FontSize="12"/>
+                    </Grid>
+                </StackPanel>
             </Grid>
         </Border>
 

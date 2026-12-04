@@ -1,84 +1,57 @@
 using System.Text.Json;
 using MediatR;
 using POS.Application.Abstractions.AI;
+using POS.Application.UseCases.AI.Tools.Common;
 using POS.Application.UseCases.StoreLayouts;
 using POS.Application.UseCases.StoreLayouts.Queries.PreviewPickingRoute;
+using static POS.Application.UseCases.AI.Tools.Common.AiToolArgumentReader;
 
 namespace POS.Application.UseCases.AI.Tools.StoreLayouts;
 
-public class PreviewPickingRouteToolHandler : IAiToolHandler
+public sealed class PreviewPickingRouteToolHandler(ISender sender) : IAiToolHandler
 {
-    private readonly ISender _sender;
+    private const int MaxItems = 50;
+    private static readonly HashSet<string> AllowedProperties = ["items"];
+    private static readonly HashSet<string> AllowedItemProperties = ["skuId", "quantity"];
 
-    public PreviewPickingRouteToolHandler(ISender sender)
+    public string Name => AiToolNames.PreviewPickingRoute;
+
+    public async Task<AiToolExecutionResult> ExecuteAsync(
+        JsonElement arguments,
+        CancellationToken cancellationToken)
     {
-        _sender = sender;
-    }
+        if (!EnsureAllowedProperties(arguments, AllowedProperties, out var error))
+            return error!;
 
-    public string ToolName => "preview_picking_route";
-
-    public string Description => "Tính toán và xem trước tuyến đường di chuyển tối ưu trong cửa hàng để lấy danh sách sản phẩm cần nhặt (Smart Picking).";
-
-    public string InputSchemaJson => """
+        if (!arguments.TryGetProperty("items", out var itemsElement) ||
+            itemsElement.ValueKind != JsonValueKind.Array ||
+            itemsElement.GetArrayLength() is 0 or > MaxItems)
         {
-          "type": "object",
-          "properties": {
-            "items": {
-              "type": "array",
-              "minItems": 1,
-              "maxItems": 50,
-              "items": {
-                "type": "object",
-                "properties": {
-                  "skuId": { "type": "string", "format": "uuid" },
-                  "quantity": { "type": "number", "exclusiveMinimum": 0 }
-                },
-                "required": ["skuId", "quantity"],
-                "additionalProperties": false
-              }
-            }
-          },
-          "required": ["items"],
-          "additionalProperties": false
+            return AiToolErrors.InvalidArgument($"items phải có từ 1 đến {MaxItems} phần tử.");
         }
-        """;
 
-    public async Task<string> ExecuteAsync(string inputJson, CancellationToken cancellationToken = default)
-    {
-        try
+        var items = new List<PickingRouteItemDto>(itemsElement.GetArrayLength());
+        foreach (var itemElement in itemsElement.EnumerateArray())
         {
-            using var doc = JsonDocument.Parse(inputJson);
-            if (!doc.RootElement.TryGetProperty("items", out var itemsElement) || itemsElement.ValueKind != JsonValueKind.Array)
+            if (!EnsureAllowedProperties(itemElement, AllowedItemProperties, out error) ||
+                !TryReadRequiredGuid(itemElement, "skuId", out var skuId, out error))
+                return error!;
+
+            if (!itemElement.TryGetProperty("quantity", out var quantityElement) ||
+                quantityElement.ValueKind != JsonValueKind.Number ||
+                !quantityElement.TryGetDecimal(out var quantity) || quantity <= 0)
             {
-                return JsonSerializer.Serialize(new { error = "INVALID_ARGUMENTS", message = "Danh sách items không hợp lệ." });
+                return AiToolErrors.InvalidArgument("quantity phải là số thập phân lớn hơn 0.");
             }
 
-            var items = new List<PickingRouteItemDto>();
-            foreach (var item in itemsElement.EnumerateArray())
-            {
-                if (item.TryGetProperty("skuId", out var skuIdProp) && Guid.TryParse(skuIdProp.GetString(), out var skuId) &&
-                    item.TryGetProperty("quantity", out var qtyProp) && qtyProp.TryGetDecimal(out var qty) && qty > 0)
-                {
-                    items.Add(new PickingRouteItemDto(skuId, qty));
-                }
-            }
-
-            if (items.Count == 0)
-            {
-                return JsonSerializer.Serialize(new { error = "INVALID_ARGUMENTS", message = "Cần ít nhất một item hợp lệ để tính toán tuyến đường." });
-            }
-
-            var result = await _sender.Send(new PreviewPickingRouteQuery(items), cancellationToken);
-            if (result.IsFailure)
-            {
-                return JsonSerializer.Serialize(new { error = result.Error.Code, message = result.Error.Message });
-            }
-
-            return JsonSerializer.Serialize(result.Value);
+            items.Add(new PickingRouteItemDto(skuId, quantity));
         }
-        catch (Exception ex)
-        {
-            return JsonSerializer.Serialize(new { error = "EXECUTION_ERROR", message = ex.Message });
-        }
+
+        var result = await sender.Send(new PreviewPickingRouteQuery(items), cancellationToken);
+        if (result.IsFailure && result.Error.Code == "NO_ACTIVE_LAYOUT")
+            return AiToolExecutionResult.Fail("NO_ACTIVE_LAYOUT", "Cửa hàng chưa có sơ đồ mặt bằng đang hoạt động.");
+        return result.IsSuccess
+            ? AiToolExecutionResult.Ok(result.Value!, result.Value!.OrderedStops.Count)
+            : AiToolErrors.FromDomainError(result.Error);
     }
 }

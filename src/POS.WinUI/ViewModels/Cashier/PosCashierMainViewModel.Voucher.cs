@@ -24,6 +24,22 @@ public partial class PosCashierMainViewModel
     [RelayCommand]
     private async Task ApplyVoucherAsync(string? code)
     {
+        if (CurrentDraftOrderId is { } draftId)
+        {
+            if (_draftBusy || IsProcessingCheckout || _sePayOrderId.HasValue) return;
+            _draftBusy = true;
+            try
+            {
+                var applied = await _orderApiClient.ApplyVoucherAsync(draftId, new POS.Contracts.V1.Orders.ApplyVoucherRequest((code ?? VoucherCode).Trim()));
+                if (applied?.Data is not { } order) throw new InvalidOperationException("Không thể áp dụng voucher.");
+                VoucherCode = (code ?? VoucherCode).Trim();
+                SyncCartFromOrder(order);
+                VoucherMessage = "Đã tính lại ưu đãi theo máy chủ.";
+            }
+            catch (Exception ex) { ShowError(ex.Message); }
+            finally { _draftBusy = false; }
+            return;
+        }
         var voucher = code ?? VoucherCode;
         if (string.IsNullOrWhiteSpace(voucher))
         {

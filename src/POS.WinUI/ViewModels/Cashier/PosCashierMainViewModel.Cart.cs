@@ -18,7 +18,7 @@ public partial class PosCashierMainViewModel
     private PosCartItem? _selectedCartItem;
 
     [ObservableProperty]
-    private int _cartItemCount = 0;
+    private decimal _cartItemCount = 0;
 
     [ObservableProperty]
     private bool _isCartEmpty = true;
@@ -39,6 +39,8 @@ public partial class PosCashierMainViewModel
     private void AddToCart(PosProductItem? product)
     {
         if (product == null) return;
+        if (CurrentDraftOrderId.HasValue) { _ = SetServerDraftItemAsync(product.Id, (CartItems.FirstOrDefault(i => i.SkuId == product.Id)?.Quantity ?? 0) + 1); return; }
+        if (IsProcessingCheckout || _sePayOrderId.HasValue) return;
 
         if (product.StockQuantity <= 0)
         {
@@ -46,7 +48,7 @@ public partial class PosCashierMainViewModel
             return;
         }
 
-        var existing = CartItems.FirstOrDefault(c => c.ProductId == product.Id);
+        var existing = CartItems.FirstOrDefault(c => c.SkuId == product.Id);
         if (existing != null)
         {
             if (existing.Quantity >= product.StockQuantity)
@@ -62,7 +64,7 @@ public partial class PosCashierMainViewModel
         {
             var newItem = new PosCartItem
             {
-                ProductId = product.Id,
+                SkuId = product.Id,
                 Name = product.Name,
                 Sku = product.Sku,
                 Unit = product.Unit,
@@ -82,6 +84,8 @@ public partial class PosCashierMainViewModel
     private void IncreaseQuantity(PosCartItem? item)
     {
         if (item == null) return;
+        if (CurrentDraftOrderId.HasValue) { _ = SetServerDraftItemAsync(item.SkuId, item.Quantity + 1); return; }
+        if (IsProcessingCheckout || _sePayOrderId.HasValue) return;
 
         if (item.StockQuantity > 0 && item.Quantity >= item.StockQuantity)
         {
@@ -97,6 +101,8 @@ public partial class PosCashierMainViewModel
     private void DecreaseQuantity(PosCartItem? item)
     {
         if (item == null) return;
+        if (CurrentDraftOrderId.HasValue) { _ = SetServerDraftItemAsync(item.SkuId, Math.Max(0, item.Quantity - 1)); return; }
+        if (IsProcessingCheckout || _sePayOrderId.HasValue) return;
         if (item.Quantity > 1)
         {
             item.Quantity--;
@@ -116,6 +122,8 @@ public partial class PosCashierMainViewModel
     private void RemoveCartItem(PosCartItem? item)
     {
         if (item == null) return;
+        if (CurrentDraftOrderId.HasValue) { _ = SetServerDraftItemAsync(item.SkuId, 0); return; }
+        if (IsProcessingCheckout || _sePayOrderId.HasValue) return;
         CartItems.Remove(item);
         if (SelectedCartItem == item)
         {
@@ -127,6 +135,7 @@ public partial class PosCashierMainViewModel
     [RelayCommand]
     private void ClearCart()
     {
+        if (CurrentDraftOrderId.HasValue) { _ = CancelServerDraftAsync(); return; }
         CartItems.Clear();
         SelectedCartItem = null;
         VoucherCode = string.Empty;
@@ -148,7 +157,7 @@ public partial class PosCashierMainViewModel
         if (UseLoyaltyPoints && CanUseLoyaltyPoints)
         {
             // Tiền còn lại cần thanh toán sau voucher
-            decimal payableAfterVoucher = Math.Max(0, SubTotal - VoucherDiscount);
+            decimal payableAfterVoucher = BasePayable;
             // Quy đổi điểm sang VNĐ theo tỷ lệ quy đổi của hạng thành viên (mặc định 1 điểm = 1.000đ)
             decimal redemptionRate = CustomerPointRedemptionRate > 0 ? CustomerPointRedemptionRate : 1000m;
             decimal maxPointsValue = CustomerLoyaltyPoints * redemptionRate;
@@ -167,8 +176,9 @@ public partial class PosCashierMainViewModel
             LoyaltyUseDisplayText = "Dùng điểm";
         }
 
-        TotalDiscount = VoucherDiscount + LoyaltyDiscount;
-        GrandTotal = Math.Max(0, SubTotal - TotalDiscount);
+        TaxTotal = CurrentDraftOrderId.HasValue ? _serverTax : 0;
+        TotalDiscount = (CurrentDraftOrderId.HasValue ? _serverDiscount : VoucherDiscount) + LoyaltyDiscount;
+        GrandTotal = Math.Max(0, SubTotal - TotalDiscount + TaxTotal);
 
         if (NumpadMode == "Tiền KH")
         {
@@ -200,7 +210,7 @@ public partial class PosCashierMainViewModel
         }
 
         var dto = new CfdCartStateDto(
-            CartItems.Select(c => new CfdCartItemDto(c.ProductId, c.Sku, c.Name, c.Unit, c.Price, c.Quantity, c.SubTotal, c.ImageUrl)).ToList(),
+            CartItems.Select(c => new CfdCartItemDto(c.SkuId, c.Sku, c.Name, c.Unit, c.Price, c.Quantity, c.SubTotal, c.ImageUrl)).ToList(),
             CartItemCount,
             SubTotal,
             TotalDiscount,

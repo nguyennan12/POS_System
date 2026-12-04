@@ -49,8 +49,8 @@ public partial class PosCashierMainViewModel
             {
                 foreach (var item in order.Items)
                     CartItems.Add(new POS.WinUI.Core.Models.PosCartItem {
-                        ProductId = item.SkuId, Name = item.ProductName, Sku = item.SkuCode,
-                        Price = item.UnitPrice, Quantity = (int)item.Qty, DiscountAmount = item.DiscountAmount });
+                        SkuId = item.SkuId, Name = item.ProductName, Sku = item.SkuCode,
+                        Price = item.UnitPrice, Quantity = item.Qty, DiscountAmount = item.DiscountAmount });
                 SubTotal = order.Subtotal;
                 GrandTotal = order.GrandTotal;
             }
@@ -218,6 +218,7 @@ public partial class PosCashierMainViewModel
             SePayStatus = "Máy chủ đã xác nhận đơn thanh toán đủ.";
             SyncPaymentToCfd(isCompleted: true);
             IsPaymentModalOpen = false;
+            ResetDraft();
             ClearCart();
             QuickSelectCustomer("Retail");
             ShowSuccess("Đã thanh toán. Hóa đơn đã được lưu trên máy chủ.");

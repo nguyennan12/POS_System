@@ -8,6 +8,8 @@ namespace POS.Infrastructure.Persistence.Repositories;
 
 public class ShiftRepository(AppDbContext context) : IShiftRepository
 {
+    public Task<int> CountOpenShiftsForEmployeeAsync(Guid storeId, Guid employeeId, CancellationToken cancellationToken = default) =>
+        context.Shifts.CountAsync(s => s.StoreId == storeId && s.EmployeeId == employeeId && s.Status == ShiftStatus.Open, cancellationToken);
     public async Task<Shift?> GetByIdAsync(Guid id, CancellationToken cancellationToken = default)
     {
         return await context.Shifts
@@ -16,7 +18,8 @@ public class ShiftRepository(AppDbContext context) : IShiftRepository
             .FirstOrDefaultAsync(s => s.Id == id, cancellationToken);
     }
 
-    public async Task<Shift?> GetOpenShiftAsync(Guid storeId, Guid? registerId = null, CancellationToken cancellationToken = default)
+    public async Task<Shift?> GetOpenShiftAsync(Guid storeId, Guid? registerId = null,
+        CancellationToken cancellationToken = default, Guid? employeeId = null)
     {
         var query = context.Shifts
             .Include(s => s.Employee)
@@ -26,6 +29,11 @@ public class ShiftRepository(AppDbContext context) : IShiftRepository
         if (registerId.HasValue)
         {
             query = query.Where(s => s.RegisterId == registerId.Value);
+        }
+
+        if (employeeId.HasValue)
+        {
+            query = query.Where(s => s.EmployeeId == employeeId.Value);
         }
 
         return await query.FirstOrDefaultAsync(cancellationToken);

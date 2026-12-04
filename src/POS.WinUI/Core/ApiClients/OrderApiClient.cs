@@ -1,5 +1,6 @@
 using System;
 using System.Net.Http;
+using System.Net.Http.Json;
 using System.Threading;
 using System.Threading.Tasks;
 using POS.Contracts.V1.Common;
@@ -14,6 +15,13 @@ namespace POS.WinUI.Core.ApiClients;
 /// </summary>
 public sealed partial class OrderApiClient : BaseApiClient
 {
+  public async Task<ApiResponse<OrderDetailResponse>?> SetItemAsync(Guid orderId, Guid skuId, decimal quantity, CancellationToken ct = default)
+  {
+    AttachToken();
+    using var response = await _http.PutAsJsonAsync($"api/v1/orders/{orderId}/items/{skuId}", new SetDraftOrderItemRequest(quantity), ct);
+    await HandleFailureResponseAsync(response, ct);
+    return await response.Content.ReadFromJsonAsync<ApiResponse<OrderDetailResponse>>(_jsonOptions, ct);
+  }
   public OrderApiClient(HttpClient http, SessionService session)
       : base(http, session) { }
 

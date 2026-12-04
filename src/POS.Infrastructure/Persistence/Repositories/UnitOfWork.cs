@@ -47,7 +47,7 @@ public class UnitOfWork : IUnitOfWork
             }
             return result;
         }
-        catch (Exception ex) when (IsSerializationFailure(ex))
+        catch (Exception ex) when (ex is DbUpdateConcurrencyException || IsRetryableTransactionConflict(ex))
         {
             // Never replay a decision made using stale authorization/source-store data.
             // Invalid state uses the existing Result/API error contract (HTTP 400).
@@ -61,13 +61,14 @@ public class UnitOfWork : IUnitOfWork
         }
     }
 
-    private static bool IsSerializationFailure(Exception exception)
+    private static bool IsRetryableTransactionConflict(Exception exception)
     {
         // EF/provider execution can wrap the server error more than once.
-        // Match only PostgreSQL's serialization SQLSTATE, not arbitrary failures.
+        // Both serialization conflicts and deadlocks abort the transaction. Callers that
+        // retry must reload the complete decision; neither case can leave partial writes.
         for (Exception? current = exception; current is not null; current = current.InnerException)
         {
-            if (current is PostgresException { SqlState: PostgresErrorCodes.SerializationFailure })
+            if (current is PostgresException { SqlState: PostgresErrorCodes.SerializationFailure or PostgresErrorCodes.DeadlockDetected })
                 return true;
         }
         return false;

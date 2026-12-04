@@ -20,7 +20,7 @@ public static class GroqServiceCollectionExtensions
             var baseUrl = settings.BaseUrl.TrimEnd('/') + "/";
             client.BaseAddress = new Uri(baseUrl, UriKind.Absolute);
             client.Timeout = TimeSpan.FromSeconds(settings.TimeoutSeconds);
-        });
+        }).RedactLoggedHeaders(_ => true);
 
         return services;
     }

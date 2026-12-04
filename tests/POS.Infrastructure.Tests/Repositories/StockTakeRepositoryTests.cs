@@ -1,111 +1,42 @@
-using System;
-using System.Linq;
-using System.Threading.Tasks;
 using FluentAssertions;
-using Microsoft.EntityFrameworkCore;
 using POS.Domain.Inventory.Enums;
 using POS.Domain.Inventory.StockTake;
-using POS.Domain.Products;
-using POS.Domain.Stores;
-using POS.Infrastructure.Persistence;
 using POS.Infrastructure.Persistence.Repositories;
 using POS.Infrastructure.Tests.Stores;
-using Xunit;
+using POS.Infrastructure.Tests.Support;
 
 namespace POS.Infrastructure.Tests.Repositories;
 
-public class StockTakeRepositoryTests
+public sealed class StockTakeRepositoryTests
 {
-    private static AppDbContext CreateDbContext()
-    {
-        var options = new DbContextOptionsBuilder<AppDbContext>()
-            .UseInMemoryDatabase(databaseName: Guid.NewGuid().ToString())
-            .Options;
-
-        return new AppDbContext(options);
-    }
-
     [PostgresFact]
-    [Trait("Category", "PostgreSQL")]
     public async Task AddAsync_And_GetByIdWithItemsAsync_ShouldPersistAndRetrieveStockTake()
     {
-        // Arrange
-        await using var db = CreateDbContext();
-        var repository = new StockTakeRepository(db);
-
-        var storeId = Guid.NewGuid();
-        var empId = Guid.NewGuid();
-        var product = new Product(storeId, Guid.NewGuid(), "Trà Đào", "Ly");
-        var sku = new Sku(product.Id, storeId, "SKU-TD-01", "893111111", sellPrice: 25000m);
-        sku.Product = product;
-
-        await db.Products.AddAsync(product);
-        await db.Skus.AddAsync(sku);
-        await db.SaveChangesAsync();
-
-        var stockTake = StockTake.Create(storeId, empId, "Kiểm kê đầu kỳ");
-        stockTake.UpdateItem(sku.Id, actualQty: 50m, systemQty: 45m, note: "Dư 5 ly");
-
-        // Act
-        await repository.AddAsync(stockTake);
-        await db.SaveChangesAsync();
-
-        var retrieved = await repository.GetByIdWithItemsAsync(stockTake.Id);
-
-        // Assert
-        retrieved.Should().NotBeNull();
-        retrieved!.Id.Should().Be(stockTake.Id);
-        retrieved.StoreId.Should().Be(storeId);
-        retrieved.Status.Should().Be(StockTakeStatus.Draft);
-        retrieved.Items.Should().HaveCount(1);
-
-        var item = retrieved.Items.First();
-        item.SkuId.Should().Be(sku.Id);
-        item.ActualQty.Should().Be(50m);
-        item.SystemQty.Should().Be(45m);
-        item.DiffQty.Should().Be(5m);
-        item.Sku.Should().NotBeNull();
-        item.Sku.Product.Should().NotBeNull();
+        await using var f = await PostgresRepositoryFixture.CreateAsync();
+        await using var db = f.Db();
+        var sku = f.AddSku(db, "TD-01", "Trà Đào", 25000);
+        var stockTake = StockTake.Create(f.Store.Id, f.Employee.Id, "Kiểm kê đầu kỳ");
+        stockTake.UpdateItem(sku.Id, 50, 45, "Dư 5 ly");
+        var repo = new StockTakeRepository(db);
+        await repo.AddAsync(stockTake); await db.SaveChangesAsync(); db.ChangeTracker.Clear();
+        var found = await repo.GetByIdWithItemsAsync(stockTake.Id);
+        found.Should().NotBeNull(); found!.StoreId.Should().Be(f.Store.Id); found.Status.Should().Be(StockTakeStatus.Draft);
+        var item = found.Items.Should().ContainSingle().Subject;
+        item.SkuId.Should().Be(sku.Id); item.ActualQty.Should().Be(50); item.SystemQty.Should().Be(45); item.DiffQty.Should().Be(5);
         item.Sku.Product.Name.Should().Be("Trà Đào");
     }
-
     [PostgresFact]
-    [Trait("Category", "PostgreSQL")]
     public async Task GetPagedAsync_ShouldFilterByStoreAndStatus()
     {
-        // Arrange
-        await using var db = CreateDbContext();
-        var repository = new StockTakeRepository(db);
-
-        var store1 = Guid.NewGuid();
-        var store2 = Guid.NewGuid();
-        var empId = Guid.NewGuid();
-
-        var st1 = StockTake.Create(store1, empId, "Phiếu 1 store 1");
-        st1.UpdateItem(Guid.NewGuid(), 10m, 10m);
-
-        var st2 = StockTake.Create(store1, empId, "Phiếu 2 store 1");
-        st2.UpdateItem(Guid.NewGuid(), 5m, 5m);
-        st2.Submit();
-
-        var st3 = StockTake.Create(store2, empId, "Phiếu 3 store 2");
-        st3.UpdateItem(Guid.NewGuid(), 2m, 2m);
-
-        await db.StockTakes.AddRangeAsync(st1, st2, st3);
-        await db.SaveChangesAsync();
-
-        // Act - lọc store1 và status Pending
-        var (items, total) = await repository.GetPagedAsync(
-            storeId: store1,
-            status: "Pending",
-            from: null,
-            to: null,
-            pageNumber: 1,
-            pageSize: 10);
-
-        // Assert
-        total.Should().Be(1);
-        items.Should().HaveCount(1);
-        items[0].Id.Should().Be(st2.Id);
+        await using var f = await PostgresRepositoryFixture.CreateAsync();
+        await using var db = f.Db();
+        var sku = f.AddSku(db, "A", "Primary", 100);
+        var otherSku = f.AddSku(db, "B", "Other", 100, otherStore: true);
+        var draft = StockTake.Create(f.Store.Id, f.Employee.Id); draft.UpdateItem(sku.Id, 10, 10);
+        var pending = StockTake.Create(f.Store.Id, f.Employee.Id); pending.UpdateItem(sku.Id, 5, 5); pending.Submit();
+        var other = StockTake.Create(f.OtherStore.Id, f.Employee.Id); other.UpdateItem(otherSku.Id, 2, 2); other.Submit();
+        db.StockTakes.AddRange(draft, pending, other); await db.SaveChangesAsync(); db.ChangeTracker.Clear();
+        var (items, total) = await new StockTakeRepository(db).GetPagedAsync(f.Store.Id, "Pending", null, null, 1, 10);
+        total.Should().Be(1); items.Should().ContainSingle().Which.Id.Should().Be(pending.Id);
     }
 }

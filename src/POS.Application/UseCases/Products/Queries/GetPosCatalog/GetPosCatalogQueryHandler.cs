@@ -25,7 +25,8 @@ internal sealed class GetPosCatalogQueryHandler(
             query.Search,
             pageNumber,
             pageSize,
-            cancellationToken);
+            cancellationToken,
+            query.MatchVietnameseWithoutAccents);
 
         return new PagedPosCatalogList(items, total, pageNumber, pageSize);
     }
