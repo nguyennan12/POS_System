@@ -131,11 +131,14 @@ public partial class CheckoutAndCancelOrderTests
     {
         new CashPaymentStrategy(),
         new MoMoPaymentStrategy(),
-        new VietQrPaymentStrategy(),
+        new SePayPaymentStrategy(),
         new CardPaymentStrategy(),
         new PointsPaymentStrategy(_customerRepository)
     };
     _paymentStrategyFactory = new PaymentStrategyFactory(strategies);
+
+    _unitOfWork.ExecuteSerializableAsync(Arg.Any<Func<CancellationToken, Task<Result<OrderDetailDto>>>>(), Arg.Any<CancellationToken>())
+        .Returns(ci => ci.Arg<Func<CancellationToken, Task<Result<OrderDetailDto>>>>()(ci.Arg<CancellationToken>()));
 
     // Mock unitOfWork.ExecuteSerializableAsync to invoke the delegate directly
     _unitOfWork.ExecuteSerializableAsync(Arg.Any<Func<CancellationToken, Task<Result<CheckoutDto>>>>(), Arg.Any<CancellationToken>())
@@ -360,10 +363,10 @@ public partial class CheckoutAndCancelOrderTests
 
     var handler = CreateCheckoutHandler();
 
-    // Khách thanh toán phần còn lại: 120,000 qua VietQR
+    // Khách thanh toán phần còn lại: 120,000 qua BankTransfer
     var command = new CheckoutOrderCommand(
         _orderId,
-        [new PaymentSplitInputDto("VietQR", 120_000, "VQR-TX123")]);
+        [new PaymentSplitInputDto("Card", 120_000, "CARD-TX123")]);
 
     // Act
     var result = await handler.Handle(command, CancellationToken.None);

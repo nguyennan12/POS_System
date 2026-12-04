@@ -1,4 +1,4 @@
-﻿using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore;
 using POS.Application.Abstractions.Persistence;
 using POS.Contracts.V1.Orders;
 using POS.Contracts.V1.Reports;
@@ -227,7 +227,8 @@ public class ReportRepository : IReportRepository
         var skuIds = stockEntries.Select(e => e.SkuId).Distinct().ToList();
 
         var lastSales = await _context.OrderItems.AsNoTracking()
-            .Where(oi => skuIds.Contains(oi.SkuId) && oi.Order.PaidAt != null && oi.Order.Status == OrderStatus.Paid)
+            .Where(oi => skuIds.Contains(oi.SkuId) && oi.Order.PaidAt != null && oi.Order.Status == OrderStatus.Paid
+                && (!storeId.HasValue || oi.Order.StoreId == storeId.Value))
             .GroupBy(oi => oi.SkuId)
             .Select(g => new
             {
@@ -339,7 +340,7 @@ public class ReportRepository : IReportRepository
         int days = 7,
         CancellationToken cancellationToken = default)
     {
-        var chartDays = Math.Clamp(days <= 0 ? 7 : days, 7, 30);
+        var chartDays = Math.Clamp(days <= 0 ? 7 : days, 1, 90);
         var nowUtc = DateTime.UtcNow;
         // Store-local calendar days are used for the dashboard. A chain-wide view
         // uses the system's Vietnam timezone as the common reporting calendar.
@@ -356,14 +357,14 @@ public class ReportRepository : IReportRepository
         var fetchStartUtc = TimeZoneInfo.ConvertTimeToUtc(chartStartLocal.AddDays(-1), timezone);
         var tomorrowStartUtc = TimeZoneInfo.ConvertTimeToUtc(todayLocal.AddDays(1), timezone);
         var sql = """
-            SELECT (paid_at AT TIME ZONE {0})::timestamp AS "Day",
+            SELECT ((paid_at AT TIME ZONE {0})::date)::timestamp AS "Day",
                    COALESCE(SUM(grand_total), 0)::numeric AS "Revenue",
                    COUNT(*)::integer AS "OrderCount"
             FROM orders
             WHERE paid_at IS NOT NULL AND status = 'Paid'
               AND paid_at >= {2} AND paid_at < {3}
-              AND ({1} IS NULL OR store_id = {1})
-            GROUP BY (paid_at AT TIME ZONE {0})::date
+              AND ({1}::uuid IS NULL OR store_id = {1}::uuid)
+            GROUP BY ((paid_at AT TIME ZONE {0})::date)::timestamp
             """;
         var dailyQuery = _context.Database.SqlQueryRaw<DashboardDailyAggregate>(
             sql, timezone.Id, (object?)storeId, fetchStartUtc, tomorrowStartUtc);
@@ -388,7 +389,7 @@ public class ReportRepository : IReportRepository
             growthPercentage = Math.Round(((todayRevenue - yesterdayRevenue) / yesterdayRevenue) * 100m, 2);
         }
 
-        // 3. Dynamic revenue chart (7-30 days)
+        // 3. Dynamic revenue chart
         var chartItems = new List<DailyRevenueChartItem>(chartDays);
         for (int i = chartDays - 1; i >= 0; i--)
         {

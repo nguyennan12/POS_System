@@ -16,7 +16,8 @@ public class ShiftRepository(AppDbContext context) : IShiftRepository
             .FirstOrDefaultAsync(s => s.Id == id, cancellationToken);
     }
 
-    public async Task<Shift?> GetOpenShiftAsync(Guid storeId, Guid? registerId = null, CancellationToken cancellationToken = default)
+    public async Task<Shift?> GetOpenShiftAsync(Guid storeId, Guid? registerId = null,
+        CancellationToken cancellationToken = default, Guid? employeeId = null)
     {
         var query = context.Shifts
             .Include(s => s.Employee)
@@ -26,6 +27,11 @@ public class ShiftRepository(AppDbContext context) : IShiftRepository
         if (registerId.HasValue)
         {
             query = query.Where(s => s.RegisterId == registerId.Value);
+        }
+
+        if (employeeId.HasValue)
+        {
+            query = query.Where(s => s.EmployeeId == employeeId.Value);
         }
 
         return await query.FirstOrDefaultAsync(cancellationToken);
@@ -59,11 +65,11 @@ public class ShiftRepository(AppDbContext context) : IShiftRepository
             select new
             {
                 CashSales = g.Where(p => p.Method == PaymentMethod.Cash)
-                             .Sum(p => p.Amount),
+                             .Sum(p => p.Amount - (p.ChangeAmount ?? 0)),
                 CardSales = g.Where(p => p.Method == PaymentMethod.Card)
                              .Sum(p => p.Amount),
                 QrSales = g.Where(p => p.Method == PaymentMethod.MoMo
-                                       || p.Method == PaymentMethod.VietQR)
+                                       || p.Method == PaymentMethod.BankTransfer || p.Method == PaymentMethod.VietQR)
                             .Sum(p => p.Amount),
                 OrderCount = g.Select(p => p.OrderId).Distinct().Count()
             }

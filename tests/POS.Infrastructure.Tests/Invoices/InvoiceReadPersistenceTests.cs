@@ -30,7 +30,7 @@ public class InvoiceReadPersistenceTests
             var order = await db.Orders.SingleAsync(x => x.Id == invoice.OrderId);
             order.SetCustomer(customer.Id);
             db.Add(new Payment(order.Id, PaymentMethod.Cash, 198));
-            db.Add(new Payment(order.Id, PaymentMethod.VietQR, 198, status: PaymentStatus.Pending));
+            db.Add(new Payment(order.Id, PaymentMethod.BankTransfer, 198, status: PaymentStatus.Pending));
         }
         await db.SaveChangesAsync(); db.ChangeTracker.Clear();
         var repository = new InvoiceRepository(db);
@@ -48,7 +48,7 @@ public class InvoiceReadPersistenceTests
             null, null, null, 1, 20, search: fixture.Invoices[0].InvoiceNo.ToLowerInvariant());
         Assert.Equal(fixture.Invoices[0].Id, Assert.Single(code.Items).Id);
         var pending = await repository.GetPagedAsync(fixture.EmployeeId, null, true,
-            null, null, null, 1, 20, search: "0901234567", paymentMethod: "VietQR");
+            null, null, null, 1, 20, search: "0901234567", paymentMethod: "BankTransfer");
         Assert.Empty(pending.Items);
         var wildcard = await repository.GetPagedAsync(fixture.EmployeeId, null, true,
             null, null, null, 1, 20, search: "%_");

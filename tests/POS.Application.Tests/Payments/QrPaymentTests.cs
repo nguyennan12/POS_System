@@ -9,7 +9,7 @@ using POS.Application.UseCases.Payments;
 using POS.Application.UseCases.Payments.Commands.GenerateQrPayment;
 using POS.Application.UseCases.Payments.Commands.ExpirePendingPayment;
 using POS.Application.UseCases.Payments.Commands.ProcessMomoWebhook;
-using POS.Application.UseCases.Payments.Commands.ProcessVietQrWebhook;
+using POS.Application.UseCases.Payments.Commands.ProcessSePayWebhook;
 using POS.Application.UseCases.Payments.DTOs;
 using POS.Application.UseCases.Payments.Errors;
 using POS.Domain.Auditing;
@@ -129,7 +129,7 @@ public class QrPaymentTests
     public async Task Generate_RejectsInvalidOrderShiftAndStore(string failure, string code)
     {
         var f = new Fixture(100);
-        if (failure == "state") Set(f.Order, nameof(Order.Status), OrderStatus.Draft);
+        if (failure == "state") Set(f.Order, nameof(Order.Status), OrderStatus.Cancelled);
         if (failure == "closed") f.Shift.Close(0, 0, null);
         if (failure == "store") f.Access.CanAccessStore(f.Order.StoreId).Returns(false);
         if (failure == "currency") Set(f.Order, nameof(Order.CurrencyCode), "USD");
@@ -180,7 +180,7 @@ public class QrPaymentTests
     public void PublicWebhookCommands_HaveNoPermissionContract()
     {
         Assert.False(typeof(IRequirePermission).IsAssignableFrom(typeof(ProcessMomoWebhookCommand)));
-        Assert.False(typeof(IRequirePermission).IsAssignableFrom(typeof(ProcessVietQrWebhookCommand)));
+        Assert.False(typeof(IRequirePermission).IsAssignableFrom(typeof(ProcessSePayWebhookCommand)));
         Assert.Equal("payments:create_own", new GenerateQrPaymentCommand(Guid.NewGuid(), "MoMo").RequiredPermission);
     }
 
@@ -218,6 +218,7 @@ public class QrPaymentTests
             Message = new(Payment.MerchantReference!, "provider-ref", amount, true, DateTimeOffset.UtcNow,
                 Order.Id, TimeSpan.FromMinutes(5));
             Gateway.Method.Returns(PaymentMethod.MoMo);
+            Gateway.PrepareSession(Arg.Any<QrSessionDto>(), Arg.Any<string>()).Returns(ci => ci.Arg<QrSessionDto>());
             Gateway.VerifyWebhook(Arg.Any<WebhookEnvelopeDto>()).Returns(_ => VerifyResult ?? Result<VerifiedWebhookDto>.Success(Message));
             Payments.GetForWebhookAsync(PaymentMethod.MoMo, Payment.MerchantReference!, Arg.Any<CancellationToken>()).Returns(Payment);
             Orders.GetByIdWithDetailsAsync(Order.Id, Arg.Any<CancellationToken>()).Returns(Order);
@@ -227,7 +228,13 @@ public class QrPaymentTests
             Processor = new([Gateway], Payments, Audit, Uow, Events, Realtime, TimeProvider.System, NullLogger<QrWebhookProcessor>.Instance);
             var user = Substitute.For<ICurrentUser>();
             user.EmployeeId.Returns(Order.CreatedBy);
-            Generator = new(Orders, Payments, shifts, Access, Uow, [Gateway], new(), TimeProvider.System, Audit, user);
+            var guard = Substitute.For<POS.Application.UseCases.Orders.Services.ICheckoutGuardService>();
+            guard.ValidateEmployeeAuthAsync(Arg.Any<CancellationToken>()).Returns(Result<POS.Domain.Employees.Employee>.Success(new()));
+            guard.ValidatePreCheckoutGuardsAsync(Arg.Any<Order>(), Arg.Any<POS.Domain.Employees.Employee>(), Arg.Any<CancellationToken>())
+                .Returns(Result<(Shift, POS.Domain.Stores.Store)>.Success((Shift, new POS.Domain.Stores.Store("test"))));
+            guard.ValidateInventoryAsync(Arg.Any<Order>(), Arg.Any<CancellationToken>()).Returns(Result.Success());
+            Generator = new(Orders, Payments, shifts, Access, Uow, [Gateway], new(), TimeProvider.System, Audit, user,
+                guard, Substitute.For<POS.Application.UseCases.Orders.Services.ICartCalculationService>());
         }
     }
 

@@ -19,6 +19,7 @@ using POS.Application.Abstractions.Notifications;
 using POS.Application.UseCases.Payments.DTOs;
 using POS.Infrastructure.Payments;
 using POS.Infrastructure.Notifications;
+using POS.Infrastructure.AI.Groq;
 
 namespace POS.Infrastructure;
 
@@ -26,6 +27,8 @@ public static class DependencyInjection
 {
     public static IServiceCollection AddInfrastructure(this IServiceCollection services, IConfiguration configuration)
     {
+        services.AddGroqAi(configuration);
+
         // ---- PostgreSQL ----
         var connectionString = configuration.GetConnectionString("Default")
             ?? throw new InvalidOperationException("ConnectionStrings:Default is not configured.");
@@ -42,8 +45,11 @@ public static class DependencyInjection
         var redisConnectionString = configuration["Redis:ConnectionString"]
             ?? throw new InvalidOperationException("Redis:ConnectionString is not configured.");
 
+        var redisOptions = ConfigurationOptions.Parse(redisConnectionString);
+        redisOptions.AbortOnConnectFail = false;
+
         services.AddSingleton<IConnectionMultiplexer>(_ =>
-            ConnectionMultiplexer.Connect(redisConnectionString));
+            ConnectionMultiplexer.Connect(redisOptions));
 
         services.AddScoped<ICacheService, RedisCacheService>();
 
@@ -78,6 +84,9 @@ public static class DependencyInjection
         services.AddScoped<IPriceListRepository, PriceListRepository>();
         services.AddScoped<ISystemConfigRepository, SystemConfigRepository>();
         services.AddScoped<ITranslationRepository, TranslationRepository>();
+        services.AddScoped<IStoreLayoutRepository, StoreLayoutRepository>();
+        services.AddScoped<IProductPlacementRepository, ProductPlacementRepository>();
+        services.AddScoped<IPickingOrderRepository, PickingOrderRepository>();
 
         // ---- Excel Services (Reusable Import / Export) ----
         services.AddScoped<POS.Application.Abstractions.Excel.IExcelReader, POS.Infrastructure.Excel.ClosedXmlExcelReader>();
@@ -114,13 +123,18 @@ public static class DependencyInjection
 
         // TODO T58: replace options source with SystemConfigs; keep secrets outside source control.
         services.Configure<MomoOptions>(configuration.GetSection("Payments:MoMo"));
-        services.Configure<VietQrOptions>(configuration.GetSection("Payments:VietQR"));
+        services.AddOptions<SePayOptions>().Bind(configuration.GetSection("Payments:SePay"))
+            .Configure<Microsoft.Extensions.Hosting.IHostEnvironment>((o, env) =>
+            {
+                // Test-mode payloads must never mutate the production application database.
+                if (env.EnvironmentName == "Production" && o.Mode != "Production") o.Enabled = false;
+            });
         services.AddOptions<QrPaymentOptions>().Bind(configuration.GetSection("Payments:Qr"))
             .Validate(o => o.LifetimeMinutes is >= 1 and <= 120).ValidateOnStart();
         services.AddSingleton(sp => sp.GetRequiredService<IOptions<QrPaymentOptions>>().Value);
         services.AddSingleton(TimeProvider.System);
         services.AddScoped<IWebhookSignatureVerifier, MomoWebhookSignatureVerifier>();
-        services.AddScoped<IWebhookSignatureVerifier, VietQrWebhookSignatureVerifier>();
+        services.AddScoped<IWebhookSignatureVerifier, SePayWebhookSignatureVerifier>();
         services.AddHttpClient<MoMoPaymentAdapter>((sp, client) =>
         {
             var endpoint = new Uri(sp.GetRequiredService<IOptions<MomoOptions>>().Value.ApiBaseUrl);
@@ -131,7 +145,16 @@ public static class DependencyInjection
             .AddPolicyHandler(HttpPolicyExtensions.HandleTransientHttpError()
             .WaitAndRetryAsync(2, attempt => TimeSpan.FromMilliseconds(200 * attempt)));
         services.AddScoped<IPaymentGateway>(sp => sp.GetRequiredService<MoMoPaymentAdapter>());
-        services.AddScoped<IPaymentGateway, VietQRAdapter>();
+        services.AddHttpClient<SePayAdapter>(client => client.Timeout = TimeSpan.FromSeconds(10))
+            .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false });
+        services.AddScoped<IPaymentGateway>(sp => sp.GetRequiredService<SePayAdapter>());
+        services.AddScoped<SePayInbox>();
+        services.AddScoped<ISePayInbox>(sp => sp.GetRequiredService<SePayInbox>());
+        services.AddScoped<SePaySettlementService>();
+        services.AddScoped<ISePayManagement, SePayManagement>();
+        services.AddHttpClient<SePayReconciliationService>(client => client.Timeout = TimeSpan.FromSeconds(15))
+            .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false });
+        services.AddHostedService<SePayWorker>();
         services.AddScoped<IRealtimeEventPublisher, NoOpRealtimeEventPublisher>();
 
         return services;

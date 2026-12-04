@@ -1,3 +1,5 @@
+using System.Text;
+using System.Text.RegularExpressions;
 using Microsoft.EntityFrameworkCore;
 using POS.Application.Abstractions.Persistence;
 using POS.Domain.Products;
@@ -6,6 +8,21 @@ namespace POS.Infrastructure.Persistence.Repositories;
 
 public class SkuRepository(AppDbContext dbContext) : ISkuRepository
 {
+    public async Task<Sku?> GetByIdAsync(Guid id, CancellationToken cancellationToken = default)
+    {
+        return await dbContext.Skus
+            .Include(s => s.Product)
+            .FirstOrDefaultAsync(s => s.Id == id, cancellationToken);
+    }
+
+    public async Task<IReadOnlyList<Sku>> GetByStoreIdAsync(Guid storeId, CancellationToken cancellationToken = default)
+    {
+        return await dbContext.Skus
+            .Include(s => s.Product)
+            .Where(s => s.StoreId == storeId && s.IsActive)
+            .ToListAsync(cancellationToken);
+    }
+
     public async Task<Sku?> GetByIdWithProductAsync(Guid id, CancellationToken cancellationToken = default)
     {
         return await dbContext.Skus
@@ -45,6 +62,7 @@ public class SkuRepository(AppDbContext dbContext) : ISkuRepository
         if (codes.Count == 0) return new Dictionary<string, Sku>(StringComparer.OrdinalIgnoreCase);
 
         var skus = await dbContext.Skus
+            .Include(s => s.Product)
             .Where(s => s.StoreId == storeId && codes.Contains(s.SkuCode))
             .ToListAsync(cancellationToken);
 
@@ -66,6 +84,25 @@ public class SkuRepository(AppDbContext dbContext) : ISkuRepository
             .ToListAsync(cancellationToken);
 
         return new HashSet<string>(existing, StringComparer.OrdinalIgnoreCase);
+    }
+
+    /// <inheritdoc/>
+    public async Task<Dictionary<string, Sku>> GetByBarcodesAsync(
+        IEnumerable<string> barcodes,
+        Guid storeId,
+        CancellationToken cancellationToken = default)
+    {
+        var bcList = barcodes.Where(b => !string.IsNullOrWhiteSpace(b)).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+        if (bcList.Count == 0) return new Dictionary<string, Sku>(StringComparer.OrdinalIgnoreCase);
+
+        var skus = await dbContext.Skus
+            .Include(s => s.Product)
+            .Where(s => s.StoreId == storeId && bcList.Contains(s.Barcode))
+            .ToListAsync(cancellationToken);
+
+        return skus
+            .GroupBy(s => s.Barcode, StringComparer.OrdinalIgnoreCase)
+            .ToDictionary(g => g.Key, g => g.First(), StringComparer.OrdinalIgnoreCase);
     }
 
     public async Task<bool> IsSkuCodeUniqueAsync(string skuCode, Guid storeId, Guid? excludeId = null, CancellationToken cancellationToken = default)
@@ -94,7 +131,8 @@ public class SkuRepository(AppDbContext dbContext) : ISkuRepository
         string? search,
         int pageNumber,
         int pageSize,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default,
+        bool matchVietnameseWithoutAccents = false)
     {
         var query = from sku in dbContext.Skus.AsNoTracking()
                     join product in dbContext.Products.AsNoTracking() on sku.ProductId equals product.Id
@@ -150,11 +188,22 @@ public class SkuRepository(AppDbContext dbContext) : ISkuRepository
 
         if (!string.IsNullOrWhiteSpace(search))
         {
-            var s = search.Trim().ToLower();
-            query = query.Where(x => x.Name.ToLower().Contains(s) ||
-                                     x.SkuCode.ToLower().Contains(s) ||
-                                     x.Barcode.ToLower().Contains(s) ||
-                                     (x.Brand != null && x.Brand.ToLower().Contains(s)));
+            var s = search.Trim().ToLowerInvariant();
+            if (matchVietnameseWithoutAccents && s.All(character => char.IsAscii(character)))
+            {
+                var pattern = VietnameseLiteralPattern(s);
+                query = query.Where(x =>
+                    x.SkuCode.ToLower().Contains(s) || x.Barcode.ToLower().Contains(s) ||
+                    Regex.IsMatch(x.Name.ToLower(), pattern) ||
+                    (x.Brand != null && Regex.IsMatch(x.Brand.ToLower(), pattern)));
+            }
+            else
+            {
+                query = query.Where(x => x.Name.ToLower().Contains(s) ||
+                                         x.SkuCode.ToLower().Contains(s) ||
+                                         x.Barcode.ToLower().Contains(s) ||
+                                         (x.Brand != null && x.Brand.ToLower().Contains(s)));
+            }
         }
 
         var total = await query.CountAsync(cancellationToken);
@@ -183,5 +232,27 @@ public class SkuRepository(AppDbContext dbContext) : ISkuRepository
         )).ToList();
 
         return (items, total);
+    }
+
+    private static string VietnameseLiteralPattern(string term)
+    {
+        var pattern = new StringBuilder();
+        foreach (var character in term)
+        {
+            pattern.Append(character switch
+            {
+                'a' => "[aàáảãạăằắẳẵặâầấẩẫậ]",
+                'd' => "[dđ]",
+                'e' => "[eèéẻẽẹêềếểễệ]",
+                'i' => "[iìíỉĩị]",
+                'o' => "[oòóỏõọôồốổỗộơờớởỡợ]",
+                'u' => "[uùúủũụưừứửữự]",
+                'y' => "[yỳýỷỹỵ]",
+                ' ' => " ",
+                _ => Regex.Escape(character.ToString())
+            });
+        }
+
+        return pattern.ToString();
     }
 }

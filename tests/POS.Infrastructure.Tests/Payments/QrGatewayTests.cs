@@ -85,48 +85,29 @@ public class QrGatewayTests
         Assert.Equal(final, result.Value.IsFinal);
     }
 
-    [Theory]
-    [InlineData("", 65535)]
-    [InlineData("123456789", 10673)] // CRC-16/CCITT-FALSE check = 0x29B1.
-    public void Crc16_StandardCheckVectors(string value, int expected) => Assert.Equal(expected, VietQrPayload.Crc16(value));
-
     [Fact]
-    public void VietQr_FixedDynamicPayload_HasNestedBeneficiaryAndIndependentCrc()
+    public void SePay_OfficialHmacBindsTimestampAndRawBody()
     {
-        // Expected CRC C935 calculated independently with Python binascii.crc_hqx(data, 0xFFFF).
-        const string expected = "00020101021238570010A00000072701270006970403011300110123456780208QRIBFTTA530370454061800005802VN62270823POS0123456789ABCDEF01236304C935";
-        var result = VietQrPayload.Build("970403", "0011012345678", 180000, "POS0123456789ABCDEF0123");
-        Assert.True(result.IsSuccess);
-        Assert.Equal(expected, result.Value);
-    }
-
-    [Theory]
-    [InlineData("97040", "123", 100, "POS123")]
-    [InlineData("970403", "123", 100.5, "POS123")]
-    [InlineData("970403", "123", 0, "POS123")]
-    [InlineData("970403", "123", 100, "không dấu")]
-    public void VietQr_RejectsInvalidData(string bin, string account, decimal amount, string memo) =>
-        Assert.True(VietQrPayload.Build(bin, account, amount, memo).IsFailure);
-
-    [Fact]
-    public void VietQr_RawBytesMatter_AndOutboundTransfersAreRejected()
-    {
-        var o = Options.Create(new VietQrOptions { BankBin = "970403", AccountNo = "12345", WebhookSecret = Secret });
-        var payload = new VietQrWebhookDto("Bank", "2026-10-22", "12345", null, 180000,
-            "POS0123456789ABCDEF0123", "in", null, 5678, null);
+        var options = Options.Create(new SePayOptions { Enabled = true, BankCode = "MB", AccountNo = "12345",
+            AccountName = "Test", ExpectedGateway = "MBBank", WebhookSecret = Secret });
+        var payload = new SePayWebhookDto(92704, "MBBank", "2026-11-29 10:00:00", "12345", null, "POS0123456789ABCDEF0123",
+            "POS0123456789ABCDEF0123 chuyen tien", "in", "", 180000, 0, "FT123");
         var raw = JsonSerializer.SerializeToUtf8Bytes(payload, new JsonSerializerOptions(JsonSerializerDefaults.Web));
-        var signature = Convert.ToHexStringLower(HMACSHA256.HashData(Encoding.UTF8.GetBytes(Secret), raw));
-        var verifier = new VietQrWebhookSignatureVerifier(o);
-        var adapter = new VietQRAdapter(o, [verifier], TimeProvider.System);
-        var envelope = new WebhookEnvelopeDto(VietQr: payload, RawBody: raw, Signature: signature);
+        var timestamp = DateTimeOffset.UtcNow.ToUnixTimeSeconds().ToString();
+        var signed = Encoding.UTF8.GetBytes(timestamp + ".").Concat(raw).ToArray();
+        var signature = "sha256=" + Convert.ToHexStringLower(HMACSHA256.HashData(Encoding.UTF8.GetBytes(Secret), signed));
+        var verifier = new SePayWebhookSignatureVerifier(options, TimeProvider.System);
+        var envelope = new WebhookEnvelopeDto(SePay: payload, RawBody: raw, Signature: signature, Timestamp: timestamp);
+        var adapter = new SePayAdapter(new HttpClient(), options, [verifier], TimeProvider.System);
         Assert.True(adapter.VerifyWebhook(envelope).IsSuccess);
         Assert.False(verifier.Verify(envelope with { Signature = null }));
+        Assert.False(verifier.Verify(envelope with { Timestamp = "1" }));
+        Assert.False(verifier.Verify(envelope with { Timestamp = long.MaxValue.ToString() }));
         Assert.False(verifier.Verify(envelope with { RawBody = [.. raw, (byte)' '] }));
-        Assert.True(adapter.VerifyWebhook(envelope with { VietQr = payload with { Amount = 1 } }).IsFailure);
-        var outgoing = payload with { TransferType = "out" };
-        var outgoingRaw = JsonSerializer.SerializeToUtf8Bytes(outgoing, new JsonSerializerOptions(JsonSerializerDefaults.Web));
-        Assert.True(adapter.VerifyWebhook(new(VietQr: outgoing, RawBody: outgoingRaw,
-            Signature: Convert.ToHexStringLower(HMACSHA256.HashData(Encoding.UTF8.GetBytes(Secret), outgoingRaw)))).IsFailure);
+        Assert.True(adapter.VerifyWebhook(envelope with { SePay = payload with { TransferAmount = 1 } }).IsFailure);
+        Assert.Equal("POS0123456789ABCDEF0123", SePayAdapter.ExtractCode(payload.Content, payload.Code));
+        Assert.Null(SePayAdapter.ExtractCode(payload.Content + " POSAAAAAAAAAAAAAAAAAAAA", null));
+        Assert.Null(SePayAdapter.ExtractCode(payload.Content, "POSAAAAAAAAAAAAAAAAAAAA"));
     }
 
     [Fact]
@@ -160,6 +141,41 @@ public class QrGatewayTests
             { BaseAddress = new Uri(Momo.ApiBaseUrl) }, Options.Create(Momo), []);
         Assert.True((await failure.GenerateAsync(payment, session, default)).IsFailure);
         Assert.Equal(PaymentStatus.Pending, payment.Status);
+    }
+
+    [Theory]
+    [InlineData("MB", "MB")]
+    [InlineData(" TP Bank ", "TPBank")]
+    public async Task SePay_QrUsesOfficialImageContractAndImmutableBeneficiarySnapshot(string bankCode, string expectedCode)
+    {
+        var configured = new SePayOptions { Enabled = true, Mode = "Sandbox", BankCode = bankCode, AccountNo = "123",
+            AccountName = "TEST ACCOUNT", WebhookSecret = Secret };
+        var client = new HttpClient(new CallbackHandler(request =>
+        {
+            Assert.Equal("vietqr.app", request.RequestUri!.Host);
+            Assert.Contains("acc=123", request.RequestUri.Query);
+            Assert.Contains("bank=" + expectedCode, request.RequestUri.Query);
+            Assert.Contains("amount=100000", request.RequestUri.Query);
+            Assert.Contains("des=POS0123456789ABCDEF0123", request.RequestUri.Query);
+            Assert.DoesNotContain("CHANGED", request.RequestUri.Query);
+            var bytes = Convert.FromBase64String("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII=");
+            var response = new HttpResponseMessage(HttpStatusCode.OK) { Content = new ByteArrayContent(bytes) };
+            response.Content.Headers.ContentType = new("image/png");
+            return Task.FromResult(response);
+        }));
+        var adapter = new SePayAdapter(client, Options.Create(configured), [], TimeProvider.System);
+        var payment = Payment.CreatePendingQr(Guid.NewGuid(), PaymentMethod.BankTransfer, 100000, "POS0123456789ABCDEF0123", "{}");
+        var prepared = adapter.PrepareSession(new("", null, DateTimeOffset.UtcNow.AddMinutes(15)), payment.MerchantReference!);
+        Assert.Equal(expectedCode, prepared.Value!.BankCode);
+        configured.AccountNo = "CHANGED";
+        // A reserved session created before normalization must also remain retryable.
+        var result = await adapter.GenerateAsync(payment, prepared.Value with { BankCode = bankCode }, default);
+        Assert.True(result.IsSuccess);
+        Assert.Equal("123", result.Value!.AccountNo);
+        Assert.Equal(expectedCode, result.Value.BankCode);
+        Assert.StartsWith("data:image/png;base64,", result.Value.QrCodeData);
+        configured.Enabled = false;
+        Assert.True(adapter.PrepareSession(new("", null, default), "POS0123456789ABCDEF0123").IsFailure);
     }
 
     private sealed class CallbackHandler(Func<HttpRequestMessage, Task<HttpResponseMessage>> send) : HttpMessageHandler

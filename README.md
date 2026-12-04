@@ -22,6 +22,24 @@ Hệ thống quản lý bán hàng (POS) xây dựng theo kiến trúc Clean Arc
 
 ## 🚀 Khởi chạy dự án
 
+### Cấu hình Trợ lý AI Groq
+
+Trợ lý AI hiện chỉ hỗ trợ hỏi đáp kiến thức chung và chưa được cấp quyền đọc dữ liệu POS hay gọi thao tác bán hàng. API key chỉ được cấu hình ở backend.
+
+Khi chạy API trực tiếp trên máy phát triển, đặt cấu hình bằng .NET User Secrets:
+
+```powershell
+dotnet user-secrets set "Groq:Enabled" "true" --project src/POS.Api
+dotnet user-secrets set "Groq:ApiKey" "YOUR_GROQ_API_KEY" --project src/POS.Api
+dotnet user-secrets set "Groq:Model" "llama-3.3-70b-versatile" --project src/POS.Api
+```
+
+Khi chạy Docker, điền `GROQ_ENABLED`, `GROQ_API_KEY` và `GROQ_MODEL` trong `docker/dev/.env`. Môi trường production nên cấp `GROQ_API_KEY` qua secret store của máy chủ hoặc pipeline deploy.
+
+Các biến `GEMINI_*` cũ không còn được đọc. Khi nâng cấp môi trường đang chạy, phải thêm bộ biến `GROQ_*`; không đổi tên rồi tái sử dụng Gemini key vì Groq yêu cầu API key riêng.
+
+Trong ứng dụng, mở mục **Trợ lý AI** ở thanh điều hướng quản lý. Nếu chưa cấu hình Groq, POS vẫn khởi động bình thường và endpoint AI sẽ báo tính năng chưa bật.
+
 ### 1. Khởi chạy môi trường Backend Development (Docker)
 
 Mỗi môi trường đã có sẵn file cấu hình `.env` riêng biệt:
@@ -137,3 +155,7 @@ Hệ thống sử dụng mô hình Gateway tập trung để thu thập Metrics 
 
 1. **Metrics:** `pos-api` và `cAdvisor` xuất metrics tại `/metrics`, **Grafana Alloy** (`global_alloy`) định kỳ cào mỗi 15s và `remote_write` lên Grafana Cloud Prometheus.
 2. **Logs:** Serilog trong `pos-api` đẩy log nội bộ qua `http://global_alloy:3100`, Alloy tự động gom cụm, nén và chuyển tiếp lên Grafana Cloud Loki kèm `RequestBody` và `ResponseBody`.
+
+## Thanh toán SePay
+
+Chuyển khoản mới dùng SePay Webhooks (không dùng Payment Gateway). Mặc định tính năng tắt; credentials chỉ cấu hình ở backend.

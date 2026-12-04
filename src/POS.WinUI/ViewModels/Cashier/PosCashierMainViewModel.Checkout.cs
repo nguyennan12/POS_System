@@ -20,6 +20,7 @@ public partial class PosCashierMainViewModel
   private bool _isPaymentModalOpen = false;
 
   [ObservableProperty]
+  [NotifyPropertyChangedFor(nameof(CanEditSePaySelection))]
   private bool _isProcessingCheckout = false;
 
   [ObservableProperty]
@@ -31,6 +32,7 @@ public partial class PosCashierMainViewModel
   [RelayCommand]
   private void Checkout()
   {
+    if (HasSavedSePayOrder) { _ = ResumeSePayOrderAsync(); return; }
     if (CartItems.Count == 0)
     {
       ShowWarning("Giỏ hàng đang trống! Vui lòng chọn sản phẩm trước khi thanh toán.");
@@ -80,10 +82,42 @@ public partial class PosCashierMainViewModel
   }
 
   [RelayCommand]
-  private void ClosePaymentModal()
+  private async Task ClosePaymentModalAsync()
   {
+    if (IsProcessingCheckout || _bankQrAutoCreating) return;
+    if (_sePayOrderId is { } orderId)
+    {
+      try
+      {
+        var snapshot = (await _orderApiClient.GetOrderByIdAsync(orderId))?.Data
+            ?? throw new InvalidOperationException("Không thể kiểm tra đơn đang chờ.");
+        if (snapshot.Status == "Paid") { await FinishPaidOrderAsync(orderId); return; }
+        if (snapshot.Payments.Any(p => p.Status == "Success"))
+        {
+          ShowWarning("Đơn đã thu một phần tiền. Hãy tiếp tục thanh toán hoặc xử lý đơn trong quản lý."); return;
+        }
+        var pending = snapshot.Payments.FirstOrDefault(p => p.Method == "BankTransfer" && p.Status == "Pending");
+        if (pending is not null)
+        {
+          var cancelled = await _orderApiClient.CancelBankPaymentAsync(pending.Id);
+          if (cancelled?.Data?.Status == "Success") { await ApplySePayStatusAsync(cancelled.Data); return; }
+          if (cancelled?.Success != true) throw new InvalidOperationException(cancelled?.Error?.Message ?? "Không thể hủy yêu cầu chuyển khoản.");
+        }
+        var cancelledOrder = await _orderApiClient.CancelOrderAsync(orderId, new CancelOrderRequest("Thu ngân đóng cửa sổ thanh toán"));
+        if (cancelledOrder?.Success != true) throw new InvalidOperationException(cancelledOrder?.Error?.Message ?? "Không thể hủy đơn đang chờ.");
+        _sePayOrderId = null;
+        _sePayPaymentId = null;
+        _sePayQrData = null;
+        SePayCodeImage = null;
+        _localDeviceSettingsService.SavePendingBankOrder(null, _sessionService.EmployeeId);
+        OnPropertyChanged(nameof(HasSavedSePayOrder));
+        OnPropertyChanged(nameof(CanEditSePaySelection));
+      }
+      catch (Exception ex) { ShowError(ex.Message); return; }
+    }
+    _sePayMonitorCts?.Cancel();
     IsPaymentModalOpen = false;
-    _ = _cfdSyncService.ClosePaymentAsync();
+    await _cfdSyncService.ClosePaymentAsync();
     SyncToCfd();
   }
 
@@ -100,40 +134,40 @@ public partial class PosCashierMainViewModel
 
     if (isSplit)
     {
-      var vietQrItem = SplitPayments.FirstOrDefault(p => p.Method == "VietQR");
+      var sePayItem = SplitPayments.FirstOrDefault(p => p.Method == "BankTransfer");
       var momoItem = SplitPayments.FirstOrDefault(p => p.Method == "MoMo");
 
-      if (vietQrItem != null && vietQrItem.Amount > 0)
+      if (sePayItem != null && sePayItem.Amount > 0)
       {
-        activeSplitQrMethod = "VietQR";
-        splitQrAmount = vietQrItem.Amount;
-        qrUrl = $"https://img.vietqr.io/image/{VietQrBankName}-{VietQrAccountNo}-compact2.png?amount={(long)vietQrItem.Amount}&addInfo={VietQrTransferContent}&accountName={Uri.EscapeDataString(VietQrAccountName)}";
+        activeSplitQrMethod = "BankTransfer";
+        splitQrAmount = sePayItem.Amount;
+        qrUrl = _sePayQrData;
       }
       else if (momoItem != null && momoItem.Amount > 0)
       {
         activeSplitQrMethod = "MoMo";
         splitQrAmount = momoItem.Amount;
-        qrUrl = $"2|99|{VietQrAccountNo}|{VietQrAccountName}|pos@store.vn|0|0|{(long)momoItem.Amount}|{VietQrTransferContent}|transfer_myqr";
+        qrUrl = _sePayQrData;
       }
-      else if (vietQrItem != null)
+      else if (sePayItem != null)
       {
-        activeSplitQrMethod = "VietQR";
-        splitQrAmount = vietQrItem.Amount;
-        qrUrl = $"https://img.vietqr.io/image/{VietQrBankName}-{VietQrAccountNo}-compact2.png?amount={(long)vietQrItem.Amount}&addInfo={VietQrTransferContent}&accountName={Uri.EscapeDataString(VietQrAccountName)}";
+        activeSplitQrMethod = "BankTransfer";
+        splitQrAmount = sePayItem.Amount;
+        qrUrl = _sePayQrData;
       }
       else if (momoItem != null)
       {
         activeSplitQrMethod = "MoMo";
         splitQrAmount = momoItem.Amount;
-        qrUrl = $"2|99|{VietQrAccountNo}|{VietQrAccountName}|pos@store.vn|0|0|{(long)momoItem.Amount}|{VietQrTransferContent}|transfer_myqr";
+        qrUrl = _sePayQrData;
       }
     }
     else
     {
       qrUrl = method switch
       {
-        "VietQR" => $"https://img.vietqr.io/image/{VietQrBankName}-{VietQrAccountNo}-compact2.png?amount={(long)GrandTotal}&addInfo={VietQrTransferContent}&accountName={Uri.EscapeDataString(VietQrAccountName)}",
-        "MoMo" => $"2|99|{VietQrAccountNo}|{VietQrAccountName}|pos@store.vn|0|0|{(long)GrandTotal}|{VietQrTransferContent}|transfer_myqr",
+        "BankTransfer" => _sePayQrData,
+        "MoMo" => _sePayQrData,
         _ => null
       };
     }
@@ -144,7 +178,7 @@ public partial class PosCashierMainViewModel
             ? "Thanh toán kết hợp"
             : (method switch
             {
-              "VietQR" => VietQrStatus,
+              "BankTransfer" => SePayStatus,
               "MoMo" => MoMoStatus,
               "Card" => CardStatus,
               _ => "Đang chờ thanh toán tiền mặt..."
@@ -191,11 +225,11 @@ public partial class PosCashierMainViewModel
         TenderedCash: effectiveTenderedCash,
         ChangeAmount: effectiveChangeAmount,
         QrDataUrl: qrUrl,
-        OrderCode: VietQrTransferContent,
-        BankName: VietQrBankName,
-        AccountNumber: VietQrAccountNo,
-        AccountName: VietQrAccountName,
-        TransferContent: VietQrTransferContent,
+        OrderCode: SePayTransferContent,
+        BankName: SePayBankName,
+        AccountNumber: SePayAccountNo,
+        AccountName: SePayAccountName,
+        TransferContent: SePayTransferContent,
         StatusText: statusText,
         IsCompleted: isCompleted,
         PointsUsed: PointsToRedeem,
@@ -210,7 +244,8 @@ public partial class PosCashierMainViewModel
         IsSplitPayment: isSplit,
         SplitItems: splitDtos,
         ActiveSplitQrMethod: activeSplitQrMethod,
-        SplitQrAmount: splitQrAmount
+        SplitQrAmount: splitQrAmount,
+        QrAmount: qrUrl is not null ? SePayAmount : null
     );
 
     _ = _cfdSyncService.SyncPaymentStateAsync(dto);
@@ -220,8 +255,16 @@ public partial class PosCashierMainViewModel
   /// Thực hiện gọi API xử lý đơn hàng và hoàn tất thanh toán
   /// </summary>
   [RelayCommand]
-  private async Task ConfirmPaymentAsync()
+  private Task ConfirmPaymentAsync() => _bankQrAutoCreating ? Task.CompletedTask : CreatePaymentSessionAsync();
+
+  private async Task CreatePaymentSessionAsync()
   {
+    if (IsProcessingCheckout) return;
+    if (_sePayOrderId.HasValue)
+    {
+      await RefreshSePayAsync();
+      return;
+    }
     if (CartItems.Count == 0)
     {
       ShowWarning("Giỏ hàng đang trống! Vui lòng chọn sản phẩm trước khi thanh toán.");
@@ -334,6 +377,23 @@ public partial class PosCashierMainViewModel
         }
       }
 
+      var qrMethod = splitRequests.FirstOrDefault(p => p.Method is "BankTransfer" or "MoMo")?.Method;
+      if (qrMethod is not null)
+      {
+        _sePayOrderId = orderId;
+        OnPropertyChanged(nameof(CanEditSePaySelection));
+        _localDeviceSettingsService.SavePendingBankOrder(orderId, _sessionService.EmployeeId);
+        OnPropertyChanged(nameof(HasSavedSePayOrder));
+        var independent = splitRequests.Where(p => p.Method != qrMethod).ToArray();
+        if (independent.Length > 0)
+        {
+          var partial = await _orderApiClient.CheckoutAsync(orderId, new CheckoutOrderRequest(independent, SelectedCustomerId));
+          if (partial?.Success != true) throw new InvalidOperationException(partial?.Error?.Message ?? "Không thể ghi nhận phần thanh toán kết hợp.");
+        }
+        await StartSePayAsync(orderId, qrMethod);
+        return;
+      }
+
       // 4. Hoàn tất thanh toán với phương thức đã chọn (hoặc split)
       var checkoutReq = new CheckoutOrderRequest(splitRequests, SelectedCustomerId);
 
@@ -408,6 +468,9 @@ public partial class PosCashierMainViewModel
         {
           SearchQuery = string.Empty;
           ShowSuccess($"Đã thêm {sku.ProductName} vào giỏ hàng");
+          System.Media.SystemSounds.Beep.Play();
+          await Task.Delay(130);
+          System.Media.SystemSounds.Beep.Play();
         }
       }
       else

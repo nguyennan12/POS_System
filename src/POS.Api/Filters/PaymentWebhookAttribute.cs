@@ -40,5 +40,5 @@ public sealed class PaymentWebhookAttribute : Attribute, IAsyncResourceFilter, I
     private static BadRequestObjectResult Failure(HttpContext context) =>
         context.Request.Path.Value?.EndsWith("/momo", StringComparison.OrdinalIgnoreCase) == true
             ? new(new MomoWebhookResponse(1, "Không thể xác nhận thanh toán."))
-            : new(new VietQrWebhookResponse(false, "Không thể xác nhận thanh toán."));
+            : new(new SePayWebhookResponse(false, "Không thể xác nhận thanh toán."));
 }

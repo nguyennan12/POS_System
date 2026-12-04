@@ -28,6 +28,7 @@ public sealed class CommandPermissionMappingTests
             ["CreateStockInVoucherCommand"] = "stock_in_vouchers:manage",
             ["CompleteStockInVoucherCommand"] = "stock_in_vouchers:complete",
             ["CancelStockInVoucherCommand"] = "stock_in_vouchers:manage",
+            ["ImportStockInVoucherCommand"] = "stock_in_vouchers:manage",
             ["CreateStockTakeCommand"] = "stock_takes:manage",
             ["UpdateStockTakeItemsCommand"] = "stock_takes:manage",
             ["SubmitStockTakeCommand"] = "stock_takes:manage",
@@ -75,6 +76,28 @@ public sealed class CommandPermissionMappingTests
             ["ExportReportCommand"] = "reports:export",
             ["UpdateStoreConfigCommand"] = "stores:update",
             ["UpdateI18nDictionaryCommand"] = "stores:update",
+            ["CreateStoreLayoutCommand"] = "store_layouts:manage",
+            ["UpdateStoreLayoutCommand"] = "store_layouts:manage",
+            ["RequestSePayRecoveryCommand"] = "config:manage_global",
+            ["CancelBankPaymentCommand"] = "payments:create_own",
+            ["RetrySePayTransactionCommand"] = "payments:create_own",
+            ["PublishStoreLayoutCommand"] = "store_layouts:approve",
+            ["ArchiveStoreLayoutCommand"] = "store_layouts:manage",
+            ["CloneStoreLayoutCommand"] = "store_layouts:manage",
+            ["UpdateLayoutCellsCommand"] = "store_layouts:manage",
+            ["CreateZoneCommand"] = "store_layouts:manage",
+            ["UpdateZoneCommand"] = "store_layouts:manage",
+            ["DeleteZoneCommand"] = "store_layouts:manage",
+            ["CreateShelfCommand"] = "store_layouts:manage",
+            ["UpdateShelfCommand"] = "store_layouts:manage",
+            ["DeleteShelfCommand"] = "store_layouts:manage",
+            ["AddShelfLevelCommand"] = "store_layouts:manage",
+            ["UpdateShelfLevelCommand"] = "store_layouts:manage",
+            ["DeleteShelfLevelCommand"] = "store_layouts:manage",
+            ["AssignProductPlacementCommand"] = "product_placements:manage",
+            ["MoveProductPlacementCommand"] = "product_placements:manage",
+            ["SetPrimaryPlacementCommand"] = "product_placements:manage",
+            ["RemoveProductPlacementCommand"] = "product_placements:manage",
         };
 
     private static readonly HashSet<string> AuthenticationCommands =
@@ -90,7 +113,7 @@ public sealed class CommandPermissionMappingTests
     // Invoked by checkout after its authorization, inside its existing transaction.
     private static readonly HashSet<string> InternalCommands = [nameof(GenerateInvoiceCommand), nameof(ProcessOrderPaidCommand)];
     // Public callbacks are authorized by provider signature, never an employee permission.
-    private static readonly HashSet<string> WebhookCommands = ["ProcessMomoWebhookCommand", "ProcessVietQrWebhookCommand"];
+    private static readonly HashSet<string> WebhookCommands = ["ProcessMomoWebhookCommand", "ProcessSePayWebhookCommand"];
 
     [Fact]
     public void Commands_ShouldDeclareExpectedBusinessPermissions()

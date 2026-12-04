@@ -7,6 +7,6 @@ public sealed class GenerateQrPaymentCommandValidator : AbstractValidator<Genera
     public GenerateQrPaymentCommandValidator()
     {
         RuleFor(x => x.OrderId).NotEmpty();
-        RuleFor(x => x.Method).Must(x => x is "MoMo" or "VietQR").WithMessage("Phương thức QR không hợp lệ.");
+        RuleFor(x => x.Method).Must(x => x is "MoMo" or "BankTransfer").WithMessage("Phương thức QR không hợp lệ.");
     }
 }

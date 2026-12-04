@@ -13,4 +13,5 @@ public sealed record ReceiptSettings(int DefaultPaperWidth = 80);
 public sealed class ReceiptRenderingException : Exception
 {
     public ReceiptRenderingException() : base("Could not render invoice.") { }
+    public ReceiptRenderingException(Exception innerException) : base("Could not render invoice.", innerException) { }
 }

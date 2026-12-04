@@ -23,7 +23,7 @@ public class GenerateInvoiceTests
     private readonly IStoreRepository stores = Substitute.For<IStoreRepository>();
     private readonly IInvoiceRepository invoices = Substitute.For<IInvoiceRepository>();
     private readonly ILogger<GenerateInvoiceCommandHandler> logger = Substitute.For<ILogger<GenerateInvoiceCommandHandler>>();
-    private readonly Store store = new("Invoice store");
+    private readonly Store store = new("Invoice store", code: "CH01");
     private readonly Order order;
 
     public GenerateInvoiceTests()

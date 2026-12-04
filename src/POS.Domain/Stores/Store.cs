@@ -19,11 +19,13 @@ public class Store : BaseEntity
         string? receiptHeader = null,
         string? receiptFooter = null,
         bool isActive = true,
-        Guid? id = null)
+        Guid? id = null,
+        string? code = null)
         : base(id)
     {
-        // Existing stores have no short code convention; use their stable UUID representation.
-        Code = Id.ToString("N").ToUpperInvariant();
+        Code = !string.IsNullOrWhiteSpace(code)
+            ? code.Trim().ToUpperInvariant()
+            : (Id == Guid.Empty ? "CH01" : Id.ToString("N").ToUpperInvariant());
         Name = name ?? throw new ArgumentNullException(nameof(name));
         Address = address;
         Phone = phone;
@@ -39,6 +41,13 @@ public class Store : BaseEntity
 
     public string Name { get; private set; } = default!;
     public string Code { get; private set; } = default!;
+
+    public void UpdateCode(string code)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(code);
+        Code = code.Trim().ToUpperInvariant();
+        UpdatedAt = DateTime.UtcNow;
+    }
     public void UpdateInfo(string name, string? address, string? phone, string timezone,
         string currencyCode, string? taxCode, string? receiptHeader, string? receiptFooter)
     {

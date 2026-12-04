@@ -12,7 +12,7 @@ namespace POS.WinUI.Core.ApiClients;
 ///  
 /// Client gọi REST API cho tài nguyên đơn hàng & thanh toán (Orders & Checkout)
 /// </summary>
-public sealed class OrderApiClient : BaseApiClient
+public sealed partial class OrderApiClient : BaseApiClient
 {
   public OrderApiClient(HttpClient http, SessionService session)
       : base(http, session) { }

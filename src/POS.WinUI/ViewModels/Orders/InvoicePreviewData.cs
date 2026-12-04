@@ -7,7 +7,7 @@ internal static class InvoicePreviewData
     {
         string[] names = ["Nguyễn Minh Anh", "Trần Hoàng Nam", "Khách lẻ", "Lê Thu Hà", "Phạm Quốc Huy", "Võ Ngọc Linh"];
         string[] phones = ["0901234567", "0912345678", "—", "0987654321", "0934567890", "0961234567"];
-        string[] payments = ["Tiền mặt", "VietQR", "Thẻ ngân hàng", "MoMo"];
+        string[] payments = ["Tiền mặt", "BankTransfer", "Thẻ ngân hàng", "MoMo"];
         var invoices = new List<InvoiceViewItem>();
         for (var i = 0; i < 28; i++)
         {

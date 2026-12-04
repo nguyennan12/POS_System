@@ -41,11 +41,27 @@ services:
       ASPNETCORE_ENVIRONMENT: Development
       DOTNET_USE_POLLING_FILE_WATCHER: "true"
       ConnectionStrings__Default: "Host=postgres;Database=${POSTGRES_DB};Username=${POSTGRES_USER};Password=${POSTGRES_PASSWORD}"
-      Redis__ConnectionString: "redis:6379,password=${REDIS_PASSWORD}"
+      Redis__ConnectionString: "redis:6379,password=${REDIS_PASSWORD},abortConnect=false"
       Jwt__Secret: ${JWT_SECRET}
       Auth__PinLookupSecret: ${PIN_LOOKUP_SECRET}
       Jwt__Issuer: pos-api
       Jwt__Audience: pos-clients
+      Scanner__PublicBaseUrl: "${SCANNER_PUBLIC_BASE_URL:-}"
+      Payments__SePay__Enabled: "${SEPAY_ENABLED:-false}"
+      Payments__SePay__Mode: "${SEPAY_MODE:-Sandbox}"
+      Payments__SePay__BankCode: "${SEPAY_BANK_CODE:-}"
+      Payments__SePay__AccountNo: "${SEPAY_ACCOUNT_NO:-}"
+      Payments__SePay__AccountName: "${SEPAY_ACCOUNT_NAME:-}"
+      Payments__SePay__ExpectedGateway: "${SEPAY_GATEWAY:-}"
+      Payments__SePay__WebhookSecret: "${SEPAY_WEBHOOK_SECRET:-}"
+      Payments__SePay__ApiToken: "${SEPAY_API_TOKEN:-}"
+      Payments__SePay__ReconciliationEnabled: "${SEPAY_RECONCILIATION_ENABLED:-false}"
+      Payments__SePay__WebhookAccountNo: "${SEPAY_WEBHOOK_ACCOUNT_NO:-}"
+      Payments__SePay__SubAccount: "${SEPAY_SUB_ACCOUNT:-}"
+      Payments__SePay__TransferPrefix: "${SEPAY_TRANSFER_PREFIX:-}"
+      Groq__Enabled: "${GROQ_ENABLED:-false}"
+      Groq__ApiKey: "${GROQ_API_KEY:-}"
+      Groq__Model: "${GROQ_MODEL:-openai/gpt-oss-120b}"
       Serilog__LokiUrl: "${SERILOG_LOKI_URL}"
     labels:
       project: "pos-system"

@@ -30,12 +30,7 @@ public partial class PosCashierMainViewModel
     }
 
     [RelayCommand]
-    private void ConfirmMoMoPaid()
-    {
-        MoMoStatus = "✓ Đã nhận thanh toán ví MoMo";
-        ShowSuccess("Đã xác nhận nhận tiền ví MoMo thành công!");
-        SyncPaymentToCfd(isCompleted: true);
-    }
+    private Task ConfirmMoMoPaidAsync() => ConfirmSePayPaidAsync();
 
     [RelayCommand]
     private void SwitchMoMoMode(object? param)

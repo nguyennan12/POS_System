@@ -1,7 +1,9 @@
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using POS.WinUI.Core.ApiClients;
 using POS.WinUI.Core.Services;
 using POS.WinUI.ViewModels.Auth;
+using POS.WinUI.ViewModels.AiAssistant;
 using POS.WinUI.ViewModels.Cashier;
 using POS.WinUI.ViewModels.CustomerFacing;
 using POS.WinUI.ViewModels.Customers;
@@ -14,6 +16,7 @@ using POS.WinUI.ViewModels.Promotions;
 using POS.WinUI.ViewModels.Reports;
 using POS.WinUI.ViewModels.Settings;
 using POS.WinUI.ViewModels.Shell;
+using POS.WinUI.ViewModels.SmartStore;
 using POS.WinUI.Views.Auth;
 using POS.WinUI.Views.Cashier;
 using POS.WinUI.Views.CustomerFacing;
@@ -27,6 +30,7 @@ using POS.WinUI.Views.Promotions;
 using POS.WinUI.Views.Reports;
 using POS.WinUI.Views.Settings;
 using POS.WinUI.Views.Shell;
+using POS.WinUI.Views.SmartStore;
 
 namespace POS.WinUI.Core.Extensions;
 
@@ -36,6 +40,7 @@ public static class ServiceCollectionExtensions
     {
         // ── Core Services ─────────────────────────────────────────
         services.AddSingleton<LocalDeviceSettingsService>();
+        services.AddSingleton<AiChatHistoryStore>();
         services.AddSingleton<SessionService>();
         services.AddSingleton<NetworkStatusService>();
         services.AddSingleton<INavigationService, NavigationService>();
@@ -44,6 +49,7 @@ public static class ServiceCollectionExtensions
         services.AddSingleton<IQueryCacheService, QueryCacheService>();
         services.AddSingleton<IConfirmDialogService, ConfirmDialogService>();
         services.AddSingleton<IInvoiceOutputService, InvoiceOutputService>();
+        services.AddTransient<PaidSaleReceiptService>();
         services.AddSingleton(_ => LocalizationService.Instance);
 
         // ── ApiClients & Handlers ──────────────────────────────────
@@ -56,12 +62,25 @@ public static class ServiceCollectionExtensions
         services.AddTransient<InventoryApiClient>();
         services.AddTransient<CustomerApiClient>();
         services.AddTransient<VoucherApiClient>();
+        services.AddTransient<PromotionApiClient>();
         services.AddTransient<OrderApiClient>();
         services.AddTransient<InvoiceApiClient>();
         services.AddTransient<ProductApiClient>();
         services.AddTransient<ConfigApiClient>();
         services.AddTransient<ReportApiClient>();
         services.AddTransient<EmployeeApiClient>();
+        // AI turns can execute and audit several POS tools before a provider error.
+        // Use a client without automatic retries so a send is never replayed.
+        services.AddHttpClient<AiAssistantApiClient>((provider, client) =>
+        {
+            var configuration = provider.GetRequiredService<IConfiguration>();
+            client.BaseAddress = new Uri(configuration["ApiSettings:BaseUrl"] ?? "http://localhost:5000/");
+            client.Timeout = TimeSpan.FromSeconds(130);
+            client.DefaultRequestHeaders.TryAddWithoutValidation("X-Device-Id", Environment.MachineName);
+        }).AddHttpMessageHandler<NetworkStatusHandler>();
+        services.AddTransient<StoreLayoutApiClient>();
+        services.AddTransient<ProductPlacementApiClient>();
+        services.AddTransient<CashierScannerApiClient>();
 
         // ── ViewModels ────────────────────────────────────────────
         services.AddSingleton<MainWindowViewModel>();
@@ -81,6 +100,12 @@ public static class ServiceCollectionExtensions
         services.AddTransient<EmployeesViewModel>();
         services.AddTransient<ReportsViewModel>();
         services.AddTransient<SettingsViewModel>();
+        services.AddSingleton<AiAssistantViewModel>();
+        services.AddTransient<StoreLayoutViewModel>();
+        services.AddTransient<StoreMapViewModel>();
+        services.AddTransient<LayoutEditorViewModel>();
+        services.AddTransient<ProductPlacementViewModel>();
+        services.AddTransient<PickingRouteViewModel>();
 
         // ── Views ─────────────────────────────────────────────────
         services.AddSingleton<MainWindow>();
@@ -108,6 +133,11 @@ public static class ServiceCollectionExtensions
         services.AddTransient<ReportsView>();
         services.AddTransient<frmReport>();
         services.AddTransient<SettingsView>();
+        services.AddTransient<StoreLayoutView>();
+        services.AddTransient<StoreMapControl>();
+        services.AddTransient<LayoutEditorControl>();
+        services.AddTransient<ProductPlacementModal>();
+        services.AddTransient<PickingRouteControl>();
 
         return services;
     }

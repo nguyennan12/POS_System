@@ -12,6 +12,7 @@ public partial class PosCashierMainView : UserControl
     InitializeComponent();
     DataContext = viewModel;
     Loaded += (_, _) => Focus();
+    Unloaded += (_, _) => viewModel.StopSePayMonitoring();
     InvoiceOverlay.IsVisibleChanged += (_, _) =>
     {
       if (InvoiceOverlay.IsVisible) InvoiceOverlay.MoveFocus(new TraversalRequest(FocusNavigationDirection.First));

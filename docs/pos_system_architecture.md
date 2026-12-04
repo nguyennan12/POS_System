@@ -104,7 +104,7 @@
 │  ┌───────────────────────▼──────────────────────────────┐    │
 │  │  Infrastructure                                      │    │
 │  │  AppDbContext (EF Core / Npgsql) | PostgreSQL 17      │    │
-│  │  Redis | SignalR | MinIO | MoMo Adapter | VietQR     │    │
+│  │  Redis | SignalR | MinIO | MoMo Adapter | BankTransfer     │    │
 │  └──────────────────────────────────────────────────────┘    │
 └──────────────────────────────────────────────────────────────┘
 ```
@@ -267,7 +267,7 @@ POS.sln
 │   │   └── RedisCacheService.cs
 │   ├── Payment/
 │   │   ├── MoMoPaymentAdapter.cs        ← Implement IPaymentGateway
-│   │   └── VietQRAdapter.cs
+│   │   └── SePayAdapter.cs
 │   ├── Storage/
 │   │   └── FileStorageService.cs        ← MinIO / Azure Blob
 │   ├── Notifications/
@@ -426,7 +426,7 @@ POS.Domain -> không phụ thuộc project nào
     │   │       ← { change: 50000, orderId, receiptData }
     │   │       → PrinterService in hóa đơn nhiệt
     │   │
-    │   ├─ QR (MoMo/VietQR):
+    │   ├─ QR (MoMo/BankTransfer):
     │   │       POST /payments/qr/generate { orderId, method: "MoMo" }
     │   │       ← { qrCode, paymentId }
     │   │       → WPF hiển thị QR (QRDisplayService / Image binding)
@@ -539,7 +539,7 @@ CheckoutOrderCommand thành công
 | **Excel**           | ClosedXML               | `ClosedXML`                                        |
 | **PDF**             | QuestPDF                | `QuestPDF`                                         |
 | **Hash Password**   | BCrypt                  | `BCrypt.Net-Next`                                  |
-| **HTTP Client**     | Refit                   | `Refit` (gọi MoMo/VietQR API)                      |
+| **HTTP Client**     | Refit                   | `Refit` (gọi MoMo/BankTransfer API)                      |
 
 ### WPF Client (.NET 10)
 

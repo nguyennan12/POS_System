@@ -35,7 +35,7 @@ public class OrderPaymentTests
         var pending = new Payment(order.Id, PaymentMethod.Card, 60, "ref", PaymentStatus.Pending);
         order.Payments.Add(pending);
         order.Payments.Add(new Payment(order.Id, PaymentMethod.MoMo, 100, "failed", PaymentStatus.Failed));
-        order.Payments.Add(new Payment(order.Id, PaymentMethod.VietQR, 100, "timeout", PaymentStatus.Timeout));
+        order.Payments.Add(new Payment(order.Id, PaymentMethod.BankTransfer, 100, "timeout", PaymentStatus.Timeout));
         order.AggregatePaymentStatus();
         Assert.Equal(OrderStatus.Confirmed, order.Status);
         Assert.Equal(40, order.GetPaymentTotals().TotalApplied);

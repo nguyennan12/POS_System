@@ -66,7 +66,7 @@ public class SignalRRealtimeEventPublisherTests
             var hub = Substitute.For<IHubContext<PaymentHub>>();
             hub.Clients.Returns(Clients);
             Clients.Group(Arg.Any<string>()).Returns(Proxy);
-            Notification = new(Guid.NewGuid(), new(Guid.NewGuid(), Guid.NewGuid(), "VietQR", 180000,
+            Notification = new(Guid.NewGuid(), new(Guid.NewGuid(), Guid.NewGuid(), "BankTransfer", 180000,
                 status, "provider-ref", DateTimeOffset.UtcNow));
             Publisher = new(hub, new HttpContextAccessor(), Logger);
         }

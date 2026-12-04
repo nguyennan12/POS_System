@@ -19,6 +19,7 @@ public sealed partial class CfdLiveCartViewModel : ObservableObject,
     IRecipient<CfdClosePaymentMessage>
 {
   private readonly SessionService _sessionService;
+  private readonly Dispatcher _dispatcher = Dispatcher.CurrentDispatcher;
   private DispatcherTimer? _successDismissTimer;
 
   // ════════════════════ HEADER & STORE INFO ════════════════════
@@ -53,14 +54,15 @@ public sealed partial class CfdLiveCartViewModel : ObservableObject,
   [ObservableProperty] private bool _isPaymentMode;
   [ObservableProperty] private string _paymentMethod = "Cash";
   [ObservableProperty] private decimal _paymentGrandTotal;
+  [ObservableProperty] private decimal _paymentQrAmount;
   [ObservableProperty] private decimal _paymentTenderedCash;
   [ObservableProperty] private decimal _paymentChangeAmount;
   [ObservableProperty] private string? _paymentQrDataUrl;
   [ObservableProperty] private string? _paymentOrderCode;
-  [ObservableProperty] private string? _paymentBankName = "MB Bank";
-  [ObservableProperty] private string? _paymentAccountNumber = "0988888888";
-  [ObservableProperty] private string? _paymentAccountName = "TNHH OraPos";
-  [ObservableProperty] private string? _paymentTransferContent = "THANHTOAN";
+  [ObservableProperty] private string? _paymentBankName = "";
+  [ObservableProperty] private string? _paymentAccountNumber = "";
+  [ObservableProperty] private string? _paymentAccountName = "";
+  [ObservableProperty] private string? _paymentTransferContent = "";
   [ObservableProperty] private string _paymentStatusText = "Đang chờ thanh toán...";
   [ObservableProperty] private bool _isPaymentCompleted;
   [ObservableProperty] private string _paymentSuccessTime = DateTime.Now.ToString("dd/MM/yyyy HH:mm:ss");
@@ -73,20 +75,20 @@ public sealed partial class CfdLiveCartViewModel : ObservableObject,
   public ObservableCollection<CfdSplitPaymentItemDto> SplitItems { get; } = new();
 
   // Helper flags for payment methods & discounts
-  public bool IsVietQr => string.Equals(PaymentMethod, "VietQR", StringComparison.OrdinalIgnoreCase);
+  public bool IsSePay => string.Equals(PaymentMethod, "BankTransfer", StringComparison.OrdinalIgnoreCase);
   public bool IsMoMo => string.Equals(PaymentMethod, "MoMo", StringComparison.OrdinalIgnoreCase);
   public bool IsCash => string.Equals(PaymentMethod, "Cash", StringComparison.OrdinalIgnoreCase);
   public bool IsCard => string.Equals(PaymentMethod, "Card", StringComparison.OrdinalIgnoreCase);
   public bool IsPoints => string.Equals(PaymentMethod, "Points", StringComparison.OrdinalIgnoreCase);
 
-  public bool ShowSingleVietQr => !IsSplitPayment && IsVietQr;
+  public bool ShowSingleSePay => !IsSplitPayment && IsSePay;
   public bool ShowSingleMoMo => !IsSplitPayment && IsMoMo;
   public bool ShowSingleCash => !IsSplitPayment && IsCash;
   public bool ShowSingleCard => !IsSplitPayment && IsCard;
   public bool ShowSplitPayment => IsSplitPayment;
 
   public bool HasSplitQr => IsSplitPayment && !string.IsNullOrEmpty(ActiveSplitQrMethod) && SplitQrAmount > 0;
-  public bool IsSplitVietQr => IsSplitPayment && string.Equals(ActiveSplitQrMethod, "VietQR", StringComparison.OrdinalIgnoreCase);
+  public bool IsSplitSePay => IsSplitPayment && string.Equals(ActiveSplitQrMethod, "BankTransfer", StringComparison.OrdinalIgnoreCase);
   public bool IsSplitMoMo => IsSplitPayment && string.Equals(ActiveSplitQrMethod, "MoMo", StringComparison.OrdinalIgnoreCase);
   public bool HasSplitCash => IsSplitPayment && SplitItems.Any(i => i.IsCash);
 
@@ -100,7 +102,7 @@ public sealed partial class CfdLiveCartViewModel : ObservableObject,
       if (IsSplitPayment) return "THANH TOÁN KẾT HỢP (SPLIT)";
       return PaymentMethod?.ToUpperInvariant() switch
       {
-        "VIETQR" => "CHUYỂN KHOẢN VIETQR 24/7",
+        "BANKTRANSFER" => "CHUYỂN KHOẢN VIETQR 24/7",
         "MOMO" => "VÍ ĐIỆN TỬ MOMO",
         "CARD" => "THẺ NGÂN HÀNG / POS",
         "POINTS" => "ĐIỂM THƯỞNG ORACLUB",
@@ -211,14 +213,15 @@ public sealed partial class CfdLiveCartViewModel : ObservableObject,
 
       GrandTotal = state.GrandTotal;
       PaymentGrandTotal = state.GrandTotal;
+      PaymentQrAmount = state.QrAmount ?? (state.IsSplitPayment ? state.SplitQrAmount : state.GrandTotal);
       PaymentTenderedCash = state.TenderedCash;
       PaymentChangeAmount = state.ChangeAmount;
       PaymentQrDataUrl = state.QrDataUrl;
       PaymentOrderCode = state.OrderCode;
-      PaymentBankName = !string.IsNullOrWhiteSpace(state.BankName) ? state.BankName : "MB Bank";
-      PaymentAccountNumber = !string.IsNullOrWhiteSpace(state.AccountNumber) ? state.AccountNumber : "0988888888";
-      PaymentAccountName = !string.IsNullOrWhiteSpace(state.AccountName) ? state.AccountName : "TNHH OraPos";
-      PaymentTransferContent = !string.IsNullOrWhiteSpace(state.TransferContent) ? state.TransferContent : "THANHTOAN";
+      PaymentBankName = state.BankName ?? "";
+      PaymentAccountNumber = state.AccountNumber ?? "";
+      PaymentAccountName = state.AccountName ?? "";
+      PaymentTransferContent = state.TransferContent ?? "";
       PaymentStatusText = !string.IsNullOrWhiteSpace(state.StatusText) ? state.StatusText : (state.IsCompleted ? "Thanh toán thành công! ✅" : "Đang chờ thanh toán...");
       IsPaymentCompleted = state.IsCompleted;
 
@@ -253,13 +256,9 @@ public sealed partial class CfdLiveCartViewModel : ObservableObject,
       // Sinh mã QR nội bộ nhanh chóng nếu có payload
       if (!string.IsNullOrWhiteSpace(state.QrDataUrl))
       {
-        PaymentQrImage = GenerateQrBitmap(state.QrDataUrl, 260);
-      }
-      else if (ShowSingleVietQr || (IsSplitPayment && ActiveSplitQrMethod == "VietQR"))
-      {
-        var amt = IsSplitPayment && SplitQrAmount > 0 ? (long)SplitQrAmount : (long)PaymentGrandTotal;
-        var qrPayload = $"https://img.vietqr.io/image/{PaymentBankName}-{PaymentAccountNumber}-compact2.png?amount={amt}&addInfo={PaymentTransferContent}&accountName={Uri.EscapeDataString(PaymentAccountName ?? string.Empty)}";
-        PaymentQrImage = GenerateQrBitmap(qrPayload, 260);
+        PaymentQrImage = state.QrDataUrl.StartsWith("data:image/png;base64,", StringComparison.Ordinal)
+            ? POS.WinUI.ViewModels.Cashier.PosCashierMainViewModel.ReadSePayImage(state.QrDataUrl)
+            : GenerateQrBitmap(state.QrDataUrl, 260);
       }
       else if (ShowSingleMoMo || (IsSplitPayment && ActiveSplitQrMethod == "MoMo"))
       {
@@ -275,9 +274,9 @@ public sealed partial class CfdLiveCartViewModel : ObservableObject,
       NotifyPaymentMethodChanged();
     }
 
-    if (Application.Current?.Dispatcher?.CheckAccess() == false)
+    if (!_dispatcher.CheckAccess())
     {
-      Application.Current.Dispatcher.Invoke(Update);
+      _dispatcher.Invoke(Update);
     }
     else
     {
@@ -380,19 +379,19 @@ public sealed partial class CfdLiveCartViewModel : ObservableObject,
 
   private void NotifyPaymentMethodChanged()
   {
-    OnPropertyChanged(nameof(IsVietQr));
+    OnPropertyChanged(nameof(IsSePay));
     OnPropertyChanged(nameof(IsMoMo));
     OnPropertyChanged(nameof(IsCash));
     OnPropertyChanged(nameof(IsCard));
     OnPropertyChanged(nameof(IsPoints));
     OnPropertyChanged(nameof(IsSplitPayment));
-    OnPropertyChanged(nameof(ShowSingleVietQr));
+    OnPropertyChanged(nameof(ShowSingleSePay));
     OnPropertyChanged(nameof(ShowSingleMoMo));
     OnPropertyChanged(nameof(ShowSingleCash));
     OnPropertyChanged(nameof(ShowSingleCard));
     OnPropertyChanged(nameof(ShowSplitPayment));
     OnPropertyChanged(nameof(HasSplitQr));
-    OnPropertyChanged(nameof(IsSplitVietQr));
+    OnPropertyChanged(nameof(IsSplitSePay));
     OnPropertyChanged(nameof(IsSplitMoMo));
     OnPropertyChanged(nameof(HasSplitCash));
     OnPropertyChanged(nameof(HasPointsDiscount));

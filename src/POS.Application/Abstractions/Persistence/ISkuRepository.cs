@@ -4,9 +4,11 @@ namespace POS.Application.Abstractions.Persistence;
 
 public interface ISkuRepository
 {
+    Task<Sku?> GetByIdAsync(Guid id, CancellationToken cancellationToken = default);
     Task<Sku?> GetByIdWithProductAsync(Guid id, CancellationToken cancellationToken = default);
     Task<Sku?> GetByBarcodeWithProductAsync(string barcode, Guid storeId, CancellationToken cancellationToken = default);
     Task<IReadOnlyList<Sku>> GetByIdsWithProductAsync(IEnumerable<Guid> ids, CancellationToken cancellationToken = default);
+    Task<IReadOnlyList<Sku>> GetByStoreIdAsync(Guid storeId, CancellationToken cancellationToken = default);
 
     /// <summary>
     /// Batch pre-fetch: nạp tất cả SKU theo danh sách SkuCode trong 1 query duy nhất.
@@ -26,6 +28,11 @@ public interface ISkuRepository
         Guid storeId,
         CancellationToken cancellationToken = default);
 
+    Task<Dictionary<string, Sku>> GetByBarcodesAsync(
+        IEnumerable<string> barcodes,
+        Guid storeId,
+        CancellationToken cancellationToken = default);
+
     Task<bool> IsSkuCodeUniqueAsync(string skuCode, Guid storeId, Guid? excludeId = null, CancellationToken cancellationToken = default);
     Task<bool> IsBarcodeUniqueAsync(string barcode, Guid storeId, Guid? excludeId = null, CancellationToken cancellationToken = default);
     Task AddAsync(Sku sku, CancellationToken cancellationToken = default);
@@ -40,5 +47,6 @@ public interface ISkuRepository
         string? search,
         int pageNumber,
         int pageSize,
-        CancellationToken cancellationToken = default);
+        CancellationToken cancellationToken = default,
+        bool matchVietnameseWithoutAccents = false);
 }

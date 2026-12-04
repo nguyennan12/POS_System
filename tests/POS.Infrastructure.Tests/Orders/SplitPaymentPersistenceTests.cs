@@ -139,9 +139,9 @@ public class SplitPaymentPersistenceTests
         Assert.Equal(2, invoices.Count);
         var date = TimeZoneInfo.ConvertTime(DateTimeOffset.UtcNow,
             TimeZoneInfo.FindSystemTimeZoneById(store.Timezone)).ToString("yyyyMMdd");
-        Assert.Equal($"HD-{store.Code}-{date}-000001", invoices[0].InvoiceNo);
-        Assert.Equal($"HD-{store.Code}-{date}-000002", invoices[1].InvoiceNo);
-        Assert.Equal(store.Id.ToString("N").ToUpperInvariant(), store.Code);
+        Assert.Equal($"HD-CH01-{date}-000001", invoices[0].InvoiceNo);
+        Assert.Equal($"HD-CH01-{date}-000002", invoices[1].InvoiceNo);
+        Assert.Equal("CH01", store.Code);
         Assert.Equal(2, (await verify.InvoiceSequences.SingleAsync()).LastValue);
     }
 
@@ -515,6 +515,19 @@ public class SplitPaymentPersistenceTests
             int pageSize,
             CancellationToken cancellationToken = default) =>
             inner.GetPagedAsync(storeId, shiftId, status, from, to, pageNumber, pageSize, cancellationToken);
+        public Task<(IReadOnlyList<POS.Application.UseCases.Orders.DTOs.OrderSummaryDto> Items, int TotalCount)> GetPagedByScopeAsync(
+            Guid storeId,
+            Guid? createdByEmployeeId,
+            OrderStatus? status,
+            DateTimeOffset? from,
+            DateTimeOffset? to,
+            int pageNumber,
+            int pageSize,
+            CancellationToken cancellationToken = default,
+            Guid? customerId = null,
+            string? orderCode = null) =>
+            inner.GetPagedByScopeAsync(storeId, createdByEmployeeId, status, from, to, pageNumber, pageSize,
+                cancellationToken, customerId, orderCode);
         public Task AddAsync(Order order, CancellationToken cancellationToken = default) => inner.AddAsync(order, cancellationToken);
         public Task AddPaymentsAsync(IEnumerable<Payment> payments, CancellationToken cancellationToken = default) => inner.AddPaymentsAsync(payments, cancellationToken);
         public void Update(Order order) => inner.Update(order);
@@ -543,16 +556,17 @@ public class SplitPaymentPersistenceTests
             {
                 await using var db = fixture.Db();
                 await db.Database.ExecuteSqlRawAsync(db.Database.GenerateCreateScript());
-                var store = new Store("Payment store");
+                var store = new Store("Payment store", code: "CH01");
                 var role = new Role(RoleNames.Cashier, true);
                 var employee = new Employee("Cashier", "payment_cashier", "unused", "unused", role.Id, storeId: store.Id);
                 employee.setPinLookUpHash(new string('a', 64));
                 fixture.employeeId = employee.Id;
-                var shift = Shift.Open(store.Id, employee.Id, 0, null);
+                var register = new PosRegister(store.Id, "Payment test terminal", "PAY-01");
+                var shift = Shift.Open(store.Id, register.Id, employee.Id, 0, null);
                 var category = Category.Create(store.Id, "Category");
                 var product = new Product(store.Id, category.Id, "Product", "piece");
                 var sku = new Sku(product.Id, store.Id, "PAY-SKU", "123456789", 100, 50, 0, true) { Product = product };
-                var tier = new MemberTier(MemberTierName.Normal, 0, 0, 0);
+                var tier = new MemberTier(MemberTierName.Normal, 0, 0, 0, pointRedemptionRate: 1);
                 var customer = new Customer("Customer", "0123456789", tier.Id);
                 var order = Order.CreateDraft(store.Id, shift.Id, employee.Id, customer.Id);
                 var second = Order.CreateDraft(store.Id, shift.Id, employee.Id, customer.Id);
@@ -564,7 +578,7 @@ public class SplitPaymentPersistenceTests
                 }
                 fixture.OrderId = order.Id;
                 fixture.SecondOrderId = second.Id;
-                db.AddRange(store, role, employee, shift, category, product, sku, tier, customer,
+                db.AddRange(store, role, employee, register, shift, category, product, sku, tier, customer,
                     new LoyaltyAccount(customer.Id, 200), new StockEntry(store.Id, sku.Id, 10), order, second);
                 await db.SaveChangesAsync();
                 return fixture;
@@ -584,7 +598,7 @@ public class SplitPaymentPersistenceTests
             var vouchers = new VoucherRepository(db);
             var strategies = new PaymentStrategyFactory([
                 new CashPaymentStrategy(), new CardPaymentStrategy(), new MoMoPaymentStrategy(),
-                new VietQrPaymentStrategy(), new PointsPaymentStrategy(customers)]);
+                new SePayPaymentStrategy(), new PointsPaymentStrategy(customers)]);
             var services = new ServiceCollection();
             services.AddLogging();
             services.AddApplication();
@@ -594,6 +608,7 @@ public class SplitPaymentPersistenceTests
             services.AddSingleton<IShiftRepository>(new ShiftRepository(db));
             services.AddSingleton<IEmployeeRepository>(new EmployeeRepository(db));
             services.AddSingleton<ICustomerRepository>(customers);
+            services.AddSingleton<IMemberTierRepository>(new MemberTierRepository(db));
             services.AddSingleton<IStockEntryRepository>(new StockEntryRepository(db));
             services.AddSingleton<IVoucherRepository>(vouchers);
             services.AddSingleton<IStockTransactionRepository>(new StockTransactionRepository(db));

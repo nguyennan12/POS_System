@@ -45,7 +45,6 @@ public class PaymentHubIntegrationTests(ITestOutputHelper output)
     [Theory]
     [InlineData(PaymentMethod.MoMo, true, HttpTransportType.LongPolling)]
     [InlineData(PaymentMethod.MoMo, false, HttpTransportType.WebSockets)]
-    [InlineData(PaymentMethod.VietQR, true, HttpTransportType.WebSockets)]
     public async Task SignedWebhook_CommitsThenDeliversContractToRealClient(PaymentMethod method, bool success, HttpTransportType transport)
     {
         await using var f = new PaymentApplicationFactory(method);
@@ -273,14 +272,7 @@ public class PaymentHubIntegrationTests(ITestOutputHelper output)
                 dto = dto with { Signature = PaymentHmac.Sign(gatewaySecret, MomoWebhookSignatureVerifier.SigningData("test-access", dto)) };
                 return client.PostAsJsonAsync("/api/v1/payments/webhook/momo", dto);
             }
-            var vietqr = new VietQrWebhookRequest("Bank", "2026-10-22", "123", null, 100,
-                Payment.MerchantReference!, "in", null, 123456, null);
-            var bytes = JsonSerializer.SerializeToUtf8Bytes(vietqr, new JsonSerializerOptions(JsonSerializerDefaults.Web));
-            var request = new HttpRequestMessage(HttpMethod.Post, "/api/v1/payments/webhook/vietqr")
-            { Content = new ByteArrayContent(bytes) };
-            request.Content.Headers.ContentType = new("application/json");
-            request.Headers.Add("X-VietQR-Signature", Convert.ToHexStringLower(HMACSHA256.HashData(Encoding.UTF8.GetBytes(gatewaySecret), bytes)));
-            return SendAndDispose(client, request);
+            throw new NotSupportedException("Bank transfer inbox requires PostgreSQL tests.");
         }
 
         private static async Task<HttpResponseMessage> SendAndDispose(HttpClient client, HttpRequestMessage request)
@@ -297,8 +289,7 @@ public class PaymentHubIntegrationTests(ITestOutputHelper output)
                 ["ConnectionStrings:Default"] = "Host=localhost;Database=unused;Username=unused;Password=unused",
                 ["Redis:ConnectionString"] = "localhost:6379", ["Serilog:LokiUrl"] = "",
                 ["Payments:MoMo:PartnerCode"] = "test-partner", ["Payments:MoMo:AccessKey"] = "test-access",
-                ["Payments:MoMo:SecretKey"] = gatewaySecret,
-                ["Payments:VietQR:AccountNo"] = "123", ["Payments:VietQR:WebhookSecret"] = gatewaySecret
+                ["Payments:MoMo:SecretKey"] = gatewaySecret
             };
             for (var index = 0; index < allowedOrigins.Length; index++) config[$"PaymentHub:AllowedOrigins:{index}"] = allowedOrigins[index];
             builder.ConfigureHostConfiguration(configuration => configuration.AddInMemoryCollection(config));

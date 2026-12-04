@@ -33,6 +33,13 @@ public class PaymentsController(ISender mediator) : ControllerBase
         return Ok(ApiResponse<PaymentStatusResponse>.Ok(result.Value!.ToResponse()));
     }
 
+    [HttpPost("{id:guid}/cancel")]
+    public async Task<IActionResult> CancelBankPayment(Guid id, CancellationToken ct)
+    {
+        var result = await mediator.Send(new POS.Application.UseCases.Payments.Commands.CancelBankPayment.CancelBankPaymentCommand(id), ct);
+        return result.IsFailure ? this.ToActionResult(result) : Ok(ApiResponse<PaymentStatusResponse>.Ok(result.Value!.ToResponse()));
+    }
+
     [AllowAnonymous]
     [PaymentWebhook]
     [RequestSizeLimit(64 * 1024)]
@@ -48,13 +55,13 @@ public class PaymentsController(ISender mediator) : ControllerBase
     [AllowAnonymous]
     [PaymentWebhook]
     [RequestSizeLimit(64 * 1024)]
-    [HttpPost("webhook/vietqr")]
-    public async Task<IActionResult> VietQrWebhook([FromBody] VietQrWebhookRequest request, CancellationToken cancellationToken)
+    [HttpPost("webhook/sepay")]
+    public async Task<IActionResult> SePayWebhook([FromBody] SePayWebhookRequest request, CancellationToken cancellationToken)
     {
         var rawBody = HttpContext.Items[PaymentWebhookAttribute.RawBodyKey] as byte[] ?? [];
-        var signature = Request.Headers["X-VietQR-Signature"].ToString();
-        var result = await mediator.Send(request.ToCommand(rawBody, signature), cancellationToken);
-        return result.IsSuccess ? Ok(new VietQrWebhookResponse(true, "OK"))
-            : BadRequest(new VietQrWebhookResponse(false, "Không thể xác nhận thanh toán."));
+        var signature = Request.Headers["X-SePay-Signature"].ToString();
+        var result = await mediator.Send(request.ToCommand(rawBody, signature, Request.Headers["X-SePay-Timestamp"].ToString()), cancellationToken);
+        return result.IsSuccess ? Ok(new { success = true })
+            : BadRequest(new SePayWebhookResponse(false, "Không thể xác nhận thanh toán."));
     }
 }

@@ -85,7 +85,7 @@ public class PaymentConfiguration : IEntityTypeConfiguration<Payment>
         builder.HasIndex(p => p.OrderId);
         builder.HasIndex(p => new { p.Method, p.TransactionRef }).IsUnique();
         builder.HasOne(p => p.Order).WithMany(o => o.Payments).HasForeignKey(p => p.OrderId).OnDelete(DeleteBehavior.Restrict);
-        builder.HasTableCheckConstraint("ck_payments_method", "method IN ('Cash','MoMo','VietQR','Card','Points')");
+        builder.HasTableCheckConstraint("ck_payments_method", "method IN ('Cash','MoMo','VietQR','BankTransfer','Card','Points')");
         builder.HasTableCheckConstraint("ck_payments_amount", "amount > 0");
         builder.HasTableCheckConstraint("ck_payments_change_amount", "change_amount IS NULL OR change_amount >= 0");
         builder.HasTableCheckConstraint("ck_payments_status", "status IN ('Pending','Success','Failed','Timeout')");

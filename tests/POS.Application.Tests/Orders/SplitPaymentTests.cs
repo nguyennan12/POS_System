@@ -106,7 +106,7 @@ public partial class CheckoutAndCancelOrderTests
 
     [Theory]
     [InlineData("MoMo")]
-    [InlineData("VietQR")]
+
     [InlineData("Card")]
     [InlineData("Points")]
     public async Task Split_ShouldRejectNonCashAboveRemaining(string method)

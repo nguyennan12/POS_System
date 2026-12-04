@@ -48,6 +48,12 @@ public class Invoice : BaseEntity
     public Order Order { get; private set; } = default!;
 
     public string InvoiceNo { get; private set; } = default!;
+
+    public void UpdateInvoiceNo(string invoiceNo)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(invoiceNo);
+        InvoiceNo = invoiceNo;
+    }
     public string? BuyerName { get; private set; }
     public string? BuyerTaxCode { get; private set; }
     public string? BuyerAddress { get; private set; }

@@ -59,6 +59,7 @@ public partial class PosCashierMainViewModel
     private void SelectPaymentMethod(string method)
     {
         if (string.IsNullOrWhiteSpace(method)) return;
+        if (_sePayOrderId.HasValue) { ShowWarning("Đơn đã gửi ngân hàng. Hãy kiểm tra trạng thái trước khi đổi phương thức."); return; }
 
         if (IsSplitPayment)
         {
@@ -83,7 +84,7 @@ public partial class PosCashierMainViewModel
     {
         switch (method)
         {
-            case "VietQR":
+            case "BankTransfer":
                 SelectedPaymentMethodTitle = "VietQR Banking";
                 SelectedPaymentMethodDescription = "Quét mã QR chuyển khoản tự động qua ngân hàng";
                 break;
@@ -109,8 +110,7 @@ public partial class PosCashierMainViewModel
     {
         switch (method)
         {
-            case "VietQR":
-                VietQrStatus = "Đang chờ khách quét mã...";
+            case "BankTransfer":
                 GenerateDynamicQrs();
                 break;
             case "MoMo":
@@ -232,7 +232,7 @@ public partial class PosCashierMainViewModel
                 TenderedCashInput = GrandTotal.ToString("N0", CultureInfo.InvariantCulture);
                 ChangeAmount = 0;
             }
-            else if (SelectedPaymentMethod == "VietQR" || SelectedPaymentMethod == "MoMo")
+            else if (SelectedPaymentMethod == "BankTransfer" || SelectedPaymentMethod == "MoMo")
             {
                 GenerateDynamicQrs();
             }

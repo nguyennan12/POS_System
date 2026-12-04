@@ -83,7 +83,7 @@
 
         <!-- Suggestion Pill -->
         <Border Background="#2EFFFFFF" BorderBrush="#66FFFFFF" BorderThickness="1" CornerRadius="12" Padding="16,7" HorizontalAlignment="Center">
-            <TextBlock Text="Quý khách vui lòng chọn VietQR, Ví MoMo hoặc Tiền mặt" FontSize="11" FontWeight="Bold" Foreground="White" VerticalAlignment="Center" HorizontalAlignment="Center"/>
+            <TextBlock Text="Quý khách vui lòng chọn BankTransfer, Ví MoMo hoặc Tiền mặt" FontSize="11" FontWeight="Bold" Foreground="White" VerticalAlignment="Center" HorizontalAlignment="Center"/>
         </Border>
     </StackPanel>
 </UserControl>

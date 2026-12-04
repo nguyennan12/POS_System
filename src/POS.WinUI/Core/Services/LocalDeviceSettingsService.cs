@@ -10,19 +10,22 @@ public class DeviceSettingsData
     public string? StoreName { get; set; }
     public string? RegisterId { get; set; }
     public string? RegisterName { get; set; }
+    public Guid? PendingBankOrderId { get; set; }
+    public string? PendingBankEmployeeId { get; set; }
     public DateTime? LastUpdated { get; set; }
 }
 
 public sealed class LocalDeviceSettingsService
 {
+    internal static string AppDataDirectory => Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "OraPOS");
+
     private readonly string _settingsFilePath;
     private DeviceSettingsData _settings = new();
 
     public LocalDeviceSettingsService()
     {
-        var appDataDir = Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-            "OraPOS");
+        var appDataDir = AppDataDirectory;
 
         if (!Directory.Exists(appDataDir))
         {
@@ -55,6 +58,14 @@ public sealed class LocalDeviceSettingsService
         _settings.RegisterName = registerName;
         _settings.LastUpdated = DateTime.UtcNow;
 
+        PersistSettings();
+    }
+
+    public Guid? GetPendingBankOrder(string? employeeId) => _settings.PendingBankEmployeeId == employeeId ? _settings.PendingBankOrderId : null;
+    public void SavePendingBankOrder(Guid? orderId, string? employeeId)
+    {
+        _settings.PendingBankOrderId = orderId;
+        _settings.PendingBankEmployeeId = employeeId;
         PersistSettings();
     }
 

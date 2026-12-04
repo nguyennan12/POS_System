@@ -551,7 +551,7 @@ OrderDiscounts
 Payments
   id                    UNIQUEIDENTIFIER PRIMARY KEY DEFAULT NEWID()
   order_id              UNIQUEIDENTIFIER NOT NULL REFERENCES Orders(id) ON DELETE NO ACTION
-  method                VARCHAR(20) NOT NULL CHECK (method IN ('Cash','MoMo','VietQR','Card','Points'))
+  method                VARCHAR(20) NOT NULL CHECK (method IN ('Cash','MoMo','VietQR','BankTransfer','Card','Points'))
   amount                DECIMAL(18,2) NOT NULL CHECK (amount > 0)
   change_amount         DECIMAL(18,2) NULL CHECK (change_amount >= 0)
   transaction_ref       VARCHAR(100)

@@ -18,6 +18,6 @@ public sealed class QuestPdfInvoiceRenderer(IOptions<ReceiptOptions> options) : 
             return bytes;
         }
         catch (Exception ex) when (ex is not OperationCanceledException and not OutOfMemoryException)
-        { throw new ReceiptRenderingException(); }
+        { throw new ReceiptRenderingException(ex); }
     }
 }

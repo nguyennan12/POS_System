@@ -39,10 +39,17 @@ public sealed class MomoWebhookSignatureVerifier(IOptions<MomoOptions> options) 
         && PaymentHmac.Verify(options.Value.SecretKey, Encoding.UTF8.GetBytes(SigningData(options.Value.AccessKey, p)), p.Signature);
 }
 
-// Explicit temporary integration scheme; replace this verifier for the selected bank/provider.
-public sealed class VietQrWebhookSignatureVerifier(IOptions<VietQrOptions> options) : IWebhookSignatureVerifier
+// https://developer.sepay.vn/vi/sepay-webhooks/xac-thuc
+public sealed class SePayWebhookSignatureVerifier(IOptions<SePayOptions> options, TimeProvider clock) : IWebhookSignatureVerifier
 {
-    public PaymentMethod Method => PaymentMethod.VietQR;
-    public bool Verify(WebhookEnvelopeDto webhook) => webhook.RawBody is { Length: > 0 } body
-        && PaymentHmac.Verify(options.Value.WebhookSecret, body, webhook.Signature);
+    public PaymentMethod Method => PaymentMethod.BankTransfer;
+    public bool Verify(WebhookEnvelopeDto webhook)
+    {
+        if (!options.Value.IsConfigured || webhook.RawBody is not { Length: > 0 } body
+            || webhook.Signature is not { } signature || !signature.StartsWith("sha256=", StringComparison.Ordinal)
+            || !long.TryParse(webhook.Timestamp, NumberStyles.None, CultureInfo.InvariantCulture, out var timestamp)
+            || Math.Abs((decimal)clock.GetUtcNow().ToUnixTimeSeconds() - timestamp) > 300) return false;
+        var prefix = Encoding.UTF8.GetBytes(webhook.Timestamp + ".");
+        return PaymentHmac.Verify(options.Value.WebhookSecret, [.. prefix, .. body], signature[7..]);
+    }
 }
