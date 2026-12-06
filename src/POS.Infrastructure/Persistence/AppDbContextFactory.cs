@@ -8,8 +8,10 @@ public class AppDbContextFactory : IDesignTimeDbContextFactory<AppDbContext>
     public AppDbContext CreateDbContext(string[] args)
     {
         var optionsBuilder = new DbContextOptionsBuilder<AppDbContext>();
+        var connectionString = Environment.GetEnvironmentVariable("ConnectionStrings__Default")
+            ?? throw new InvalidOperationException("Set ConnectionStrings__Default before running EF Core tools.");
         optionsBuilder.UseNpgsql(
-            "Host=localhost;Port=5432;Database=pos_db;Username=pos_user;Password=pos_password",
+            connectionString,
             npgsql => npgsql.MigrationsAssembly(typeof(AppDbContext).Assembly.FullName));
 
         return new AppDbContext(optionsBuilder.Options);

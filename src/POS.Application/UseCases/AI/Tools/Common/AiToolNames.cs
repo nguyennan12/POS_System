@@ -31,4 +31,6 @@ public static class AiToolNames
     public const string ListActivePromotions = "list_active_promotions";
     public const string GetProductPromotions = "get_product_promotions";
     public const string PreviewOrderPromotions = "preview_order_promotions";
+    public const string GetProductLocations = "get_product_locations";
+    public const string PreviewPickingRoute = "preview_picking_route";
 }

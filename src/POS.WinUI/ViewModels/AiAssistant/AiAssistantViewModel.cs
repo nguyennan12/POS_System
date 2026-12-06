@@ -10,6 +10,11 @@ using POS.WinUI.Core.ApiClients;
 using POS.WinUI.Core.Services;
 using POS.WinUI.ViewModels.Common;
 using Wpf.Ui.Controls;
+using Microsoft.Extensions.DependencyInjection;
+using POS.Contracts.V1.AI;
+using POS.WinUI.ViewModels.Cashier;
+using POS.WinUI.ViewModels.Shell;
+using POS.WinUI.Views.Cashier;
 
 namespace POS.WinUI.ViewModels.AiAssistant;
 
@@ -21,6 +26,8 @@ public sealed partial class AiAssistantViewModel : ManagementTabViewModelBase
     private AiChatScope? _scope;
     private CancellationTokenSource? _request;
     private DateTimeOffset? _retryAt;
+    private readonly IServiceProvider? _services;
+    public ObservableCollection<AiOrderProposalViewModel> OrderProposals { get; } = new();
 
     public override string TabId => "AiAssistant";
     public override string Title => Loc["ai.title"];
@@ -43,10 +50,11 @@ public sealed partial class AiAssistantViewModel : ManagementTabViewModelBase
 
     public bool CanSend => !IsSending && !string.IsNullOrWhiteSpace(MessageDraft);
 
-    public AiAssistantViewModel(AiAssistantApiClient apiClient, SessionService sessionService, AiChatHistoryStore historyStore)
+    public AiAssistantViewModel(AiAssistantApiClient apiClient, SessionService sessionService, AiChatHistoryStore historyStore, IServiceProvider? services = null)
         : base(sessionService)
     {
         _apiClient = apiClient;
+        _services = services;
         _historyStore = historyStore;
         SessionService.SessionChanged += RestoreConversation;
         RestoreConversation();
@@ -71,7 +79,7 @@ public sealed partial class AiAssistantViewModel : ManagementTabViewModelBase
         var history = _history.Exchanges
             .Where(item => item.Reply is not null)
             .SelectMany(item => new[] { CreateTurn("user", item.Prompt), CreateTurn("assistant", item.Reply!) })
-            .Skip(_history.SummarizedHistoryCount)
+            .TakeLast(6)
             .ToArray();
 
         MessageDraft = string.Empty;
@@ -85,21 +93,14 @@ public sealed partial class AiAssistantViewModel : ManagementTabViewModelBase
 
         try
         {
-            var response = await _apiClient.AskAsync(new AskAiRequest(exchange.Prompt, history, _history.Summary), request.Token);
+            var response = await _apiClient.AskAsync(new AskAiRequest(exchange.Prompt, history), request.Token);
             if (_request != request)
                 return;
 
-            var completed = exchange with { Reply = response.Reply, RepliedAt = response.CreatedAt };
+            var completed = exchange with { Reply = response.Reply, RepliedAt = response.CreatedAt, OrderProposal = response.OrderProposal };
+            if (response.OrderProposal is { } proposal) AddOrderProposal(proposal);
             _history.Exchanges[^1] = completed;
-            if (response.SummarizedHistoryCount >= 0 && response.SummarizedHistoryCount <= history.Length &&
-                (response.SummarizedHistoryCount == 0 || !string.IsNullOrWhiteSpace(response.Summary)))
-            {
-                _history = _history with
-                {
-                    Summary = response.Summary ?? _history.Summary,
-                    SummarizedHistoryCount = _history.SummarizedHistoryCount + response.SummarizedHistoryCount
-                };
-            }
+            _history = _history with { Summary = null, SummarizedHistoryCount = 0 };
             AddReplyMessage(completed);
             PersistConversation();
         }
@@ -128,7 +129,7 @@ public sealed partial class AiAssistantViewModel : ManagementTabViewModelBase
 
     private static AiChatTurnRequest CreateTurn(string role, string content)
     {
-        const int apiMessageLimit = 4000;
+        const int apiMessageLimit = 1200;
         if (content.Length <= apiMessageLimit)
             return new(role, content);
 
@@ -139,6 +140,7 @@ public sealed partial class AiAssistantViewModel : ManagementTabViewModelBase
     [RelayCommand]
     private void ClearConversation()
     {
+        ClearOrderProposals();
         CancelRequest();
         _history = AiChatHistory.Empty();
         Messages.Clear();
@@ -189,6 +191,7 @@ public sealed partial class AiAssistantViewModel : ManagementTabViewModelBase
 
     private void RestoreConversation()
     {
+        ClearOrderProposals();
         CancelRequest();
         _retryAt = null;
         _scope = GetScope();
@@ -207,6 +210,7 @@ public sealed partial class AiAssistantViewModel : ManagementTabViewModelBase
             _history = _historyStore.Load(scope);
             foreach (var exchange in _history.Exchanges)
             {
+                if (exchange.OrderProposal is { } proposal) AddOrderProposal(proposal);
                 AddUserMessage(exchange);
                 if (exchange.Reply is not null)
                     AddReplyMessage(exchange);
@@ -226,6 +230,36 @@ public sealed partial class AiAssistantViewModel : ManagementTabViewModelBase
         _request = null;
         previous?.Cancel();
         IsSending = false;
+    }
+
+    private void ClearOrderProposals()
+    {
+        foreach (var card in OrderProposals) card.Invalidate();
+        OrderProposals.Clear();
+    }
+    private void AddOrderProposal(AiOrderProposalResponse proposal)
+    {
+        if (_services is null) return;
+        PosCashierMainViewModel? ActiveCashier() =>
+            (_services.GetRequiredService<MainWindowViewModel>().CurrentView as PosCashierMainView)?.DataContext as PosCashierMainViewModel;
+        AiOrderProposalViewModel? card = null;
+        card = new AiOrderProposalViewModel(proposal,
+            _services.GetRequiredService<AiOrderProposalApiClient>(),
+            () => ActiveCashier() is not { } cashier ||
+                (!cashier.IsProcessingCheckout && !cashier.IsPaymentModalOpen && !cashier.HasSavedSePayOrder &&
+                 (cashier.CartItems.Count == 0 || cashier.CurrentDraftOrderId == card?.Proposal.CommittedOrderId)),
+            order =>
+            {
+                var cashier = ActiveCashier();
+                if (cashier is null)
+                {
+                    _services.GetRequiredService<INavigationService>().NavigateTo<PosCashierMainView>();
+                    cashier = ActiveCashier() ?? throw new InvalidOperationException("Không thể mở màn hình bán hàng.");
+                }
+                cashier.LoadDraftOrder(order);
+                IsChatOpen = false;
+            });
+        OrderProposals.Add(card);
     }
 
     private void PersistConversation()
@@ -261,7 +295,9 @@ public sealed partial class AiAssistantViewModel : ManagementTabViewModelBase
 
     private void AddReplyMessage(AiChatExchange exchange) =>
         Messages.Add(new AiChatMessageItem(exchange.Reply!, false,
-            TimeLabel(exchange.RepliedAt ?? exchange.SentAt), ExchangeId: exchange.Id));
+            TimeLabel(exchange.RepliedAt ?? exchange.SentAt), ExchangeId: exchange.Id,
+            OrderProposal: exchange.OrderProposal is { } proposal
+                ? OrderProposals.FirstOrDefault(card => card.Proposal.Id == proposal.Id) : null));
 
     private static string TimeLabel(DateTimeOffset timestamp) => timestamp.ToLocalTime().ToString("HH:mm");
 
@@ -304,6 +340,7 @@ public sealed partial class AiAssistantViewModel : ManagementTabViewModelBase
 
     public override void Dispose()
     {
+        ClearOrderProposals();
         SessionService.SessionChanged -= RestoreConversation;
         CancelRequest();
         base.Dispose();

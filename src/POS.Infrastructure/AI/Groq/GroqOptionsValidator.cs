@@ -18,10 +18,12 @@ public sealed class GroqOptionsValidator : IValidateOptions<GroqOptions>
             errors.Add("Groq:TimeoutSeconds phải nằm trong khoảng 5–120.");
         if (options.MaxCompletionTokens is < 128 or > 8192)
             errors.Add("Groq:MaxCompletionTokens phải nằm trong khoảng 128–8192.");
+        if (options.ReasoningEffort is not ("low" or "medium" or "high"))
+            errors.Add("Groq:ReasoningEffort phải là low, medium hoặc high.");
         if (options.Temperature is < 0 or > 1)
             errors.Add("Groq:Temperature phải nằm trong khoảng 0–1.");
-        if (options.MaxHistoryMessages is < 1 or > 20)
-            errors.Add("Groq:MaxHistoryMessages phải nằm trong khoảng 1–20.");
+        if (options.MaxHistoryMessages is not (4 or 6))
+            errors.Add("Groq:MaxHistoryMessages phải là 4 hoặc 6 tin nhắn.");
 
         if (options.Enabled)
         {

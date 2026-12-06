@@ -24,8 +24,15 @@ public partial class AiAssistantView : UserControl
             // Unit test or designer environment without initialized host
         }
         DataContextChanged += OnDataContextChanged;
-        Loaded += (_, _) => SubscribeToMessages();
+        Loaded += (_, _) => { ResizeChatPanel(); SubscribeToMessages(); };
+        SizeChanged += (_, _) => ResizeChatPanel();
         Unloaded += (_, _) => UnsubscribeFromMessages();
+    }
+
+    private void ResizeChatPanel()
+    {
+        ChatPanel.Width = Math.Clamp(ActualWidth - 36, 0, 560);
+        ChatPanel.Height = Math.Clamp(ActualHeight - 140, 0, 700);
     }
 
     private void OnDataContextChanged(object sender, DependencyPropertyChangedEventArgs e)

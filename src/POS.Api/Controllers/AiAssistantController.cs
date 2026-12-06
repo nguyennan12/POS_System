@@ -69,7 +69,7 @@ public sealed class AiAssistantController(
 
             var reply = result.Value!;
             return Ok(ApiResponse<AskAiResponse>.Ok(
-                new AskAiResponse(reply.Reply, DateTimeOffset.UtcNow, reply.Summary, reply.SummarizedHistoryCount)));
+                new AskAiResponse(reply.Reply, DateTimeOffset.UtcNow, reply.Summary, reply.SummarizedHistoryCount, reply.OrderProposal)));
         }
         catch (AiModelException exception)
         {

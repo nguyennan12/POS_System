@@ -29,7 +29,7 @@ public sealed partial class CfdLiveCartViewModel : ObservableObject,
   [ObservableProperty] private string _statusText = "Đang xử lý đơn hàng";
 
   // ════════════════════ CART STATE ════════════════════
-  [ObservableProperty] private int _totalItems;
+  [ObservableProperty] private decimal _totalItems;
   [ObservableProperty] private decimal _subTotal;
   [ObservableProperty] private decimal _discountAmount;
   [ObservableProperty] private decimal _voucherDiscount;

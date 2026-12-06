@@ -1,5 +1,7 @@
 using System.Text;
 using System.Text.RegularExpressions;
+using System.Globalization;
+using NpgsqlTypes;
 using Microsoft.EntityFrameworkCore;
 using POS.Application.Abstractions.Persistence;
 using POS.Domain.Products;
@@ -156,7 +158,8 @@ public class SkuRepository(AppDbContext dbContext) : ISkuRepository
                         product.CategoryId,
                         CategoryName = category != null ? category.Name : string.Empty,
                         product.ImageUrl,
-                        product.Brand
+                        product.Brand,
+                        SearchVector = EF.Property<NpgsqlTsVector>(product, "SearchVector")
                     };
 
         if (categoryId.HasValue)
@@ -186,16 +189,41 @@ public class SkuRepository(AppDbContext dbContext) : ISkuRepository
             }
         }
 
+        string? fullTextQuery = null;
         if (!string.IsNullOrWhiteSpace(search))
         {
             var s = search.Trim().ToLowerInvariant();
-            if (matchVietnameseWithoutAccents && s.All(character => char.IsAscii(character)))
+            if (matchVietnameseWithoutAccents)
             {
-                var pattern = VietnameseLiteralPattern(s);
-                query = query.Where(x =>
-                    x.SkuCode.ToLower().Contains(s) || x.Barcode.ToLower().Contains(s) ||
-                    Regex.IsMatch(x.Name.ToLower(), pattern) ||
-                    (x.Brand != null && Regex.IsMatch(x.Brand.ToLower(), pattern)));
+                // AI queries describe a product using separate words ("Coca 330ml"),
+                // while catalog names can include punctuation or words between them.
+                // Keep every term, especially sizes, and match across name/brand/code.
+                var normalized = new string(s.Normalize(NormalizationForm.FormD)
+                    .Where(c => CharUnicodeInfo.GetUnicodeCategory(c) != UnicodeCategory.NonSpacingMark)
+                    .Select(c => c == 'đ' ? 'd' : c).ToArray());
+                normalized = Regex.Replace(normalized, @"(?<=\p{L})(?=\p{N})|(?<=\p{N})(?=\p{L})", " ");
+                var terms = Regex.Split(normalized, @"[\s\p{Pd}]+")
+                    .Where(term => term.Length > 0).Distinct().ToArray();
+                if (terms.Length == 0) query = query.Where(x => false);
+                if (terms.Length > 0 && terms.All(term => term.All(char.IsLetterOrDigit)))
+                {
+                    // Prefix words support partial names; size numbers remain exact.
+                    // Only sanitized lexemes become tsquery syntax; input is parameterized.
+                    fullTextQuery = string.Join(" & ", terms.Select(term => term.All(char.IsDigit) ? term : term + ":*"));
+                    query = query.Where(x => x.SearchVector.Matches(EF.Functions.ToTsQuery("simple", fullTextQuery)) ||
+                        x.SkuCode.ToLower().Contains(s) || x.Barcode.ToLower().Contains(s));
+                }
+                else
+                    query = query.Where(x => x.SkuCode.ToLower().Contains(s) || x.Barcode.ToLower().Contains(s));
+                foreach (var term in terms)
+                {
+                    var pattern = VietnameseLiteralPattern(term);
+                    if (term.All(char.IsDigit)) pattern = @"(^|[^0-9])" + pattern + @"([^0-9]|$)";
+                    query = query.Where(x =>
+                        Regex.IsMatch(x.SkuCode.ToLower(), pattern) || Regex.IsMatch(x.Barcode.ToLower(), pattern) ||
+                        Regex.IsMatch(x.Name.ToLower(), pattern) ||
+                        (x.Brand != null && Regex.IsMatch(x.Brand.ToLower(), pattern)));
+                }
             }
             else
             {
@@ -208,9 +236,11 @@ public class SkuRepository(AppDbContext dbContext) : ISkuRepository
 
         var total = await query.CountAsync(cancellationToken);
 
-        var rows = await query
-            .OrderBy(x => x.Name)
-            .ThenBy(x => x.SkuCode)
+        var ordered = fullTextQuery is not null
+            ? query.OrderByDescending(x => x.SearchVector.Rank(EF.Functions.ToTsQuery("simple", fullTextQuery)))
+                .ThenBy(x => x.Name).ThenBy(x => x.SkuCode)
+            : query.OrderBy(x => x.Name).ThenBy(x => x.SkuCode);
+        var rows = await ordered
             .Skip((pageNumber - 1) * pageSize)
             .Take(pageSize)
             .ToListAsync(cancellationToken);

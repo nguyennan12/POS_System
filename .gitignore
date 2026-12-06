@@ -42,6 +42,7 @@ Thumbs.db
 
 # Publish and profiling output
 publish/
+artifacts/
 *.publishsettings
 *.pubxml.user
 *.pdb

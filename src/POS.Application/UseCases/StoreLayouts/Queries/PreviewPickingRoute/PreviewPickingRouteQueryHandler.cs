@@ -30,6 +30,9 @@ public class PreviewPickingRouteQueryHandler : IQueryHandler<PreviewPickingRoute
 
     public async Task<Result<PickingRoutePreviewDto>> Handle(PreviewPickingRouteQuery request, CancellationToken cancellationToken)
     {
+        if (request.Items is null || request.Items.Count is < 1 or > 50 ||
+            request.Items.Any(i => i.SkuId == Guid.Empty || i.Quantity <= 0 || i.Quantity > 1000000 || decimal.Round(i.Quantity, 3) != i.Quantity))
+            return new Error(ErrorType.Validation, "PICKING_INVALID_ITEMS", "Cần 1–50 SKU với số lượng hợp lệ.");
         var storeResult = _storeAccessPolicy.EnforceStoreAccess(request.StoreId);
         if (storeResult.IsFailure) return Result<PickingRoutePreviewDto>.Failure(storeResult.Error);
         var storeId = storeResult.Value;
@@ -52,11 +55,17 @@ public class PreviewPickingRouteQueryHandler : IQueryHandler<PreviewPickingRoute
             }
         }
 
+        if (targetLayout.StoreId != storeId)
+            return StoreLayoutErrors.StoreMismatch;
+
         var candidates = new List<(Guid SkuId, decimal Quantity, string SkuCode, string ProductName, IReadOnlyList<ProductLocationDto> Locations)>();
 
         foreach (var item in request.Items)
         {
             var sku = await _skuRepository.GetByIdAsync(item.SkuId, cancellationToken);
+            if (sku is null || !sku.IsActive || sku.StoreId != storeId || sku.Product is null ||
+                sku.Product.StoreId != storeId || sku.Product.Status != Domain.Products.Enums.ProductStatus.Active)
+                return StoreLayoutErrors.SkuNotInStore;
             var skuCode = sku?.SkuCode ?? "UNKNOWN";
             var productName = sku?.Product?.Name ?? skuCode;
 

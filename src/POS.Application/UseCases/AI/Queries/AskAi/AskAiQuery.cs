@@ -7,6 +7,7 @@ public sealed record AskAiQuery(
     string Message,
     IReadOnlyList<AiConversationTurn> History,
     string? Summary = null,
-    int HistoryMessageLimit = 8) : IQuery<AskAiResult>;
+    int HistoryMessageLimit = 6) : IQuery<AskAiResult>;
 
-public sealed record AskAiResult(string Reply, string? Summary, int SummarizedHistoryCount);
+public sealed record AskAiResult(string Reply, string? Summary, int SummarizedHistoryCount,
+    POS.Contracts.V1.AI.AiOrderProposalResponse? OrderProposal = null);

@@ -20,7 +20,9 @@ Log.Logger = SerilogLokiConfiguration
 
 try
 {
-    var builder = WebApplication.CreateBuilder(args);
+    var migrateOnly = args.Contains("--migrate-only", StringComparer.OrdinalIgnoreCase);
+    var builder = WebApplication.CreateBuilder(args.Where(arg =>
+        !arg.Equals("--migrate-only", StringComparison.OrdinalIgnoreCase)).ToArray());
 
     // ---------- 2. Serilog Host Integration ----------
     var appEnv = builder.Environment.IsDevelopment() ? "dev" : builder.Environment.EnvironmentName.ToLower();
@@ -75,7 +77,9 @@ try
 
     app.MapOpenApiDocumentation();
 
-    app.UseHttpsRedirection();
+    // Render terminates TLS at its edge and forwards HTTP to the container.
+    if (builder.Configuration.GetValue("Hosting:HttpsRedirectionEnabled", true))
+        app.UseHttpsRedirection();
     app.UseMiddleware<PaymentHubOriginMiddleware>();
     app.UseCors();
     app.UseWebSockets();
@@ -91,10 +95,22 @@ try
     app.MapHealthChecks("/health");
     app.MapHealthChecks("/health/db");
 
-    // ---------- 9. Auto-migrate & Seed Data (Dev Only) ----------
+    // A one-shot deployment command applies schema changes without starting the API
+    // or invoking the development seeders.
+    if (migrateOnly)
+    {
+        await app.ApplySchemaMigrationsAsync();
+        return;
+    }
+
+    // ---------- 9. Database initialization ----------
     if (app.Environment.IsDevelopment())
     {
         await app.ApplyMigrationsAsync();
+    }
+    else if (builder.Configuration.GetValue<bool>("Database:MigrateOnStartup"))
+    {
+        await app.ApplySchemaMigrationsAsync();
     }
 
     app.Run();
@@ -102,6 +118,7 @@ try
 catch (Exception ex)
 {
     Log.Fatal(ex, "POS.Api terminated unexpectedly");
+    Environment.ExitCode = 1;
 }
 finally
 {

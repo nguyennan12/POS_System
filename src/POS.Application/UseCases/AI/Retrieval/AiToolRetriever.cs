@@ -7,12 +7,15 @@ namespace POS.Application.UseCases.AI.Retrieval;
 
 public sealed partial class AiToolRetriever(IAiToolRegistry registry, AiGuideRetriever guides)
 {
-    internal const int MaxTools = 8;
+    internal const int MaxTools = 4;
 
     // Phrases are stored in the same unaccented form as normalized queries.
     // Strong phrases identify an intent. Single words are reserved for distinctive terms.
     private static readonly Intent[] Intents =
     [
+        new("prepare_order_draft", ["tao don", "lap don", "len don", "chuan bi don", "them vao gio", "lay cho", "lay 1", "lay 2", "lay 3", "lay 4", "lay 5", "mua giup"]),
+        new(GetProductLocations, ["vi tri san pham", "vi tri sku", "hang o dau", "san pham o dau", "o dau", "nam o ke", "ke nao", "tang ke nao", "tim vi tri", "o ke nao"], SearchProducts),
+        new(PreviewPickingRoute, ["duong lay hang", "tuyen lay hang", "lo trinh lay", "chi duong lay", "lay hang tren ban do", "duong di lay"], SearchProducts),
         new(SearchProducts, ["tim san pham", "tra san pham", "tim mat hang", "ma vach", "barcode", "gia ban", "bao nhieu tien", "gia bao nhieu", "co ban", "co hang khong", "con hang"]),
         new(GetProductDetail, ["chi tiet san pham", "thong tin san pham", "thong tin mat hang", "quy doi", "bien the", "don vi goc", "thuong hieu", "quy cach", "thuoc danh muc"], SearchProducts),
         new(GetInventory, ["ton kho", "so ton", "so luong ton", "dinh muc ton", "ton toi thieu", "con lai bao nhieu", "con may", "con trong kho", "trong kho con"], SearchProducts),
@@ -86,7 +89,8 @@ public sealed partial class AiToolRetriever(IAiToolRegistry registry, AiGuideRet
         }
 
         var directId = containsId && clauses.Count(clause => !string.IsNullOrWhiteSpace(clause)) == 1;
-        var customerOrderLookup = !directId && IsCustomerOrderLookup(goal);
+        var preparingOrder = ranked.Any(intent => intent.Name == "prepare_order_draft");
+        var customerOrderLookup = !preparingOrder && !directId && IsCustomerOrderLookup(goal);
         var selected = ranked.Select(intent => intent.Name)
             .Concat(ranked.Where(intent => intent.Lookup is not null && !directId).Select(intent => intent.Lookup!))
             .Where(name => !customerOrderLookup || name is not (ListOrders or GetOrderDetail or SearchInvoices or GetInvoiceDetail))
@@ -127,6 +131,15 @@ public sealed partial class AiToolRetriever(IAiToolRegistry registry, AiGuideRet
 
     private static IEnumerable<(Intent Intent, int Score)> RankClause(string clause)
     {
+        // Creation takes precedence over customer-order lookup. In particular,
+        // "khách lẻ" describes the new order, not a customer whose old orders to search.
+        var declinedCreation = MatchesAny(clause, "khong tao", "dung tao", "khong can tao", "khong lap", "dung lap", "khong len don");
+        var promotionPreview = MatchesAny(clause, "tinh thu", "ap thu", "kiem tra dieu kien", "thu xem") ||
+            BuyGetPromotion().IsMatch(clause);
+        if (!declinedCreation && !promotionPreview &&
+            (CreateOrderRequest().IsMatch(clause) || PurchaseItemsRequest().IsMatch(clause) ||
+             MatchesAny(clause, "them vao gio", "mua giup", "lay cho")))
+            return [(Intents[0], 10)];
         var order = MatchesAny(clause, "don", "gio hang", "order");
         var invoice = MatchesAny(clause, "hoa don", "bill", "bien lai");
         var promotion = MatchesAny(clause, "khuyen mai", "uu dai", "giam gia", "tang 1");
@@ -145,6 +158,7 @@ public sealed partial class AiToolRetriever(IAiToolRegistry registry, AiGuideRet
 
             score = intent.Name switch
             {
+                "prepare_order_draft" when declinedCreation || promotionPreview => 0,
                 SearchProducts when order || invoice ||
                     (MatchesAny(clause, "doanh thu", "doanh so", "tien ban duoc") && !product) => 0,
                 GetInventory when stockQuantity && !order && !invoice &&
@@ -189,7 +203,7 @@ public sealed partial class AiToolRetriever(IAiToolRegistry registry, AiGuideRet
 
     private static string? Subject(string tool) => tool switch
     {
-        SearchProducts or GetProductDetail or GetInventory or GetProductPromotions or GetStockHistory => SearchProducts,
+        SearchProducts or GetProductDetail or GetInventory or GetProductPromotions or GetStockHistory or GetProductLocations or PreviewPickingRoute => SearchProducts,
         SearchCustomers or GetCustomerDetail or GetCustomerLoyalty => SearchCustomers,
         ListOrders or GetOrderDetail or ValidateVoucher or PreviewOrderPromotions => ListOrders,
         SearchInvoices or GetInvoiceDetail => SearchInvoices,
@@ -224,6 +238,15 @@ public sealed partial class AiToolRetriever(IAiToolRegistry registry, AiGuideRet
 
     [GeneratedRegex(@"[?!;\r\n]+|(?<!\w)(?:và|va|đồng thời|dong thoi|kèm theo|kem theo)(?!\w)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex ClauseSeparator();
+
+    [GeneratedRegex(@"(?:^| )(?:tao|lap|len|chuan bi)(?: (?:cho|giup|dum|ho|toi|tui|minh|em|anh|chi|ban|mot|cai))* don(?: hang)?(?: |$)", RegexOptions.CultureInvariant, 100)]
+    private static partial Regex CreateOrderRequest();
+
+    [GeneratedRegex(@"(?:^| )(?:lay|mua)(?: (?:cho|giup|dum|ho|toi|tui|minh|em|anh|chi|ban))* (?:\d+|mot|hai|ba)(?: |$)", RegexOptions.CultureInvariant, 100)]
+    private static partial Regex PurchaseItemsRequest();
+
+    [GeneratedRegex(@"(?:^| )mua (?:\d+|mot|hai|ba) tang (?:\d+|mot|hai|ba)(?: |$)", RegexOptions.CultureInvariant, 100)]
+    private static partial Regex BuyGetPromotion();
 
     [GeneratedRegex(@"(?<![\da-f])[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}(?![\da-f])", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex Identifier();

@@ -20,6 +20,8 @@ namespace POS.Infrastructure.Persistence;
 
 public partial class AppDbContext
 {
+  public DbSet<POS.Domain.AI.Orders.AiOrderProposal> AiOrderProposals => Set<POS.Domain.AI.Orders.AiOrderProposal>();
+  public DbSet<POS.Domain.AI.Orders.AiOrderProposalItem> AiOrderProposalItems => Set<POS.Domain.AI.Orders.AiOrderProposalItem>();
   public DbSet<Store> Stores => Set<Store>();
   public DbSet<PosRegister> PosRegisters => Set<PosRegister>();
   public DbSet<ScannerDevice> ScannerDevices => Set<ScannerDevice>();

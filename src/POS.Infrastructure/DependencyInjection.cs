@@ -85,6 +85,11 @@ public static class DependencyInjection
         services.AddScoped<ISystemConfigRepository, SystemConfigRepository>();
         services.AddScoped<ITranslationRepository, TranslationRepository>();
         services.AddScoped<IStoreLayoutRepository, StoreLayoutRepository>();
+        services.AddScoped<IAiOrderProposalRepository, AiOrderProposalRepository>();
+        if (configuration.GetValue<bool>("StoreLayouts:AiToolsEnabled"))
+            POS.Application.UseCases.AI.Tools.StoreLayouts.StoreLayoutAiToolRegistration.AddStoreLayoutAiTools(services);
+        if (configuration.GetValue<bool>("AiOrders:Enabled"))
+            POS.Application.UseCases.AI.Tools.Orders.AiOrderToolRegistration.AddAiOrderTool(services);
         services.AddScoped<IProductPlacementRepository, ProductPlacementRepository>();
         services.AddScoped<IPickingOrderRepository, PickingOrderRepository>();
 

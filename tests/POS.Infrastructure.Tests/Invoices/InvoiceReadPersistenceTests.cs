@@ -138,27 +138,30 @@ public class InvoiceReadPersistenceTests
     }
 
     [PostgresFact]
-    public async Task GetPaged_AppliesPrimaryAndGrantedStoreScope_BeforeCountingAndPaging()
+    public async Task GetPaged_AppliesCurrentStoreScope_BeforeCountingAndPaging()
     {
         await using var fixture = await InvoiceDatabase.CreateAsync();
         await using var db = fixture.Db();
         var repository = new InvoiceRepository(db);
         var scoped = await repository.GetPagedAsync(fixture.EmployeeId, fixture.PrimaryStoreId, false,
             null, null, null, 1, 100);
-        Assert.Equal(24, scoped.TotalCount);
-        Assert.Equal(24, scoped.Items.Count);
-        Assert.Contains(scoped.Items, i => i.Id == fixture.Invoices[23].Id); // explicitly granted store
+        Assert.Equal(23, scoped.TotalCount);
+        Assert.Equal(23, scoped.Items.Count);
+        Assert.DoesNotContain(scoped.Items, i => i.Id == fixture.Invoices[23].Id); // Other stores require an explicit chain-owner scope.
         Assert.DoesNotContain(scoped.Items, i => i.Id == fixture.Invoices[24].Id);
         var second = await repository.GetPagedAsync(fixture.EmployeeId, fixture.PrimaryStoreId, false,
             null, null, null, 2, 20);
-        Assert.Equal(24, second.TotalCount);
-        Assert.Equal(4, second.Items.Count);
+        Assert.Equal(23, second.TotalCount);
+        Assert.Equal(3, second.Items.Count);
         var inaccessible = await repository.GetPagedAsync(fixture.EmployeeId, fixture.PrimaryStoreId, false,
             fixture.Invoices[24].OrderId, null, null, 1, 20);
         Assert.Equal(0, inaccessible.TotalCount);
         Assert.Empty(inaccessible.Items);
         var accessOnly = await repository.GetPagedAsync(fixture.EmployeeId, null, false, null, null, null, 1, 20);
-        Assert.Equal(fixture.Invoices[23].Id, Assert.Single(accessOnly.Items).Id);
+        Assert.Empty(accessOnly.Items);
+        Assert.Equal(0, accessOnly.TotalCount);
+        var ownerScope = await repository.GetPagedAsync(fixture.EmployeeId, null, true, null, null, null, 1, 100);
+        Assert.Equal(25, ownerScope.TotalCount);
         var noScope = await repository.GetPagedAsync(Guid.NewGuid(), null, false, null, null, null, 1, 20);
         Assert.Empty(noScope.Items);
         Assert.Equal(0, noScope.TotalCount);

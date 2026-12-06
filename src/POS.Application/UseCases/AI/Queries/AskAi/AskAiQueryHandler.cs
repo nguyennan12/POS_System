@@ -42,7 +42,8 @@ public sealed class AskAiQueryHandler(
             cancellationToken.ThrowIfCancellationRequested();
             var windowStart = AiChatContext.GetWindowStart(query.History, query.HistoryMessageLimit);
             var history = query.History.Skip(windowStart).ToArray();
-            var summary = await AiChatContext.RollSummaryAsync(aiModelClient, query, windowStart, cancellationToken);
+            // The short window needs no additional model call or legacy rolling summary.
+            string? summary = null;
             var retrieval = retriever.Retrieve(query.Message, history, summary);
             if (retrieval.Tools.Count == 0 && retrieval.Guide.Length == 0 && !retrieval.IsGreeting)
             {
@@ -143,8 +144,22 @@ public sealed class AskAiQueryHandler(
                     var serializedResult = JsonSerializer.Serialize(projected, ToolResultSerializerOptions);
                     conversation.Add(AiConversationTurn.Tool(toolResult.CallId, call.Name, serializedResult));
 
+                    // Return the authoritative typed card immediately. A subsequent provider failure
+                    // must not hide a proposal that was already saved. No model can commit it.
+                    if (call.Name == "prepare_order_draft" && !toolResult.IsError &&
+                        toolResult.Result.Data is POS.Contracts.V1.AI.AiOrderProposalResponse proposal)
+                    {
+                        outcome = "OK";
+                        return Result<AskAiResult>.Success(new AskAiResult(
+                            "Đã chuẩn bị đề xuất. Kiểm tra sản phẩm, giá và tổng tiền rồi bấm Xác nhận. Đề xuất không giữ hàng.",
+                            summary, 0, proposal));
+                    }
+
                     if (customerOrders?.NextTool(call.Name, toolResult.Result) is { } nextTool)
+                    {
+                        candidates.Clear();
                         Offer(nextTool);
+                    }
 
                     if (retrieval.ExpandInventory && toolResult is { IsError: false, Result: { Success: true, TotalCount: 1 } }
                         && call.Name == AiToolNames.SearchProducts)
@@ -153,7 +168,7 @@ public sealed class AskAiQueryHandler(
             }
 
             Result<AskAiResult> Reply(string text) =>
-                Result<AskAiResult>.Success(new AskAiResult(text, summary, windowStart));
+                Result<AskAiResult>.Success(new AskAiResult(text, summary, 0));
 
             void Offer(string name)
             {

@@ -55,12 +55,16 @@ public partial class App : Application
       splash.UpdateStatus("Đang nạp cấu hình hệ thống...");
 
       _host = Microsoft.Extensions.Hosting.Host.CreateDefaultBuilder()
-              .ConfigureAppConfiguration((_, config) =>
+              .ConfigureAppConfiguration((context, config) =>
               {
+              config.Sources.Clear();
               config.SetBasePath(AppContext.BaseDirectory)
-                        .AddJsonFile("appsettings.json", optional: false, reloadOnChange: true)
-                        .AddJsonFile("appsettings.Development.json", optional: true)
-                        .AddEnvironmentVariables();
+                        .AddJsonFile("appsettings.json", optional: false, reloadOnChange: true);
+#if DEBUG
+              if (context.HostingEnvironment.IsDevelopment())
+                  config.AddJsonFile("appsettings.Development.json", optional: true);
+#endif
+              config.AddEnvironmentVariables();
             })
               .ConfigureServices((context, services) =>
               {

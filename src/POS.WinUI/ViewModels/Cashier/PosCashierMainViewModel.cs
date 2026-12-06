@@ -256,6 +256,12 @@ public partial class PosCashierMainViewModel : ObservableObject
     {
         if (value != null && value.Id.ToString() != _sessionService.StoreId)
         {
+            if (CurrentDraftOrderId.HasValue)
+            {
+                ShowWarning("Hãy hoàn tất hoặc hủy đơn nháp trước khi đổi cửa hàng.");
+                SelectedStore = Stores.FirstOrDefault(s => s.Id.ToString() == _sessionService.StoreId);
+                return;
+            }
             _sessionService.SetStore(value.Id.ToString(), value.Name);
             StoreName = value.Name;
             _ = LoadRegistersAndShiftAsync();

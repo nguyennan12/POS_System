@@ -36,6 +36,7 @@ public sealed class GroqClient(
 
         var messages = BuildMessages(request);
         var tools = BuildTools(request.Tools);
+        var reasoningModel = _options.Model is "openai/gpt-oss-20b" or "openai/gpt-oss-120b";
 
         var body = new GroqChatCompletionRequest(
             _options.Model,
@@ -44,7 +45,9 @@ public sealed class GroqClient(
             _options.MaxCompletionTokens,
             Stream: false,
             Tools: tools,
-            ToolChoice: tools is { Count: > 0 } ? "auto" : null);
+            ToolChoice: tools is { Count: > 0 } ? "auto" : null,
+            ReasoningEffort: reasoningModel ? _options.ReasoningEffort : null,
+            IncludeReasoning: reasoningModel ? false : null);
 
         using var message = new HttpRequestMessage(HttpMethod.Post, "chat/completions")
         {
@@ -114,6 +117,18 @@ public sealed class GroqClient(
             var isToolCallsFinish = string.Equals(choice.FinishReason, "tool_calls", StringComparison.OrdinalIgnoreCase);
             var hasToolCalls = choice.Message.ToolCalls is { Count: > 0 };
 
+            // Never execute a partially emitted tool call or accept a truncated answer.
+            // Reasoning models can exhaust the output budget before emitting any content.
+            if (string.Equals(choice.FinishReason, "length", StringComparison.OrdinalIgnoreCase))
+            {
+                logger.LogWarning(
+                    "Groq output reached its token limit. Model={Model} MaxCompletionTokens={MaxCompletionTokens} InputTokens={InputTokens} OutputTokens={OutputTokens} ToolCallCount={ToolCallCount} ProviderRequestId={ProviderRequestId}",
+                    _options.Model, _options.MaxCompletionTokens, result?.Usage?.InputTokens,
+                    result?.Usage?.OutputTokens, choice.Message.ToolCalls?.Count ?? 0, effectiveRequestId);
+                throw new AiModelException("AI_OUTPUT_TRUNCATED",
+                    "Trợ lý AI chưa hoàn tất phản hồi trong giới hạn xử lý. Vui lòng thử lại hoặc làm mới cuộc trò chuyện.", 502);
+            }
+
             if (isToolCallsFinish || hasToolCalls)
             {
                 var parsedCalls = ParseToolCalls(choice.Message.ToolCalls, effectiveRequestId);
@@ -154,8 +169,9 @@ public sealed class GroqClient(
             if (string.IsNullOrWhiteSpace(replyText))
             {
                 logger.LogWarning(
-                    "Groq response had no text output. ProviderRequestId: {ProviderRequestId}",
-                    effectiveRequestId);
+                    "Groq response had no text output. Model={Model} FinishReason={FinishReason} MaxCompletionTokens={MaxCompletionTokens} InputTokens={InputTokens} OutputTokens={OutputTokens} ProviderRequestId={ProviderRequestId}",
+                    _options.Model, choice.FinishReason, _options.MaxCompletionTokens,
+                    result?.Usage?.InputTokens, result?.Usage?.OutputTokens, effectiveRequestId);
                 throw new AiModelException(
                     "AI_EMPTY_RESPONSE",
                     "Trợ lý AI chưa tạo được câu trả lời. Vui lòng thử lại.",
@@ -343,7 +359,7 @@ public sealed class GroqClient(
                     providerRequestId);
                 throw new AiModelException(
                     "AI_TOOL_USE_FAILED",
-                    "Trợ lý AI chưa thể tra cứu chính xác cho yêu cầu này. Vui lòng diễn đạt cụ thể hơn và thử lại.",
+                    "Trợ lý AI gặp lỗi khi gọi công cụ xử lý yêu cầu. Vui lòng thử lại.",
                     502);
             }
         }
@@ -381,8 +397,7 @@ public sealed class GroqClient(
     }
 
     private static bool IsSupportedCompletionFinishReason(string? finishReason) =>
-        string.Equals(finishReason, "stop", StringComparison.OrdinalIgnoreCase) ||
-        string.Equals(finishReason, "length", StringComparison.OrdinalIgnoreCase);
+        string.Equals(finishReason, "stop", StringComparison.OrdinalIgnoreCase);
 
     private static AiModelException CreateInvalidResponseException() =>
         new(

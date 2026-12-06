@@ -264,7 +264,41 @@ public sealed class GroqClientToolCallingTests
         ex.Which.Code.Should().Be("AI_INVALID_RESPONSE");
     }
 
-    private static GroqClient CreateClient(Func<HttpRequestMessage, CancellationToken, HttpResponseMessage> responder)
+    [Theory]
+    [InlineData("openai/gpt-oss-20b", true)]
+    [InlineData("openai/gpt-oss-120b", true)]
+    [InlineData("llama-3.3-70b-versatile", false)]
+    public async Task ReasoningOptionsAreSentOnlyForSupportedModels(string model, bool supported)
+    {
+        var client = CreateClient((request, _) =>
+        {
+            var body = JsonSerializer.Deserialize<JsonElement>(request.Content!.ReadAsStringAsync().GetAwaiter().GetResult());
+            Assert.Equal(supported, body.TryGetProperty("reasoning_effort", out var effort));
+            Assert.Equal(supported, body.TryGetProperty("include_reasoning", out var include));
+            if (supported) { Assert.Equal("low", effort.GetString()); Assert.False(include.GetBoolean()); }
+            return JsonResponse(HttpStatusCode.OK, """{"choices":[{"finish_reason":"stop","message":{"content":"Xin chào"}}]}""");
+        }, model);
+        Assert.Equal("Xin chào", (await client.GenerateAsync(new("System", [AiConversationTurn.User("Chào")]), default)).Text);
+    }
+
+    [Theory]
+    [InlineData(false)] [InlineData(true)]
+    public async Task TruncatedResponsesAreRejectedWithoutReplayingOrExecutingPartialToolCalls(bool partialTool)
+    {
+        var calls = 0;
+        var client = CreateClient((_, _) =>
+        {
+            calls++;
+            return JsonResponse(HttpStatusCode.OK, partialTool
+                ? """{"choices":[{"finish_reason":"length","message":{"content":null,"reasoning":"private reasoning","tool_calls":[{"id":"1","type":"function","function":{"name":"prepare_order_draft","arguments":"{incomplete"}}]}}],"usage":{"completion_tokens":1200}}"""
+                : """{"choices":[{"finish_reason":"length","message":{"content":null,"reasoning":"private reasoning"}}],"usage":{"completion_tokens":1200}}""");
+        }, "openai/gpt-oss-20b");
+        var ex = await Assert.ThrowsAsync<AiModelException>(() => client.GenerateAsync(new("System", [AiConversationTurn.User("Tạo đơn")]), default));
+        Assert.Equal("AI_OUTPUT_TRUNCATED", ex.Code); Assert.DoesNotContain("private reasoning", ex.Message); Assert.Equal(1, calls);
+    }
+
+    private static GroqClient CreateClient(Func<HttpRequestMessage, CancellationToken, HttpResponseMessage> responder,
+        string model = "llama-3.3-70b-versatile")
     {
         var httpClient = new HttpClient(new StubHttpMessageHandler(responder))
         {
@@ -276,7 +310,7 @@ public sealed class GroqClientToolCallingTests
             Enabled = true,
             ApiKey = "gsk_test_dummy_key",
             BaseUrl = "https://api.groq.com/openai/v1/",
-            Model = "llama-3.3-70b-versatile",
+            Model = model,
             Temperature = 0.1,
             MaxCompletionTokens = 1200
         });

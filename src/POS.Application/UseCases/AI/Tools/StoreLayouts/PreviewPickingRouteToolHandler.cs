@@ -14,7 +14,7 @@ public sealed class PreviewPickingRouteToolHandler(ISender sender) : IAiToolHand
     private static readonly HashSet<string> AllowedProperties = ["items"];
     private static readonly HashSet<string> AllowedItemProperties = ["skuId", "quantity"];
 
-    public string Name => "preview_picking_route";
+    public string Name => AiToolNames.PreviewPickingRoute;
 
     public async Task<AiToolExecutionResult> ExecuteAsync(
         JsonElement arguments,
@@ -48,6 +48,8 @@ public sealed class PreviewPickingRouteToolHandler(ISender sender) : IAiToolHand
         }
 
         var result = await sender.Send(new PreviewPickingRouteQuery(items), cancellationToken);
+        if (result.IsFailure && result.Error.Code == "NO_ACTIVE_LAYOUT")
+            return AiToolExecutionResult.Fail("NO_ACTIVE_LAYOUT", "Cửa hàng chưa có sơ đồ mặt bằng đang hoạt động.");
         return result.IsSuccess
             ? AiToolExecutionResult.Ok(result.Value!, result.Value!.OrderedStops.Count)
             : AiToolErrors.FromDomainError(result.Error);

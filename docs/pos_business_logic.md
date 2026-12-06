@@ -53,6 +53,7 @@
 
 - Username là duy nhất toàn hệ thống.
 - PIN tra cứu nhanh là duy nhất trong phạm vi cửa hàng.
+- PIN của ChainOwner được dành riêng trên toàn hệ thống vì tài khoản này có thể đăng nhập ở mọi cửa hàng; nhân viên cửa hàng không được dùng trùng PIN đó.
 - Nhân viên cấp chuỗi có thể không gắn `store_id`, nhưng nhân viên cửa hàng phải thuộc ít nhất một cửa hàng.
 - Role tùy chỉnh phải có danh sách permission hợp lệ.
 

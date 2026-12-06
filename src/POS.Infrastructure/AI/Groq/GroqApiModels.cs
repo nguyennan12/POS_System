@@ -12,7 +12,11 @@ internal sealed record GroqChatCompletionRequest(
     [property: JsonPropertyName("tools"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     IReadOnlyList<GroqToolDefinition>? Tools = null,
     [property: JsonPropertyName("tool_choice"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    string? ToolChoice = null);
+    string? ToolChoice = null,
+    [property: JsonPropertyName("reasoning_effort"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    string? ReasoningEffort = null,
+    [property: JsonPropertyName("include_reasoning"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    bool? IncludeReasoning = null);
 
 internal sealed record GroqChatMessage(
     [property: JsonPropertyName("role")] string Role,

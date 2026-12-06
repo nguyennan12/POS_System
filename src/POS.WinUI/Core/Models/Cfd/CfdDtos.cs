@@ -6,14 +6,14 @@ public record CfdCartItemDto(
     string Name,
     string Unit,
     decimal Price,
-    int Quantity,
+    decimal Quantity,
     decimal TotalAmount,
     string? ImageUrl = null
 );
 
 public record CfdCartStateDto(
     IReadOnlyList<CfdCartItemDto> Items,
-    int TotalItems,
+    decimal TotalItems,
     decimal SubTotal,
     decimal DiscountAmount,
     decimal TaxAmount,

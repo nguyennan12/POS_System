@@ -8,7 +8,7 @@ namespace POS.WinUI.Core.Models;
 /// </summary>
 public partial class PosCartItem : ObservableObject
 {
-    public Guid ProductId { get; set; }
+    public Guid SkuId { get; set; }
     public string Name { get; set; } = string.Empty;
     public string Sku { get; set; } = string.Empty;
     public string Unit { get; set; } = "Cái";
@@ -18,7 +18,7 @@ public partial class PosCartItem : ObservableObject
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(SubTotal))]
-    private int _quantity = 1;
+    private decimal _quantity = 1;
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(SubTotal))]

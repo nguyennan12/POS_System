@@ -153,6 +153,13 @@ public partial class PosCashierMainViewModel
 
     private void ApplyNumpadValue()
     {
+        if (CurrentDraftOrderId.HasValue && NumpadMode == "Số lượng" && SelectedCartItem is { } selected)
+        {
+            if (decimal.TryParse(NumpadDisplayValue, out var qty) && qty > 0) _ = SetServerDraftItemAsync(selected.SkuId, qty);
+            return;
+        }
+        if (CurrentDraftOrderId.HasValue && NumpadMode is "CK %" or "Giảm đ")
+        { ShowWarning("Đơn nháp dùng ưu đãi do máy chủ tính."); return; }
         var rawNumber = NumpadDisplayValue.Replace(".", "").Replace(",", "");
         if (!decimal.TryParse(rawNumber, out var val)) val = 0;
 

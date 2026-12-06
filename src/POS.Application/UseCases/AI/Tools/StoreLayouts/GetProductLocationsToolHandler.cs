@@ -11,7 +11,7 @@ public sealed class GetProductLocationsToolHandler(ISender sender) : IAiToolHand
 {
     private static readonly HashSet<string> AllowedProperties = ["skuId"];
 
-    public string Name => "get_product_locations";
+    public string Name => AiToolNames.GetProductLocations;
 
     public async Task<AiToolExecutionResult> ExecuteAsync(
         JsonElement arguments,

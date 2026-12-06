@@ -64,6 +64,7 @@ public static class ServiceCollectionExtensions
         services.AddTransient<VoucherApiClient>();
         services.AddTransient<PromotionApiClient>();
         services.AddTransient<OrderApiClient>();
+        services.AddTransient<AiOrderProposalApiClient>();
         services.AddTransient<InvoiceApiClient>();
         services.AddTransient<ProductApiClient>();
         services.AddTransient<ConfigApiClient>();

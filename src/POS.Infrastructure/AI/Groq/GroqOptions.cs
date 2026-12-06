@@ -10,6 +10,7 @@ public sealed class GroqOptions
     public string Model { get; init; } = string.Empty;
     public int TimeoutSeconds { get; init; } = 30;
     public int MaxCompletionTokens { get; init; } = 1200;
+    public string ReasoningEffort { get; init; } = "low";
     public double Temperature { get; init; } = 0.1;
-    public int MaxHistoryMessages { get; init; } = 20;
+    public int MaxHistoryMessages { get; init; } = 6;
 }
