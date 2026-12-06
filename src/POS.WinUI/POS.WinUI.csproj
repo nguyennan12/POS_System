@@ -7,6 +7,8 @@
     <Nullable>enable</Nullable>
     <RootNamespace>POS.WinUI</RootNamespace>
     <AssemblyName>POS.WinUI</AssemblyName>
+    <AssemblyTitle>OraPos</AssemblyTitle>
+    <Product>OraPos</Product>
     <ApplicationIcon>Resources\Assets\logo.ico</ApplicationIcon>
     <ApplicationManifest Condition="Exists('app.manifest')">app.manifest</ApplicationManifest>
   </PropertyGroup>

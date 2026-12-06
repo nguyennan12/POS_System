@@ -22,7 +22,7 @@ public partial class frmStockTake : Window
         ViewModel = viewModel ?? throw new ArgumentNullException(nameof(viewModel));
         DataContext = ViewModel;
 
-        Title = "Kiểm kê kho hàng hóa - POS System";
+        Title = "Kiểm kê kho hàng hóa - OraPos";
         Width = 1040;
         Height = 780;
         WindowStartupLocation = WindowStartupLocation.CenterScreen;

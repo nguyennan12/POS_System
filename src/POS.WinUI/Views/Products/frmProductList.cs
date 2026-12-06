@@ -22,7 +22,7 @@ public partial class frmProductList : Window
         ViewModel = viewModel ?? throw new ArgumentNullException(nameof(viewModel));
         DataContext = ViewModel;
 
-        Title = "Danh sách hàng hóa & Danh mục - POS System";
+        Title = "Danh sách hàng hóa & Danh mục - OraPos";
         Width = 1240;
         Height = 820;
         WindowStartupLocation = WindowStartupLocation.CenterScreen;
