@@ -22,6 +22,8 @@ Hệ thống quản lý bán hàng (POS) xây dựng theo kiến trúc Clean Arc
 
 ## 🚀 Khởi chạy dự án
 
+Hướng dẫn deploy API lên Render với PostgreSQL/Redis có sẵn, đóng gói WPF và hosting landing page: [Deployment guide](docs/deployment_render.md).
+
 ### Cấu hình Trợ lý AI Groq
 
 Trợ lý AI dùng các tool để tra cứu dữ liệu POS theo quyền và chi nhánh đăng nhập. AI có thể chuẩn bị đề xuất đơn hàng; thu ngân phải kiểm tra và bấm xác nhận trên thẻ đề xuất để tạo Draft. API key chỉ được cấu hình ở backend.
@@ -138,7 +140,7 @@ docker compose down
 
 ---
 
-> **Lưu ý:** Hệ thống đã tích hợp cơ chế tự động chạy Migration khi khởi động API, không cần chạy lệnh update database thủ công. Chỉ cần `--build` ở lần chạy đầu tiên. Các lần tiếp theo chỉ cần gõ: `docker compose up -d`
+> **Migration:** Development tự chạy migration và dữ liệu mẫu. Production chỉ chạy migration schema khi đặt `Database__MigrateOnStartup=true`, hoặc chạy riêng `dotnet POS.Api.dll --migrate-only` trước deploy; không tự seed dữ liệu mẫu. Xem deployment guide ở trên.
 
 ---
 

@@ -23,7 +23,7 @@ FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS final
 WORKDIR /app
 ENV TZ=Asia/Ho_Chi_Minh
 
-COPY --from=publish --chown=app:app /app/publish .
+COPY --from=build --chown=app:app /app/publish .
 USER app
 
 EXPOSE 8080
