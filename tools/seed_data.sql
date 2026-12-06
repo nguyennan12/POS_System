@@ -1,16 +1,107 @@
--- POS demo data seed for PostgreSQL 17 / EF Core's latest AppDbContext snapshot.
--- Covers 2026-09-01 through 2026-12-31. Run after `dotnet ef database update`.
--- Additive and repeatable: fixed seed UUIDs + natural-key conflict checks; never truncates.
--- Product/SKU catalog rows are embedded from docs/san_pham_kem_ton_kho_380.xlsx.
--- All sale, stock, payment, invoice and loyalty records are linked to real seeded rows.
--- Run after the API bootstrap has created the default owner/store_manager/cashier01 accounts:
---   psql -h localhost -U pos_user -d pos_dev -v ON_ERROR_STOP=1 -f tools/seed_data.sql
---
--- This is a DEVELOPMENT DATASET. Dates in October-December 2026 intentionally include
--- future dates relative to the workstation's current date when this file was authored.
+-- ORAPOS COMPLETE DEMO DATASET 2026.2 (PostgreSQL 17/18, after EF migrations)
+-- DEMO ONLY: 5 branches, 21 accounts, 380 SKUs per branch, historical sales,
+-- active promotions, receipt identities, maps/shelves/locations and picking tasks.
+-- Do not run on a real trading database. First install refuses existing orders.
+-- Run this in the SAME SQL session before executing the file:
+--   SET orapos.pin_lookup_secret = '<same value as backend Auth__PinLookupSecret>';
+-- Never save the actual secret in this file. pgcrypto is required for BCrypt/HMAC.
+-- Owner: owner / Owner@123 / PIN 888888
+-- Managers: store_manager, manager02..manager05 / Manager@123
+-- Manager PINs: 123456, 200002..200005
+-- Cashiers: cashier01..cashier15 / Cashier@123; PIN 654321 for cashier01,
+--           PIN 300002..300015 for the rest. Three cashiers belong to each branch.
+-- A completed dataset is marked in system_configs; reruns verify and preserve it.
+-- Customers/suppliers/loyalty tiers are shared by the chain; all branch-owned data
+-- is copied with remapped IDs and verified. Receipt layout is shared by the app;
+-- each branch has its own address/phone/tax code/header/footer (80mm default).
+-- Scanner pairing, live SePay receipts/checkpoints and active login tokens are
+-- runtime records: no fake active credentials or real bank receipts are created.
+-- Historical scenarios cover September-December 2026, including future demo dates.
 
 BEGIN;
+SET client_encoding = 'UTF8';
 SET TIME ZONE 'Asia/Ho_Chi_Minh';
+SET LOCAL jit = off;
+
+-- ===== Standalone account/branch bootstrap (no API Development seed required) =====
+CREATE EXTENSION IF NOT EXISTS pgcrypto;
+SET LOCAL search_path = public, extensions;
+SELECT pg_advisory_xact_lock(7153092026);
+
+DO $bootstrap$
+DECLARE
+    b record;
+    r record;
+    store_uuid uuid;
+    role_uuid uuid;
+    username_value text;
+    password_value text;
+    pin_value text;
+    secret_value text := current_setting('orapos.pin_lookup_secret', true);
+    cashier_number integer;
+    employee_number integer;
+BEGIN
+    IF EXISTS (SELECT 1 FROM system_configs WHERE key='demo.dataset.version' AND value='2026.2' AND store_id IS NULL) THEN
+        RAISE NOTICE 'Demo 2026.2 already installed: existing transactions and stock will be preserved.';
+        RETURN;
+    END IF;
+    IF secret_value IS NULL OR length(secret_value)<16 THEN
+        RAISE EXCEPTION 'Set orapos.pin_lookup_secret to the API Auth__PinLookupSecret in this SQL session before running this file. Never commit the secret.';
+    END IF;
+    IF EXISTS (SELECT 1 FROM orders) THEN
+        RAISE EXCEPTION 'First installation requires an empty demo transaction database. Existing orders detected; use a separate demo DB.';
+    END IF;
+    FOR r IN SELECT * FROM (VALUES ('Owner','Chủ chuỗi'),('StoreManager','Quản lý chi nhánh'),('Cashier','Thu ngân')) x(name,description) LOOP
+        INSERT INTO roles(id,store_id,name,description,is_system_role,created_at,updated_at)
+        SELECT md5('demo-role:'||r.name)::uuid,NULL,r.name,r.description,TRUE,now(),now()
+        WHERE NOT EXISTS (SELECT 1 FROM roles WHERE name=r.name AND store_id IS NULL);
+    END LOOP;
+    FOR b IN SELECT * FROM (VALUES
+        (1,'CH01','Cửa Hàng Trung Tâm','123 Nguyễn Huệ, Quận 1, TP.HCM','02873000101'),
+        (2,'CH02','Chi Nhánh Quận 3','45 Võ Văn Tần, Quận 3, TP.HCM','02873000102'),
+        (3,'CH03','OraPos Thủ Đức','88 Võ Văn Ngân, Thủ Đức, TP.HCM','02873000103'),
+        (4,'CH04','OraPos Đà Nẵng','120 Nguyễn Văn Linh, Hải Châu, Đà Nẵng','02367300104'),
+        (5,'CH05','OraPos Hà Nội','65 Cầu Giấy, Cầu Giấy, Hà Nội','02473000105')
+    ) x(number,code,name,address,phone) LOOP
+        INSERT INTO stores(id,name,code,address,phone,timezone,currency_code,tax_code,receipt_header,receipt_footer,is_active,created_at,updated_at)
+        VALUES(md5('demo-store:'||b.code)::uuid,b.name,b.code,b.address,b.phone,'Asia/Ho_Chi_Minh','VND',
+            '031000000'||b.number,'ORAPOS DEMO — '||b.name,
+            'Cảm ơn quý khách! Hóa đơn dữ liệu demo của '||b.code||'.',TRUE,now(),now())
+        ON CONFLICT (code) DO NOTHING;
+        SELECT id INTO store_uuid FROM stores WHERE code=b.code;
+        FOR employee_number IN 0..CASE WHEN b.number=1 THEN 4 ELSE 3 END LOOP
+            IF employee_number=0 THEN
+                username_value := CASE WHEN b.number=1 THEN 'store_manager' ELSE 'manager'||lpad(b.number::text,2,'0') END;
+                password_value := 'Manager@123';
+                pin_value := CASE WHEN b.number=1 THEN '123456' ELSE (200000+b.number)::text END;
+                SELECT id INTO role_uuid FROM roles WHERE name='StoreManager' AND store_id IS NULL ORDER BY created_at LIMIT 1;
+            ELSIF employee_number=4 THEN
+                username_value := 'owner'; password_value := 'Owner@123'; pin_value := '888888';
+                SELECT id INTO role_uuid FROM roles WHERE name='Owner' AND store_id IS NULL ORDER BY created_at LIMIT 1;
+            ELSE
+                cashier_number := (b.number-1)*3+employee_number;
+                username_value := 'cashier'||lpad(cashier_number::text,2,'0'); password_value := 'Cashier@123';
+                pin_value := CASE WHEN cashier_number=1 THEN '654321' ELSE (300000+cashier_number)::text END;
+                SELECT id INTO role_uuid FROM roles WHERE name='Cashier' AND store_id IS NULL ORDER BY created_at LIMIT 1;
+            END IF;
+            INSERT INTO employees(id,store_id,role_id,is_chain_owner,name,username,password_hash,pin_hash,pin_lookup_hash,
+                failed_login_count,locked_until,is_active,created_at,updated_at,phone,email,hire_date,employment_type,hourly_wage)
+            VALUES(md5('demo-employee:'||username_value)::uuid,store_uuid,role_uuid,username_value='owner',
+                CASE WHEN username_value='owner' THEN 'Chủ chuỗi OraPos Demo'
+                     WHEN employee_number=0 THEN 'Quản lý — '||b.name ELSE 'Thu ngân '||employee_number||' — '||b.name END,
+                username_value,crypt(password_value,gen_salt('bf',10)),crypt(pin_value,gen_salt('bf',10)),
+                encode(hmac(convert_to(pin_value,'UTF8'),convert_to(secret_value,'UTF8'),'sha256'),'hex'),
+                0,NULL,TRUE,now(),now(),'090'||lpad((b.number*10+employee_number)::text,7,'0'),
+                username_value||'@orapos-demo.local','2026-08-01','Full-time',CASE WHEN employee_number=4 THEN 0 WHEN employee_number=0 THEN 65000 ELSE 35000 END)
+            ON CONFLICT (username) DO NOTHING;
+            IF NOT EXISTS (SELECT 1 FROM employees WHERE username=username_value AND store_id=store_uuid AND role_id=role_uuid) THEN
+                RAISE EXCEPTION 'Existing account % belongs to another branch/role; refusing to overwrite it',username_value;
+            END IF;
+        END LOOP;
+    END LOOP;
+END;
+$bootstrap$;
+
 
 DO $seed$
 DECLARE
@@ -57,6 +148,7 @@ DECLARE
     v_product_row record;
     v_category_row record;
 BEGIN
+    IF EXISTS(SELECT 1 FROM system_configs WHERE key='demo.dataset.version' AND value='2026.2' AND store_id IS NULL) THEN RETURN; END IF;
     -- Use the existing chain's primary store when it exists; otherwise create the known demo store.
     SELECT id INTO v_store FROM stores WHERE name = 'Cửa Hàng Trung Tâm' ORDER BY created_at LIMIT 1;
     IF v_store IS NULL THEN
@@ -87,19 +179,21 @@ BEGIN
     SELECT id INTO v_store FROM stores WHERE name = 'Cửa Hàng Trung Tâm' ORDER BY created_at LIMIT 1;
     SELECT id INTO v_store2 FROM stores WHERE name = 'Chi Nhánh Quận 3' ORDER BY created_at LIMIT 1;
 
-    -- Find or create system roles and operational users. Passwords are valid BCrypt hashes for
-    -- the documented Development accounts (Owner@123 / Manager@123 / Cashier@123).
+    -- Accounts above use pgcrypto BCrypt and the API's PIN lookup secret.
+    -- Do not duplicate existing global roles: nullable store_id unique indexes may allow that.
     INSERT INTO roles(id, store_id, name, description, is_system_role, created_at, updated_at)
-    VALUES ('20000000-0000-4000-8000-000000000001', NULL, 'Owner', 'Chủ chuỗi - toàn quyền hệ thống', TRUE, '2026-08-20+07', '2026-08-20+07'),
-           ('20000000-0000-4000-8000-000000000002', NULL, 'StoreManager', 'Quản lý cửa hàng', TRUE, '2026-08-20+07', '2026-08-20+07'),
-           ('20000000-0000-4000-8000-000000000003', NULL, 'Cashier', 'Thu ngân POS', TRUE, '2026-08-20+07', '2026-08-20+07')
+    SELECT x.id::uuid, NULL, x.name, x.description, TRUE, '2026-08-20+07'::timestamptz, '2026-08-20+07'::timestamptz
+    FROM (VALUES ('20000000-0000-4000-8000-000000000001','Owner','Chủ chuỗi - toàn quyền hệ thống'),
+                 ('20000000-0000-4000-8000-000000000002','StoreManager','Quản lý cửa hàng'),
+                 ('20000000-0000-4000-8000-000000000003','Cashier','Thu ngân POS')) x(id,name,description)
+    WHERE NOT EXISTS (SELECT 1 FROM roles r WHERE r.store_id IS NULL AND r.name=x.name)
     ON CONFLICT DO NOTHING;
 
     SELECT id INTO v_owner FROM employees WHERE username = 'owner' LIMIT 1;
     SELECT id INTO v_manager FROM employees WHERE username = 'store_manager' LIMIT 1;
     SELECT id INTO v_cashier FROM employees WHERE username = 'cashier01' LIMIT 1;
     IF v_owner IS NULL OR v_manager IS NULL OR v_cashier IS NULL THEN
-        RAISE EXCEPTION 'Default employees owner, store_manager, cashier01 are required. Run the Development bootstrap seeder first.';
+        RAISE EXCEPTION 'Default employees owner, store_manager, cashier01 are required. Run the standalone bootstrap at the start of this SQL file.';
     END IF;
     UPDATE employees SET phone=COALESCE(phone,'0901234567'),email=COALESCE(email,'owner@pos-demo.local'),
         employment_type=COALESCE(employment_type,'Full-time'),hire_date=COALESCE(hire_date,'2020-01-01'),
@@ -111,7 +205,7 @@ BEGIN
         employment_type=COALESCE(employment_type,'Full-time'),hire_date=COALESCE(hire_date,'2024-06-01'),
         hourly_wage=COALESCE(hourly_wage,35000),updated_at='2026-08-20+07' WHERE id=v_cashier;
 
-    -- Complete current 21-resource / 57-permission RBAC catalog from SystemPermissions.cs.
+    -- Complete current 24-resource / 65-permission RBAC catalog from SystemPermissions.cs.
     INSERT INTO resources(id,code,description)
     SELECT md5('seed-resource:'||x.code)::uuid,x.code,x.description
     FROM (VALUES
@@ -122,7 +216,8 @@ BEGIN
       ('orders','Order & Sales Management'),('payments','Payment Processing'),('invoices','Invoice & Receipt Management'),
       ('customers','Customer & CRM Management'),('member_tiers','Member Tier Configuration'),('promotions','Promotions Management'),
       ('vouchers','Voucher Management'),('reports','Reports & Analytics'),('config','System & Store Configuration'),
-      ('audit_logs','Audit Log Management')
+      ('audit_logs','Audit Log Management'),
+      ('store_layouts','Store Layout & Map Management'),('product_placements','Product Shelf Placement'),('picking_orders','Smart Picking Orders')
     ) x(code,description)
     ON CONFLICT (code) DO NOTHING;
     INSERT INTO permissions(id,resource_id,action,code,description)
@@ -148,7 +243,10 @@ BEGIN
       ('vouchers','Read','vouchers:read','View vouchers'),('vouchers','ApplyOwn','vouchers:apply_own','Apply voucher at POS'),('vouchers','Manage','vouchers:manage','Manage vouchers'),
       ('reports','DashboardView','reports:dashboard_view','View dashboard'),('reports','RevenueView','reports:revenue_view','View revenue reports'),('reports','InventoryView','reports:inventory_view','View inventory reports'),('reports','ProfitView','reports:profit_view','View profit reports'),('reports','Export','reports:export','Export reports'),
       ('config','Read','config:read','Read configuration'),('config','ManageStore','config:manage_store','Manage store configuration'),('config','ManageGlobal','config:manage_global','Manage global configuration'),
-      ('audit_logs','Read','audit_logs:read','View audit logs')
+      ('audit_logs','Read','audit_logs:read','View audit logs'),
+      ('store_layouts','Read','store_layouts:read','View store layouts'),('store_layouts','Manage','store_layouts:manage','Edit store layouts'),('store_layouts','Approve','store_layouts:approve','Publish store layouts'),
+      ('product_placements','Read','product_placements:read','View SKU locations'),('product_placements','Manage','product_placements:manage','Manage SKU locations'),
+      ('picking_orders','Read','picking_orders:read','View picking tasks'),('picking_orders','CreateOwn','picking_orders:create_own','Create own picking tasks'),('picking_orders','ManageOwn','picking_orders:manage_own','Manage own picking tasks')
     ) x(resource_code,action,code,description)
     JOIN resources res ON res.code=x.resource_code
     ON CONFLICT (code) DO NOTHING;
@@ -240,7 +338,7 @@ BEGIN
         RAISE EXCEPTION 'At least one of the 380 embedded source SKUs is missing after import';
     END IF;
 
-    -- Use the application permission catalog already installed by the Development bootstrap;
+    -- Grant the complete permission catalog installed by this file;
     -- restore the standard role grants idempotently so the relation table is fully represented.
     INSERT INTO role_permissions(id,role_id,permission_id,granted_by,granted_at)
     SELECT md5('seed-role-permission:'||r.id::text||':'||p.id::text)::uuid,r.id,p.id,v_owner,'2026-08-20+07'
@@ -259,7 +357,7 @@ BEGIN
     WHERE r.store_id IS NULL AND r.name='Cashier'
       AND p.code IN ('stores:read','categories:read','products:read','skus:read','inventory:read','shifts:manage_own',
         'orders:create_own','orders:read_own','orders:cancel_own','payments:create_own','payments:read','invoices:read',
-        'customers:read','customers:create','customers:manage','member_tiers:read','promotions:read','vouchers:read','vouchers:apply_own','config:read')
+        'customers:read','customers:create','customers:manage','member_tiers:read','promotions:read','vouchers:read','vouchers:apply_own','config:read','store_layouts:read','product_placements:read','picking_orders:read')
     ON CONFLICT (role_id,permission_id) DO NOTHING;
 
     -- Default units for case/bundle SKUs and customer-group price examples.
@@ -276,6 +374,8 @@ BEGIN
       (SELECT value->>'sku' FROM jsonb_array_elements(v_json) WITH ORDINALITY WHERE ordinality % 41=0)
     ON CONFLICT (id) DO NOTHING;
 
+    RAISE NOTICE 'Demo catalog ready: 380 SKUs. Preparing historical shifts and inventory.';
+    ANALYZE products; ANALYZE skus; ANALYZE categories;
     -- POS shifts, realistic open/close float, assigned by cashier and register.
     FOR v_day IN SELECT d::date FROM generate_series('2026-09-01'::date,'2026-12-31'::date,'1 day') d LOOP
         IF extract(dow FROM v_day) NOT IN (0) THEN
@@ -393,14 +493,17 @@ BEGIN
         END IF;
     END LOOP;
 
-    -- Customer invoices, payments, sale-out ledger and points. 16 orders/day, 6 days/week.
+    RAISE NOTICE 'Demo receipts/stock ready. Generating historical sales.';
+    ANALYZE stock_entries; ANALYZE stock_batches; ANALYZE stock_transactions;
+    ANALYZE stock_in_voucher_items; ANALYZE customers; ANALYZE shifts;
+    -- Customer invoices, payments, sale-out ledger and points. 12 orders/day, 6 days/week.
     -- Item quantities are constrained to imported opening stock; use products with ample stock.
     FOR v_day IN SELECT d::date FROM generate_series('2026-09-01'::date,'2026-12-31'::date,'1 day') d LOOP
         IF extract(dow FROM v_day) <> 0 THEN
             v_month := extract(month from v_day)::int;
             FOR v_order_no IN 1..12 LOOP
                 v_shift := md5('seed-shift:'||v_day::text||':'||CASE WHEN v_order_no%2=0 THEN '1' ELSE '2' END)::uuid;
-                v_shift_by_day := CASE WHEN v_order_no%3=0 THEN v_manager ELSE v_cashier END;
+                v_shift_by_day := CASE WHEN v_order_no%2=0 THEN v_cashier ELSE v_manager END;
                 v_order := md5('seed-order:'||to_char(v_day,'YYYYMMDD')||':'||lpad(v_order_no::text,2,'0'))::uuid;
                 IF EXISTS (SELECT 1 FROM orders WHERE id=v_order) THEN CONTINUE; END IF;
                 v_customer := CASE v_order_no%5 WHEN 0 THEN NULL WHEN 1 THEN (SELECT id FROM customers WHERE phone='0908000001') WHEN 2 THEN (SELECT id FROM customers WHERE phone='0908000002') WHEN 3 THEN (SELECT id FROM customers WHERE phone='0908000003') ELSE (SELECT id FROM customers WHERE phone='0908000004') END;
@@ -698,6 +801,7 @@ DECLARE
     v_campaign_code text;
     v_sample record;
 BEGIN
+    IF EXISTS(SELECT 1 FROM system_configs WHERE key='demo.dataset.version' AND value='2026.2' AND store_id IS NULL) THEN RETURN; END IF;
     SELECT id INTO v_store FROM stores WHERE name='Cửa Hàng Trung Tâm' ORDER BY created_at LIMIT 1;
     SELECT id INTO v_manager FROM employees WHERE username='store_manager' LIMIT 1;
     SELECT id INTO v_cashier FROM employees WHERE username='cashier01' LIMIT 1;
@@ -784,8 +888,8 @@ BEGIN
         v_order := md5('seed-promotion-example:'||v_sample.kind)::uuid;
         IF EXISTS (SELECT 1 FROM orders WHERE id=v_order) THEN CONTINUE; END IF;
         v_promotion := md5(v_sample.promotion_key)::uuid;
-        SELECT pt.sku_id,pt.category_id INTO v_target_sku,v_target_category
-        FROM promotion_targets pt WHERE pt.promotion_id=v_promotion ORDER BY pt.id LIMIT 1;
+        v_target_sku := (SELECT pt.sku_id FROM promotion_targets pt WHERE pt.promotion_id=v_promotion ORDER BY pt.id LIMIT 1);
+        v_target_category := (SELECT pt.category_id FROM promotion_targets pt WHERE pt.promotion_id=v_promotion ORDER BY pt.id LIMIT 1);
         v_qty := v_sample.quantity;
         SELECT s.id,s.sell_price,s.tax_rate INTO v_sku,v_price,v_rate
         FROM skus s JOIN products p ON p.id=s.product_id
@@ -863,6 +967,350 @@ BEGIN
 END;
 $promotion_seed$;
 
+-- ===== Copy the complete branch graph to CH02..CH05 =====
+CREATE TEMP TABLE _demo_rows(table_name text,source_id uuid,data jsonb,PRIMARY KEY(table_name,source_id)) ON COMMIT DROP;
+CREATE TEMP TABLE _demo_map(source_id uuid PRIMARY KEY,target_id uuid NOT NULL) ON COMMIT DROP;
+CREATE TEMP TABLE _demo_pending(table_name text PRIMARY KEY) ON COMMIT DROP;
+CREATE TEMP TABLE _demo_edges ON COMMIT DROP AS
+SELECT child.relname::text child_table,a.attname::text child_column,parent.relname::text parent_table
+FROM pg_constraint c JOIN pg_class child ON child.oid=c.conrelid
+JOIN pg_namespace n ON n.oid=child.relnamespace JOIN pg_class parent ON parent.oid=c.confrelid
+JOIN pg_attribute a ON a.attrelid=child.oid AND a.attnum=c.conkey[1]
+WHERE c.contype='f' AND n.nspname='public' AND array_length(c.conkey,1)=1;
+
+CREATE OR REPLACE FUNCTION pg_temp.demo_remap(value jsonb) RETURNS jsonb LANGUAGE plpgsql AS $fn$
+DECLARE k text; v jsonb; result jsonb; mapped uuid;
+BEGIN
+    CASE jsonb_typeof(value)
+    WHEN 'object' THEN
+        result := '{}'::jsonb;
+        FOR k,v IN SELECT * FROM jsonb_each(value) LOOP
+            result := result||jsonb_build_object(k,pg_temp.demo_remap(v));
+        END LOOP;
+        RETURN result;
+    WHEN 'array' THEN
+        SELECT COALESCE(jsonb_agg(pg_temp.demo_remap(x)),'[]'::jsonb) INTO result FROM jsonb_array_elements(value) x;
+        RETURN result;
+    WHEN 'string' THEN
+        IF value#>>'{}' ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' THEN
+            SELECT target_id INTO mapped FROM _demo_map WHERE source_id=(value#>>'{}')::uuid;
+            IF mapped IS NOT NULL THEN RETURN to_jsonb(mapped); END IF;
+        END IF;
+    ELSE NULL;
+    END CASE;
+    RETURN value;
+END;
+$fn$;
+
+DO $branches$
+DECLARE
+    source_store uuid; target record; item record; edge record; row_value jsonb; batch jsonb;
+    names text; changed integer; affected integer; selected_table text;
+    excluded text[] := ARRAY['stores','employees','roles','resources','permissions','role_permissions','customers','suppliers',
+        'member_tiers','loyalty_accounts','refresh_tokens','translations','__EFMigrationsHistory'];
+BEGIN
+    IF EXISTS (SELECT 1 FROM system_configs WHERE key='demo.dataset.version' AND value='2026.2' AND store_id IS NULL) THEN RETURN; END IF;
+    SELECT id INTO source_store FROM stores WHERE code='CH01';
+    FOR item IN SELECT c.table_name FROM information_schema.columns c WHERE c.table_schema='public' AND c.column_name='store_id'
+        AND NOT c.table_name=ANY(excluded) AND EXISTS(SELECT 1 FROM information_schema.columns x WHERE x.table_schema='public' AND x.table_name=c.table_name AND x.column_name='id') LOOP
+        EXECUTE format('INSERT INTO _demo_rows SELECT %L,t.id,to_jsonb(t) FROM %I t WHERE store_id=$1 ON CONFLICT DO NOTHING',item.table_name,item.table_name) USING source_store;
+    END LOOP;
+    LOOP
+        changed := 0;
+        FOR edge IN SELECT * FROM _demo_edges WHERE NOT child_table=ANY(excluded)
+            AND EXISTS(SELECT 1 FROM information_schema.columns c WHERE c.table_schema='public' AND c.table_name=child_table AND c.column_name='id') LOOP
+            EXECUTE format('INSERT INTO _demo_rows SELECT %L,t.id,to_jsonb(t) FROM %I t JOIN _demo_rows p ON p.source_id=t.%I AND p.table_name=%L ON CONFLICT DO NOTHING',
+                edge.child_table,edge.child_table,edge.child_column,edge.parent_table);
+            GET DIAGNOSTICS affected=ROW_COUNT; changed:=changed+affected;
+        END LOOP;
+        EXIT WHEN changed=0;
+    END LOOP;
+    FOR target IN SELECT * FROM stores WHERE code IN ('CH02','CH03','CH04','CH05') ORDER BY code LOOP
+        TRUNCATE _demo_map;
+        INSERT INTO _demo_map SELECT DISTINCT source_id,md5('demo-branch:'||target.code||':'||source_id::text)::uuid FROM _demo_rows;
+        INSERT INTO _demo_map VALUES(source_store,target.id)
+            ON CONFLICT(source_id) DO UPDATE SET target_id=excluded.target_id;
+        INSERT INTO _demo_map
+        SELECT s.id,t.id FROM employees s JOIN employees t ON
+            (s.username='owner' AND t.username='owner') OR
+            (s.username='store_manager' AND t.username='manager'||right(target.code,2)) OR
+            (s.username='cashier01' AND t.username='cashier'||lpad(((right(target.code,2)::int-1)*3+1)::text,2,'0'))
+        WHERE s.username IN ('owner','store_manager','cashier01')
+        ON CONFLICT(source_id) DO UPDATE SET target_id=excluded.target_id;
+        -- The original script already creates CH02/POS-01: map that natural key.
+        INSERT INTO _demo_map SELECT r.source_id,reg.id FROM _demo_rows r
+        JOIN pos_registers reg ON reg.store_id=target.id AND reg.code=r.data->>'code'
+        WHERE r.table_name='pos_registers'
+        ON CONFLICT(source_id) DO UPDATE SET target_id=excluded.target_id;
+        INSERT INTO _demo_pending SELECT DISTINCT table_name FROM _demo_rows;
+        WHILE EXISTS(SELECT 1 FROM _demo_pending) LOOP
+            SELECT p.table_name INTO selected_table FROM _demo_pending p
+            WHERE NOT EXISTS(SELECT 1 FROM _demo_edges e JOIN _demo_pending parent ON parent.table_name=e.parent_table
+                WHERE e.child_table=p.table_name AND e.parent_table<>p.table_name)
+            ORDER BY p.table_name LIMIT 1;
+            IF selected_table IS NULL THEN RAISE EXCEPTION 'Unexpected cycle in demo relationship graph'; END IF;
+            batch := '[]'::jsonb;
+            FOR item IN SELECT data FROM _demo_rows WHERE table_name=selected_table ORDER BY source_id LOOP
+                row_value:=pg_temp.demo_remap(item.data);
+                IF selected_table='invoices' THEN
+                    row_value:=jsonb_set(row_value,'{invoice_no}',to_jsonb(replace(row_value->>'invoice_no','HD-CH01-','HD-'||target.code||'-')));
+                ELSIF selected_table='vouchers' THEN
+                    row_value:=jsonb_set(row_value,'{code}',to_jsonb(target.code||'-'||(row_value->>'code')));
+                ELSIF selected_table='orders' AND row_value->>'applied_voucher_code' IS NOT NULL THEN
+                    row_value:=jsonb_set(row_value,'{applied_voucher_code}',to_jsonb(target.code||'-'||(row_value->>'applied_voucher_code')));
+                ELSIF selected_table='payments' THEN
+                    IF row_value->>'merchant_reference' IS NOT NULL THEN row_value:=jsonb_set(row_value,'{merchant_reference}',to_jsonb('POS'||upper(substr(md5(target.code||':'||(row_value->>'merchant_reference')),1,20)))); END IF;
+                    IF row_value->>'transaction_ref' IS NOT NULL THEN row_value:=jsonb_set(row_value,'{transaction_ref}',to_jsonb(target.code||'-'||(row_value->>'transaction_ref'))); END IF;
+                ELSIF selected_table='chat_conversations' THEN
+                    row_value:=jsonb_set(row_value,'{session_id}',to_jsonb(target.code||'-'||(row_value->>'session_id')));
+                END IF;
+                batch:=batch||jsonb_build_array(row_value);
+            END LOOP;
+            SELECT string_agg(quote_ident(column_name),',' ORDER BY ordinal_position) INTO names FROM information_schema.columns
+            WHERE table_schema='public' AND table_name=selected_table AND is_generated='NEVER';
+            EXECUTE format('INSERT INTO %I (%s) SELECT %s FROM jsonb_populate_recordset(NULL::%I,$1) ON CONFLICT DO NOTHING',selected_table,names,names,selected_table) USING batch;
+            DELETE FROM _demo_pending WHERE table_name=selected_table;
+        END LOOP;
+        INSERT INTO invoice_sequences(store_id,invoice_date,last_value)
+        SELECT target.id,invoice_date,last_value FROM invoice_sequences WHERE store_id=source_store
+        ON CONFLICT(store_id,invoice_date) DO NOTHING;
+    END LOOP;
+    -- Give all three cashiers historical shifts/orders, retaining branch ownership.
+    WITH ranked AS (
+        SELECT sh.id,st.code,row_number() OVER(PARTITION BY sh.store_id ORDER BY sh.opened_at,sh.id) n
+        FROM shifts sh JOIN stores st ON st.id=sh.store_id JOIN employees e ON e.id=sh.employee_id
+        JOIN roles r ON r.id=e.role_id WHERE st.code IN ('CH01','CH02','CH03','CH04','CH05') AND r.name='Cashier'
+    )
+    UPDATE shifts sh SET employee_id=e.id FROM ranked x JOIN employees e
+        ON e.username='cashier'||lpad(((right(x.code,2)::int-1)*3+1+((x.n-1)%3))::text,2,'0') WHERE sh.id=x.id;
+    UPDATE orders o SET created_by=sh.employee_id FROM shifts sh WHERE sh.id=o.shift_id;
+    UPDATE customers c SET total_spending=COALESCE((SELECT sum(grand_total) FROM orders WHERE customer_id=c.id AND status='Paid'),0)
+    WHERE c.phone LIKE '090800000%';
+    UPDATE customers c SET member_tier_id=(SELECT mt.id FROM member_tiers mt WHERE mt.min_spending<=c.total_spending ORDER BY mt.min_spending DESC LIMIT 1)
+    WHERE c.phone LIKE '090800000%';
+    UPDATE loyalty_accounts a SET points_balance=COALESCE((SELECT sum(CASE WHEN type='Redeem' THEN -points ELSE points END) FROM point_transactions WHERE customer_id=a.customer_id),0)
+    WHERE EXISTS(SELECT 1 FROM customers c WHERE c.id=a.customer_id AND c.phone LIKE '090800000%');
+    UPDATE shifts sh SET closing_cash=sh.opening_cash+COALESCE((SELECT sum(p.amount-COALESCE(p.change_amount,0)) FROM payments p JOIN orders o ON o.id=p.order_id
+        WHERE o.shift_id=sh.id AND p.status='Success' AND p.method='Cash'),0),
+        closed_at=GREATEST(sh.closed_at,COALESCE((SELECT max(o.created_at)+interval '10 minutes' FROM orders o WHERE o.shift_id=sh.id),sh.closed_at))
+    WHERE sh.status='Closed';
+    UPDATE shifts sh SET actual_cash=sh.closing_cash+((extract(doy FROM sh.opened_at)::int%5)-2)*10000 WHERE sh.status='Closed';
+END;
+$branches$;
+
+-- ===== Current promotions, shelves, SKU locations and picking examples =====
+DO $enrich$
+DECLARE
+    st record; cat record; sku record; cashier record; k integer; z integer; shelf_no integer;
+    manager_id uuid; layout_id uuid; zone_id uuid; shelf_id uuid; level_id uuid; placement_id uuid;
+    promotion_id uuid; x integer; y integer; pick_id uuid; p record; shift_id uuid; proposal_id uuid;
+    sku_number integer; total_shelves integer;
+BEGIN
+    IF EXISTS(SELECT 1 FROM system_configs WHERE key='demo.dataset.version' AND value='2026.2' AND store_id IS NULL) THEN RETURN; END IF;
+    FOR st IN SELECT * FROM stores WHERE code IN ('CH01','CH02','CH03','CH04','CH05') ORDER BY code LOOP
+        SELECT e.id INTO manager_id FROM employees e JOIN roles r ON r.id=e.role_id WHERE e.store_id=st.id AND r.name='StoreManager' LIMIT 1;
+        -- A single shared receipt renderer reads these per-store header/footer fields.
+        UPDATE stores SET tax_code='031000000'||right(code,1),receipt_header='ORAPOS DEMO — '||name,
+            receipt_footer='Cảm ơn quý khách! Hóa đơn dữ liệu demo của '||code||'.' WHERE id=st.id;
+        INSERT INTO system_configs(id,store_id,key,value,updated_at) VALUES
+            (md5('demo-paper:'||st.code)::uuid,st.id,'pos.receipt.paper_width','80',now()),
+            (md5('demo-stock-alert:'||st.code)::uuid,st.id,'pos.inventory.low_stock_alert','true',now())
+        ON CONFLICT DO NOTHING;
+        -- 90+ distinct promotional SKUs: 30 per family, plus category/time/cart offers.
+        FOR k IN 1..6 LOOP
+            promotion_id:=md5('demo-current-promotion:'||st.code||':'||k)::uuid;
+            INSERT INTO promotions(id,store_id,name,type,value,min_order_amount,max_discount_amount,conditions_json,priority,is_stackable,is_exclusive,applies_to,status,valid_from,valid_to,created_by,created_at)
+            VALUES(promotion_id,st.id,st.code||' — '||CASE k WHEN 1 THEN 'Giảm 8% nhóm 30 sản phẩm' WHEN 2 THEN 'Giảm 3.000đ nhóm 30 sản phẩm'
+                WHEN 3 THEN 'Mua 2 tặng 1 nhóm 30 sản phẩm' WHEN 4 THEN 'Giảm 20.000đ đơn từ 200.000đ' WHEN 5 THEN 'Happy Hour 14–17h giảm 10%' ELSE 'Giảm 5% hóa đơn từ 100.000đ' END,
+                CASE k WHEN 1 THEN 'PercentSku' WHEN 2 THEN 'FixedSku' WHEN 3 THEN 'BuyXGetY' WHEN 4 THEN 'CartFixed' WHEN 5 THEN 'HappyHour' ELSE 'CartPercent' END,
+                CASE k WHEN 1 THEN 8 WHEN 2 THEN 3000 WHEN 3 THEN 0 WHEN 4 THEN 20000 WHEN 5 THEN 10 ELSE 5 END,
+                CASE k WHEN 4 THEN 200000 WHEN 6 THEN 100000 ELSE 0 END,100000,
+                CASE k WHEN 3 THEN '{"BuyQuantity":2,"GetQuantity":1,"FreeSkuId":null,"DiscountPercent":100}'::jsonb
+                    WHEN 5 THEN '{"StartTime":"14:00:00","EndTime":"17:00:00","DaysOfWeek":[0,1,2,3,4,5,6]}'::jsonb ELSE NULL END,
+                20+k,FALSE,FALSE,CASE WHEN k<=3 THEN 'SKU' WHEN k=5 THEN 'Category' ELSE 'All' END,'Active',
+                date_trunc('day',now())-interval '30 days',date_trunc('day',now())+interval '180 days',manager_id,now());
+            IF k<=3 THEN
+                INSERT INTO promotion_targets(id,promotion_id,category_id,sku_id)
+                SELECT md5('demo-target:'||promotion_id::text||':'||s.id::text)::uuid,promotion_id,NULL,s.id
+                FROM (SELECT id FROM skus WHERE store_id=st.id ORDER BY sku_code OFFSET (k-1)*30 LIMIT 30) s;
+            ELSIF k=5 THEN
+                INSERT INTO promotion_targets(id,promotion_id,category_id,sku_id)
+                SELECT md5('demo-target:'||promotion_id::text||':'||c.id::text)::uuid,promotion_id,c.id,NULL
+                FROM (SELECT id FROM categories WHERE store_id=st.id ORDER BY name LIMIT 3) c;
+            END IF;
+            IF k IN (3,4,6) THEN
+                INSERT INTO vouchers(id,promotion_id,code,max_uses,used_count,per_customer_limit,is_active,expires_at)
+                VALUES(md5('demo-voucher:'||promotion_id::text)::uuid,promotion_id,st.code||'-DEMO-'||k,1000,0,10,TRUE,date_trunc('day',now())+interval '180 days');
+            END IF;
+        END LOOP;
+        FOR k IN 1..2 LOOP
+            layout_id:=md5('demo-layout:'||st.code||':'||k)::uuid;
+            INSERT INTO store_layouts(id,store_id,version_number,name,grid_width,grid_height,status,revision,created_by,created_at,updated_at,published_by,published_at)
+            VALUES(layout_id,st.id,k,st.name||CASE k WHEN 1 THEN ' — Sơ đồ đang dùng' ELSE ' — Bản chỉnh sửa' END,26,22,
+                CASE k WHEN 1 THEN 'Active' ELSE 'Draft' END,1,manager_id,now(),now(),CASE WHEN k=1 THEN manager_id END,CASE WHEN k=1 THEN now() END);
+            INSERT INTO store_layout_cells(id,layout_id,x,y,cell_type,traversal_cost)
+            SELECT md5('demo-cell:'||layout_id::text||':'||gx||':'||gy)::uuid,layout_id,gx,gy,
+                CASE WHEN gx=0 AND gy=0 THEN 'Entrance' WHEN gx=1 AND gy=0 THEN 'Checkout' ELSE 'Walkway' END,1
+            FROM generate_series(0,25) gx CROSS JOIN generate_series(0,21) gy;
+            FOR z IN 0..3 LOOP
+                zone_id:=md5('demo-zone:'||layout_id::text||':'||z)::uuid;
+                INSERT INTO store_zones(id,layout_id,code,name,color,position_x,position_y,width,height,created_at,updated_at)
+                VALUES(zone_id,layout_id,'Z'||(z+1),CASE z WHEN 0 THEN 'Thực phẩm & sữa' WHEN 1 THEN 'Đồ uống & bánh kẹo' WHEN 2 THEN 'Gia dụng & chăm sóc' ELSE 'Hàng tiêu dùng' END,
+                    CASE z WHEN 0 THEN '#F59E0B' WHEN 1 THEN '#3B82F6' WHEN 2 THEN '#10B981' ELSE '#8B5CF6' END,(z%2)*13,(z/2)*11,13,11,now(),now());
+            END LOOP;
+            shelf_no:=0;
+            FOR cat IN SELECT * FROM categories WHERE store_id=st.id ORDER BY name LOOP
+                x:=2+(shelf_no%4)*6; y:=3+(shelf_no/4)*5;
+                zone_id:=md5('demo-zone:'||layout_id::text||':'||((CASE WHEN y>=11 THEN 2 ELSE 0 END)+(CASE WHEN x>=13 THEN 1 ELSE 0 END)))::uuid;
+                shelf_id:=md5('demo-shelf:'||layout_id::text||':'||cat.id::text)::uuid;
+                INSERT INTO shelves(id,layout_id,zone_id,code,name,position_x,position_y,width,height,orientation,status,created_at,updated_at)
+                VALUES(shelf_id,layout_id,zone_id,'K'||lpad((shelf_no+1)::text,2,'0'),'Kệ '||cat.name,x,y,2,2,'North','Active',now(),now());
+                FOR z IN 1..3 LOOP
+                    INSERT INTO shelf_levels(id,shelf_id,level_number,label,sort_order)
+                    VALUES(md5('demo-level:'||shelf_id::text||':'||z)::uuid,shelf_id,z,'Tầng '||z,z);
+                END LOOP;
+                sku_number:=0;
+                FOR sku IN SELECT s.* FROM skus s JOIN products pr ON pr.id=s.product_id WHERE s.store_id=st.id AND pr.category_id=cat.id ORDER BY s.sku_code LOOP
+                    level_id:=md5('demo-level:'||shelf_id::text||':'||(1+sku_number%3))::uuid;
+                    placement_id:=md5('demo-placement:'||layout_id::text||':'||sku.id::text)::uuid;
+                    INSERT INTO product_placements(id,shelf_level_id,sku_id,is_primary,note,updated_by,created_at,updated_at)
+                    VALUES(placement_id,level_id,sku.id,TRUE,'Vị trí demo '||st.code||' / K'||lpad((shelf_no+1)::text,2,'0'),manager_id,now(),now());
+                    IF k=1 THEN
+                        INSERT INTO product_placement_histories(id,layout_id,sku_id,action,from_shelf_level_id,to_shelf_level_id,performed_by,note,created_at)
+                        VALUES(md5('demo-placement-history:'||placement_id::text)::uuid,layout_id,sku.id,'Assigned',NULL,level_id,manager_id,'Xếp hàng ban đầu cho demo',now());
+                    END IF;
+                    sku_number:=sku_number+1;
+                END LOOP;
+                shelf_no:=shelf_no+1;
+            END LOOP;
+        END LOOP;
+        layout_id:=md5('demo-layout:'||st.code||':1')::uuid;
+        FOR k IN 1..4 LOOP
+            pick_id:=md5('demo-picking:'||st.code||':'||k)::uuid;
+            SELECT e.id INTO cashier FROM employees e JOIN roles r ON r.id=e.role_id WHERE e.store_id=st.id AND r.name='Cashier' ORDER BY e.username OFFSET ((k-1)%3) LIMIT 1;
+            INSERT INTO picking_orders(id,store_id,layout_id,order_id,assigned_to,status,created_by,created_at,started_at,completed_at)
+            VALUES(pick_id,st.id,layout_id,NULL,cashier.id,CASE k WHEN 1 THEN 'Pending' WHEN 2 THEN 'Picking' WHEN 3 THEN 'Completed' ELSE 'Partial' END,
+                manager_id,now()-interval '30 minutes',CASE WHEN k>1 THEN now()-interval '20 minutes' END,CASE WHEN k>2 THEN now()-interval '10 minutes' END);
+            FOR p IN SELECT pl.id placement,pl.sku_id,sh.code,lev.level_number,zn.name zone_name,
+                row_number() OVER(ORDER BY s.sku_code) seq
+                FROM product_placements pl JOIN shelf_levels lev ON lev.id=pl.shelf_level_id JOIN shelves sh ON sh.id=lev.shelf_id
+                JOIN store_zones zn ON zn.id=sh.zone_id JOIN skus s ON s.id=pl.sku_id
+                WHERE sh.layout_id=md5('demo-layout:'||st.code||':1')::uuid AND pl.is_primary ORDER BY s.sku_code LIMIT 3 LOOP
+                INSERT INTO picking_order_items(id,picking_order_id,sku_id,requested_qty,picked_qty,status,placement_id,shelf_code_snapshot,level_number_snapshot,zone_name_snapshot,confirmed_at,note)
+                VALUES(md5('demo-picking-item:'||pick_id::text||':'||p.seq)::uuid,pick_id,p.sku_id,2,
+                    CASE WHEN k=3 OR (k=4 AND p.seq<3) OR (k=2 AND p.seq=1) THEN 2 ELSE 0 END,
+                    CASE WHEN k=3 OR (k=4 AND p.seq<3) OR (k=2 AND p.seq=1) THEN 'Picked' WHEN k=4 THEN 'Missing' ELSE 'Pending' END,
+                    p.placement,p.code,p.level_number,p.zone_name,CASE WHEN k=3 OR k=4 OR(k=2 AND p.seq=1) THEN now()-interval '10 minutes' END,'Phiếu soạn hàng demo');
+            END LOOP;
+        END LOOP;
+        -- An expired, non-actionable AI proposal, linked to the correct cashier/shift/SKU.
+        SELECT sh.id,sh.employee_id INTO shift_id,manager_id FROM shifts sh WHERE sh.store_id=st.id ORDER BY sh.opened_at LIMIT 1;
+        proposal_id:=md5('demo-ai-proposal:'||st.code)::uuid;
+        INSERT INTO ai_order_proposals(id,employee_id,store_id,shift_id,customer_id,note,status,revision,created_at,expires_at,confirmed_at,committed_order_id,preview_subtotal,preview_discount,preview_tax,preview_total)
+        VALUES(proposal_id,manager_id,st.id,shift_id,NULL,'Đề xuất AI mẫu đã hết hạn','Expired',2,now()-interval '1 hour',now()-interval '50 minutes',NULL,NULL,0,0,0,0);
+        INSERT INTO ai_order_proposal_items(id,proposal_id,original_query,requested_qty,resolved_sku_id,resolution,product_name_snapshot,sku_code_snapshot,unit_price_snapshot,qty_on_hand_snapshot,selected_by_user)
+        SELECT md5('demo-ai-item:'||proposal_id::text||':'||s.id::text)::uuid,proposal_id,left(pr.name,100),2,s.id,'Resolved',pr.name,s.sku_code,s.sell_price,se.qty_on_hand,FALSE
+        FROM skus s JOIN products pr ON pr.id=s.product_id JOIN stock_entries se ON se.sku_id=s.id AND se.store_id=st.id WHERE s.store_id=st.id ORDER BY s.sku_code LIMIT 2;
+        UPDATE ai_order_proposals ap SET preview_subtotal=x.subtotal,preview_tax=x.tax,preview_total=x.subtotal+x.tax
+        FROM (SELECT sum(i.requested_qty*i.unit_price_snapshot) subtotal,
+                sum(round(i.requested_qty*i.unit_price_snapshot*s.tax_rate/100,2)) tax
+              FROM ai_order_proposal_items i JOIN skus s ON s.id=i.resolved_sku_id
+              WHERE i.proposal_id=md5('demo-ai-proposal:'||st.code)::uuid) x
+        WHERE ap.id=md5('demo-ai-proposal:'||st.code)::uuid;
+    END LOOP;
+    INSERT INTO system_configs(id,store_id,key,value,updated_at)
+    VALUES(md5('demo-dataset-version')::uuid,NULL,'demo.dataset.version','2026.2',now());
+END;
+$enrich$;
+
+-- ===== Fail the entire transaction if any relationship/business invariant is broken =====
+DO $verify$
+DECLARE relation record; violations bigint; st record; item record; expected_pin text; expected_password text;
+    secret_value text:=current_setting('orapos.pin_lookup_secret',true);
+BEGIN
+    FOR relation IN
+        SELECT child.relname child_table,parent.relname parent_table,c.conname,
+            string_agg(format('ch.%I=pa.%I',ca.attname,pa.attname),' AND ' ORDER BY pos.i) join_sql,
+            string_agg(format('ch.%I IS NOT NULL',ca.attname),' AND ' ORDER BY pos.i) nonnull_sql,
+            (array_agg(pa.attname ORDER BY pos.i))[1] parent_key
+        FROM pg_constraint c JOIN pg_class child ON child.oid=c.conrelid JOIN pg_class parent ON parent.oid=c.confrelid
+        JOIN pg_namespace ns ON ns.oid=child.relnamespace
+        CROSS JOIN LATERAL generate_subscripts(c.conkey,1) pos(i)
+        JOIN pg_attribute ca ON ca.attrelid=child.oid AND ca.attnum=c.conkey[pos.i]
+        JOIN pg_attribute pa ON pa.attrelid=parent.oid AND pa.attnum=c.confkey[pos.i]
+        WHERE c.contype='f' AND ns.nspname='public'
+        GROUP BY child.relname,parent.relname,c.conname
+    LOOP
+        EXECUTE format('SELECT count(*) FROM %I ch LEFT JOIN %I pa ON %s WHERE %s AND pa.%I IS NULL',
+            relation.child_table,relation.parent_table,relation.join_sql,relation.nonnull_sql,relation.parent_key) INTO violations;
+        IF violations>0 THEN RAISE EXCEPTION 'Demo FK validation failed: % (% orphan rows)',relation.conname,violations; END IF;
+    END LOOP;
+    IF (SELECT count(*) FROM stores WHERE code IN ('CH01','CH02','CH03','CH04','CH05'))<>5 THEN RAISE EXCEPTION 'Expected 5 demo stores'; END IF;
+    IF (SELECT count(*) FROM resources) < 24 OR (SELECT count(*) FROM permissions)<65 THEN RAISE EXCEPTION 'Current permission catalog incomplete'; END IF;
+    FOR st IN SELECT * FROM stores WHERE code IN ('CH01','CH02','CH03','CH04','CH05') LOOP
+        IF (SELECT count(*) FROM skus WHERE store_id=st.id)<>380 THEN RAISE EXCEPTION '%: expected 380 SKUs',st.code; END IF;
+        IF (SELECT count(*) FROM employees e JOIN roles r ON r.id=e.role_id WHERE e.store_id=st.id AND r.name='Cashier')<>3 THEN RAISE EXCEPTION '%: expected 3 cashiers',st.code; END IF;
+        IF (SELECT count(*) FROM employees e JOIN roles r ON r.id=e.role_id WHERE e.store_id=st.id AND r.name='StoreManager')<>1 THEN RAISE EXCEPTION '%: expected 1 manager',st.code; END IF;
+        IF (SELECT count(*) FROM pos_registers WHERE store_id=st.id)<2 THEN RAISE EXCEPTION '%: missing registers',st.code; END IF;
+        IF (SELECT count(*) FROM store_layouts WHERE store_id=st.id AND status='Active')<>1 THEN RAISE EXCEPTION '%: expected one active layout',st.code; END IF;
+        IF (SELECT count(*) FROM product_placements pp JOIN shelf_levels sl ON sl.id=pp.shelf_level_id JOIN shelves sh ON sh.id=sl.shelf_id
+            JOIN store_layouts l ON l.id=sh.layout_id WHERE l.store_id=st.id AND l.status='Active' AND pp.is_primary)<>380 THEN RAISE EXCEPTION '%: missing primary SKU locations',st.code; END IF;
+        IF (SELECT count(DISTINCT pt.sku_id) FROM promotion_targets pt JOIN promotions p ON p.id=pt.promotion_id
+            WHERE p.store_id=st.id AND p.status='Active' AND p.valid_from<=now() AND p.valid_to>now())<90 THEN RAISE EXCEPTION '%: expected 90 currently discounted SKUs',st.code; END IF;
+        IF st.receipt_header IS NULL OR st.receipt_footer IS NULL OR st.address IS NULL OR st.tax_code IS NULL THEN RAISE EXCEPTION '%: receipt identity incomplete',st.code; END IF;
+    END LOOP;
+    SELECT count(*) INTO violations FROM orders o JOIN shifts sh ON sh.id=o.shift_id JOIN employees e ON e.id=o.created_by
+        JOIN pos_registers reg ON reg.id=sh.register_id
+        WHERE o.store_id<>sh.store_id OR o.store_id<>e.store_id OR sh.store_id<>reg.store_id OR o.created_by<>sh.employee_id;
+    IF violations>0 THEN RAISE EXCEPTION 'Order/shift/employee/register branch mismatch: %',violations; END IF;
+    SELECT count(*) INTO violations FROM order_items oi JOIN orders o ON o.id=oi.order_id JOIN skus s ON s.id=oi.sku_id WHERE o.store_id<>s.store_id;
+    IF violations>0 THEN RAISE EXCEPTION 'Order item SKU belongs to another branch: %',violations; END IF;
+    SELECT count(*) INTO violations FROM orders o WHERE o.status='Paid' AND abs(o.grand_total-COALESCE((SELECT sum(p.amount-COALESCE(p.change_amount,0)) FROM payments p WHERE p.order_id=o.id AND p.status='Success'),0))>0.01;
+    IF violations>0 THEN RAISE EXCEPTION 'Paid orders do not reconcile with successful payments: %',violations; END IF;
+    SELECT count(*) INTO violations FROM invoices i JOIN orders o ON o.id=i.order_id WHERE abs(i.grand_total-o.grand_total)>0.01;
+    IF violations>0 THEN RAISE EXCEPTION 'Invoice/order total mismatch: %',violations; END IF;
+    SELECT count(*) INTO violations FROM stock_entries se WHERE se.qty_on_hand<0 OR abs(se.qty_on_hand-COALESCE((SELECT sum(qty) FROM stock_batches b WHERE b.store_id=se.store_id AND b.sku_id=se.sku_id),0))>0.001;
+    IF violations>0 THEN RAISE EXCEPTION 'Stock summary/batch mismatch or negative stock: %',violations; END IF;
+    SELECT count(*) INTO violations FROM product_placements pp JOIN skus s ON s.id=pp.sku_id JOIN shelf_levels sl ON sl.id=pp.shelf_level_id
+        JOIN shelves sh ON sh.id=sl.shelf_id JOIN store_layouts l ON l.id=sh.layout_id WHERE s.store_id<>l.store_id;
+    IF violations>0 THEN RAISE EXCEPTION 'Product placement belongs to another branch: %',violations; END IF;
+    SELECT count(*) INTO violations FROM promotion_targets pt JOIN promotions p ON p.id=pt.promotion_id
+        LEFT JOIN skus s ON s.id=pt.sku_id LEFT JOIN categories c ON c.id=pt.category_id
+        WHERE (s.id IS NOT NULL AND s.store_id<>p.store_id) OR (c.id IS NOT NULL AND c.store_id<>p.store_id);
+    IF violations>0 THEN RAISE EXCEPTION 'Promotion targets belong to another branch: %',violations; END IF;
+    SELECT count(*) INTO violations FROM shelves a JOIN shelves b ON a.layout_id=b.layout_id AND a.id<b.id
+        WHERE a.position_x<b.position_x+b.width AND a.position_x+a.width>b.position_x
+          AND a.position_y<b.position_y+b.height AND a.position_y+a.height>b.position_y;
+    IF violations>0 THEN RAISE EXCEPTION 'Overlapping shelves: %',violations; END IF;
+    SELECT count(*) INTO violations FROM shelves sh JOIN store_layouts l ON l.id=sh.layout_id
+        WHERE sh.position_x<0 OR sh.position_y<0 OR sh.width<=0 OR sh.height<=0 OR sh.position_x+sh.width>l.grid_width OR sh.position_y+sh.height>l.grid_height;
+    IF violations>0 THEN RAISE EXCEPTION 'Shelves outside layout bounds: %',violations; END IF;
+    SELECT count(*) INTO violations FROM skus s WHERE (SELECT count(*) FROM product_placements pp JOIN shelf_levels sl ON sl.id=pp.shelf_level_id
+        JOIN shelves sh ON sh.id=sl.shelf_id JOIN store_layouts l ON l.id=sh.layout_id WHERE pp.sku_id=s.id AND pp.is_primary AND l.status='Active')<>1;
+    IF violations>0 THEN RAISE EXCEPTION 'Each SKU must have exactly one primary active shelf location: %',violations; END IF;
+    SELECT count(*) INTO violations FROM picking_order_items pi JOIN picking_orders po ON po.id=pi.picking_order_id JOIN skus s ON s.id=pi.sku_id
+        LEFT JOIN product_placements pp ON pp.id=pi.placement_id WHERE po.store_id<>s.store_id OR (pi.placement_id IS NOT NULL AND (pp.id IS NULL OR pp.sku_id<>pi.sku_id));
+    IF violations>0 THEN RAISE EXCEPTION 'Picking item/SKU/placement relationship mismatch: %',violations; END IF;
+    SELECT count(*) INTO violations FROM roles r WHERE r.name='Cashier' AND r.store_id IS NULL AND
+        (SELECT count(*) FROM role_permissions rp JOIN permissions p ON p.id=rp.permission_id WHERE rp.role_id=r.id
+            AND p.code IN ('store_layouts:read','product_placements:read','picking_orders:read'))<>3;
+    IF violations>0 THEN RAISE EXCEPTION 'Cashier Smart Store read permissions missing'; END IF;
+    IF secret_value IS NOT NULL AND length(secret_value)>0 THEN
+        FOR item IN SELECT * FROM employees WHERE username='owner' OR username='store_manager' OR username~'^manager0[2-5]$' OR username~'^cashier(0[1-9]|1[0-5])$' LOOP
+            expected_password:=CASE WHEN item.username='owner' THEN 'Owner@123' WHEN item.username LIKE 'cashier%' THEN 'Cashier@123' ELSE 'Manager@123' END;
+            expected_pin:=CASE WHEN item.username='owner' THEN '888888' WHEN item.username='store_manager' THEN '123456'
+                WHEN item.username='cashier01' THEN '654321' WHEN item.username LIKE 'manager%' THEN (200000+right(item.username,2)::int)::text
+                ELSE (300000+right(item.username,2)::int)::text END;
+            IF crypt(expected_password,item.password_hash)<>item.password_hash OR crypt(expected_pin,item.pin_hash)<>item.pin_hash
+                OR item.pin_lookup_hash<>encode(hmac(convert_to(expected_pin,'UTF8'),convert_to(secret_value,'UTF8'),'sha256'),'hex') THEN
+                RAISE EXCEPTION 'Demo password/PIN/lookup hash mismatch for %. Use the correct API PIN lookup secret or a fresh demo DB.',item.username;
+            END IF;
+        END LOOP;
+    END IF;
+    RAISE NOTICE 'Demo verification passed: foreign keys, scope, payment totals, invoices, stock batches, placements and account hashes.';
+END;
+$verify$;
+
 COMMIT;
 
 -- Relationship / integrity smoke checks for all operational seed groups.
@@ -871,3 +1319,16 @@ UNION ALL SELECT 'seed_invoices', count(*) FROM invoices WHERE issued_at >= '202
 UNION ALL SELECT 'seed_payments', count(*) FROM payments WHERE paid_at >= '2026-09-01+07' AND paid_at < '2027-01-01+07'
 UNION ALL SELECT 'seed_stock_receipts', count(*) FROM stock_in_vouchers WHERE created_at >= '2026-09-01+07' AND created_at < '2027-01-01+07'
 UNION ALL SELECT 'seed_stock_transactions', count(*) FROM stock_transactions WHERE created_at >= '2026-09-01+07' AND created_at < '2027-01-01+07';
+
+-- Per-store summary (accounts/categories/products/stock/sales/discounts/maps).
+SELECT st.code,st.name,
+    (SELECT count(*) FROM employees e WHERE e.store_id=st.id) employees,
+    (SELECT count(*) FROM skus s WHERE s.store_id=st.id) skus,
+    (SELECT count(*) FROM orders o WHERE o.store_id=st.id) orders,
+    (SELECT count(*) FROM invoices i JOIN orders o ON o.id=i.order_id WHERE o.store_id=st.id) invoices,
+    (SELECT count(*) FROM promotions p WHERE p.store_id=st.id) promotions,
+    (SELECT count(*) FROM store_layouts l WHERE l.store_id=st.id) layouts,
+    (SELECT count(*) FROM shelves sh JOIN store_layouts l ON l.id=sh.layout_id WHERE l.store_id=st.id) shelves,
+    (SELECT count(*) FROM product_placements pp JOIN shelf_levels sl ON sl.id=pp.shelf_level_id
+        JOIN shelves sh ON sh.id=sl.shelf_id JOIN store_layouts l ON l.id=sh.layout_id WHERE l.store_id=st.id AND l.status='Active') active_locations
+FROM stores st WHERE code IN ('CH01','CH02','CH03','CH04','CH05') ORDER BY code;
