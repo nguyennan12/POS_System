@@ -1,0 +1,23 @@
+name: Desktop build
+on:
+  push:
+    branches: [main, develop]
+    paths: ['src/POS.WinUI/**', 'src/POS.Contracts/**', 'scripts/Publish-Desktop.ps1', 'scripts/Build-Installer.ps1', 'packaging/**', '.github/workflows/desktop.yml', '.github/workflows/release-desktop.yml']
+  pull_request:
+    branches: [main, develop]
+    paths: ['src/POS.WinUI/**', 'src/POS.Contracts/**', 'scripts/Publish-Desktop.ps1', 'scripts/Build-Installer.ps1', 'packaging/**', '.github/workflows/desktop.yml', '.github/workflows/release-desktop.yml']
+permissions:
+  contents: read
+concurrency:
+  group: desktop-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - name: Compile WPF Release
+        run: dotnet build src/POS.WinUI/POS.WinUI.csproj -c Release

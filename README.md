@@ -24,6 +24,8 @@ Hệ thống quản lý bán hàng (POS) xây dựng theo kiến trúc Clean Arc
 
 Hướng dẫn deploy API lên Render với PostgreSQL/Redis có sẵn, đóng gói WPF và hosting landing page: [Deployment guide](docs/deployment_render.md).
 
+Landing page HTML, phát hành bộ cài tự động theo tag và hướng dẫn tải/cập nhật: [OraPos distribution](docs/desktop_distribution.md).
+
 ### Cấu hình Trợ lý AI Groq
 
 Trợ lý AI dùng các tool để tra cứu dữ liệu POS theo quyền và chi nhánh đăng nhập. AI có thể chuẩn bị đề xuất đơn hàng; thu ngân phải kiểm tra và bấm xác nhận trên thẻ đề xuất để tạo Draft. API key chỉ được cấu hình ở backend.

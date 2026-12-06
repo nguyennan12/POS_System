@@ -3,8 +3,41 @@ name: POS Backend CI
 on:
   push:
     branches: [main, develop]
+    paths:
+      - 'src/POS.Api/**'
+      - 'src/POS.Application/**'
+      - 'src/POS.Infrastructure/**'
+      - 'src/POS.Domain/**'
+      - 'src/POS.Contracts/**'
+      - 'tests/POS.Api.Tests/**'
+      - 'tests/POS.Application.Tests/**'
+      - 'tests/POS.Infrastructure.Tests/**'
+      - 'tests/POS.Domain.Tests/**'
+      - 'docker/**'
+      - 'docs/pos_business_logic.md'
+      - '.github/workflows/ci.yml'
   pull_request:
     branches: [main, develop]
+    paths:
+      - 'src/POS.Api/**'
+      - 'src/POS.Application/**'
+      - 'src/POS.Infrastructure/**'
+      - 'src/POS.Domain/**'
+      - 'src/POS.Contracts/**'
+      - 'tests/POS.Api.Tests/**'
+      - 'tests/POS.Application.Tests/**'
+      - 'tests/POS.Infrastructure.Tests/**'
+      - 'tests/POS.Domain.Tests/**'
+      - 'docker/**'
+      - 'docs/pos_business_logic.md'
+      - '.github/workflows/ci.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: backend-${{ github.ref }}
+  cancel-in-progress: true
 
 env:
   DOTNET_VERSION: "10.0.x"
