@@ -33,7 +33,15 @@ Release metadata updates on page load without a website rebuild. The current
 deployment branch is `develop`; change the two deployment conditions in
 `.github/workflows/landing.yml` when production moves to `main`.
 
-## Optional deployment on Render
+## Alternative website hosts
+
+### Vercel custom domain
+
+For `https://orapos.static4j.app/`, import this repository with **Production Branch: develop**, **Root Directory: repository root (empty)** and **Framework Preset: Other**. The root `vercel.json` runs `node scripts/build-landing.mjs` and serves `artifacts/site`; leave dashboard build/output overrides unset. Node.js 24 is suitable. Do not upload the original standalone HTML or deploy from the old `main` branch: that file still has placeholder download/version values.
+
+If the Vercel project currently uses `landing` as Root Directory, clear that setting before redeploying: the build needs the shared logo under `src/POS.WinUI`. Redeploy the newest `develop` commit and refresh the page. Public metadata files should be reachable at `/assets/site-config.js` and `/assets/release.js`.
+
+### Render Static Site
 
 Create a **Static Site** from this repository, or use `render.yaml` as a Blueprint. It defines only the website; it doesn't create or replace the existing backend/PostgreSQL/Redis.
 

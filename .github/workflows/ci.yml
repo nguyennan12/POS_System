@@ -18,19 +18,9 @@ on:
       - '.github/workflows/ci.yml'
   pull_request:
     branches: [main, develop]
-    paths:
-      - 'src/POS.Api/**'
-      - 'src/POS.Application/**'
-      - 'src/POS.Infrastructure/**'
-      - 'src/POS.Domain/**'
-      - 'src/POS.Contracts/**'
-      - 'tests/POS.Api.Tests/**'
-      - 'tests/POS.Application.Tests/**'
-      - 'tests/POS.Infrastructure.Tests/**'
-      - 'tests/POS.Domain.Tests/**'
-      - 'docker/**'
-      - 'docs/pos_business_logic.md'
-      - '.github/workflows/ci.yml'
+    # This job is a required PR check: path-filtering the entire workflow
+    # leaves documentation/landing-only PRs waiting forever for its status.
+  workflow_dispatch:
 
 permissions:
   contents: read

@@ -9,6 +9,7 @@ on:
       - 'src/POS.WinUI/Resources/Assets/logo.*'
       - '.github/workflows/landing.yml'
       - 'render.yaml'
+      - 'vercel.json'
   pull_request:
     branches: [main, develop]
     paths:
@@ -18,6 +19,7 @@ on:
       - 'src/POS.WinUI/Resources/Assets/logo.*'
       - '.github/workflows/landing.yml'
       - 'render.yaml'
+      - 'vercel.json'
 permissions:
   contents: read
 concurrency:
