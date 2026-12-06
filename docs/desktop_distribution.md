@@ -22,7 +22,18 @@ Edit `landing/assets/site-config.js` for confirmed public contact information or
 
 The website build synchronizes its logo, favicon and touch icon from the desktop logo files. Update `src/POS.WinUI/Resources/Assets/logo.png` and `logo.ico`; the next website build uses them automatically.
 
-## Deploy HTML on Render
+## Live website: GitHub Pages
+
+The project landing page is published at <https://nguyennan12.github.io/POS_System/>.
+The `Landing page` workflow builds and checks the site, then deploys pushes on
+`develop` to GitHub Pages. Pull requests only validate/build; they do not deploy.
+No npm dependencies, extra servers or website credentials are required.
+
+Release metadata updates on page load without a website rebuild. The current
+deployment branch is `develop`; change the two deployment conditions in
+`.github/workflows/landing.yml` when production moves to `main`.
+
+## Optional deployment on Render
 
 Create a **Static Site** from this repository, or use `render.yaml` as a Blueprint. It defines only the website; it doesn't create or replace the existing backend/PostgreSQL/Redis.
 
