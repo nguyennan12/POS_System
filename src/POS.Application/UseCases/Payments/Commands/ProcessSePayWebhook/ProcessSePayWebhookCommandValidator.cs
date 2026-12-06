@@ -12,7 +12,9 @@ public sealed class ProcessSePayWebhookCommandValidator : AbstractValidator<Proc
         When(x => x.Payload is not null, () =>
         {
             RuleFor(x => x.Payload.TransferAmount).GreaterThan(0);
-            RuleFor(x => x.Payload.Id).GreaterThan(0);
+            // SePay's Dashboard sends a signed sample with id=0. The inbox
+            // acknowledges that probe without persisting it as a bank transaction.
+            RuleFor(x => x.Payload.Id).GreaterThanOrEqualTo(0);
             RuleFor(x => x.Payload.Content).MaximumLength(4000);
             RuleFor(x => x.Payload.AccountNumber).NotEmpty().MaximumLength(100);
         });

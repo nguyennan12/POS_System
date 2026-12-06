@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
+using Microsoft.Extensions.Logging;
 using Npgsql;
 using POS.Application.Abstractions.Payments;
 using POS.Application.UseCases.Payments.DTOs;
@@ -9,7 +10,8 @@ using POS.Infrastructure.Persistence;
 
 namespace POS.Infrastructure.Payments;
 
-public sealed class SePayInbox(AppDbContext db, SePayAdapter adapter, IOptions<SePayOptions> options) : ISePayInbox
+public sealed class SePayInbox(AppDbContext db, SePayAdapter adapter, IOptions<SePayOptions> options,
+    ILogger<SePayInbox>? logger = null) : ISePayInbox
 {
     public async Task<Result<WebhookAckDto>> ReceiveAsync(WebhookEnvelopeDto envelope, CancellationToken ct)
     {
@@ -19,6 +21,13 @@ public sealed class SePayInbox(AppDbContext db, SePayAdapter adapter, IOptions<S
         var m = result.Value!;
         if (p.Content?.Length > 4000 || p.AccountNumber.Length > 100 || p.Gateway.Length > 100
             || p.ReferenceCode?.Length > 100 || p.SubAccount?.Length > 100) return PaymentErrors.InvalidWebhook;
+        // Dashboard connectivity probes use a mock zero ID. Only acknowledge
+        // after full signature/payload verification, and never queue settlement.
+        if (p.Id == 0)
+        {
+            logger?.LogInformation("SePay webhook test probe accepted; no transaction persisted");
+            return new WebhookAckDto();
+        }
         await StoreAsync(new SePayBankTransaction {
             Mode = options.Value.Mode, DeliveryId = "webhook:" + p.Id,
             BankReference = p.ReferenceCode ?? "", Gateway = p.Gateway, AccountNo = p.AccountNumber,

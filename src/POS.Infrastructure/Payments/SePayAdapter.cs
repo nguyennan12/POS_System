@@ -64,7 +64,7 @@ public sealed partial class SePayAdapter(HttpClient http, IOptions<SePayOptions>
     public Result<VerifiedWebhookDto> VerifyWebhook(WebhookEnvelopeDto webhook)
     {
         if (!verifiers.Single(x => x.Method == Method).Verify(webhook) || webhook.SePay is not { } p
-            || p.Id <= 0 || p.TransferAmount <= 0 || p.TransferAmount > 9999999999999999m
+            || p.Id < 0 || p.TransferAmount <= 0 || p.TransferAmount > 9999999999999999m
             || p.TransferAmount != decimal.Truncate(p.TransferAmount) || p.TransferType is not ("in" or "out")
             || string.IsNullOrWhiteSpace(p.AccountNumber) || string.IsNullOrWhiteSpace(p.Gateway)
             || !TryDate(p.TransactionDate, out var occurredAt))
