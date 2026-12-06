@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Security.Cryptography;
 using System.Text;
 using Microsoft.Extensions.Options;
+using Microsoft.Extensions.Logging;
 using POS.Application.Abstractions.Payments;
 using POS.Application.UseCases.Payments.DTOs;
 using POS.Domain.Orders.Enums;
@@ -40,16 +41,28 @@ public sealed class MomoWebhookSignatureVerifier(IOptions<MomoOptions> options) 
 }
 
 // https://developer.sepay.vn/vi/sepay-webhooks/xac-thuc
-public sealed class SePayWebhookSignatureVerifier(IOptions<SePayOptions> options, TimeProvider clock) : IWebhookSignatureVerifier
+public sealed class SePayWebhookSignatureVerifier(IOptions<SePayOptions> options, TimeProvider clock,
+    ILogger<SePayWebhookSignatureVerifier>? logger = null) : IWebhookSignatureVerifier
 {
     public PaymentMethod Method => PaymentMethod.BankTransfer;
     public bool Verify(WebhookEnvelopeDto webhook)
     {
-        if (!options.Value.IsConfigured || webhook.RawBody is not { Length: > 0 } body
-            || webhook.Signature is not { } signature || !signature.StartsWith("sha256=", StringComparison.Ordinal)
-            || !long.TryParse(webhook.Timestamp, NumberStyles.None, CultureInfo.InvariantCulture, out var timestamp)
-            || Math.Abs((decimal)clock.GetUtcNow().ToUnixTimeSeconds() - timestamp) > 300) return false;
+        if (!options.Value.IsConfigured) return Reject("SePayNotConfigured");
+        if (webhook.RawBody is not { Length: > 0 } body) return Reject("EmptyBody");
+        if (webhook.Signature is not { } signature || !signature.StartsWith("sha256=", StringComparison.Ordinal))
+            return Reject("MissingOrMalformedSignature");
+        if (!long.TryParse(webhook.Timestamp, NumberStyles.None, CultureInfo.InvariantCulture, out var timestamp))
+            return Reject("MissingOrMalformedTimestamp");
+        if (Math.Abs((decimal)clock.GetUtcNow().ToUnixTimeSeconds() - timestamp) > 300)
+            return Reject("TimestampOutsideTolerance");
         var prefix = Encoding.UTF8.GetBytes(webhook.Timestamp + ".");
-        return PaymentHmac.Verify(options.Value.WebhookSecret, [.. prefix, .. body], signature[7..]);
+        return PaymentHmac.Verify(options.Value.WebhookSecret, [.. prefix, .. body], signature[7..])
+            || Reject("SignatureMismatch");
+    }
+
+    private bool Reject(string reason)
+    {
+        logger?.LogWarning("SePay webhook signature rejected: {Reason}", reason);
+        return false;
     }
 }
