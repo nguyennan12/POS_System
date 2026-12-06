@@ -3,6 +3,8 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using Microsoft.Extensions.Options;
+using Microsoft.Extensions.Logging;
+using NSubstitute;
 using POS.Application.Abstractions.Payments;
 using POS.Application.UseCases.Payments.DTOs;
 using POS.Domain.Orders;
@@ -96,7 +98,8 @@ public class QrGatewayTests
         var timestamp = DateTimeOffset.UtcNow.ToUnixTimeSeconds().ToString();
         var signed = Encoding.UTF8.GetBytes(timestamp + ".").Concat(raw).ToArray();
         var signature = "sha256=" + Convert.ToHexStringLower(HMACSHA256.HashData(Encoding.UTF8.GetBytes(Secret), signed));
-        var verifier = new SePayWebhookSignatureVerifier(options, TimeProvider.System);
+        var logger = Substitute.For<ILogger<SePayWebhookSignatureVerifier>>();
+        var verifier = new SePayWebhookSignatureVerifier(options, TimeProvider.System, logger);
         var envelope = new WebhookEnvelopeDto(SePay: payload, RawBody: raw, Signature: signature, Timestamp: timestamp);
         var adapter = new SePayAdapter(new HttpClient(), options, [verifier], TimeProvider.System);
         Assert.True(adapter.VerifyWebhook(envelope).IsSuccess);
@@ -108,6 +111,19 @@ public class QrGatewayTests
         Assert.Equal("POS0123456789ABCDEF0123", SePayAdapter.ExtractCode(payload.Content, payload.Code));
         Assert.Null(SePayAdapter.ExtractCode(payload.Content + " POSAAAAAAAAAAAAAAAAAAAA", null));
         Assert.Null(SePayAdapter.ExtractCode(payload.Content, "POSAAAAAAAAAAAAAAAAAAAA"));
+        var diagnostics = logger.ReceivedCalls()
+            .Where(call => call.GetMethodInfo().Name == nameof(ILogger.Log))
+            .Select(call => call.GetArguments()[2]?.ToString() ?? "").ToArray();
+        Assert.Contains(diagnostics, message => message.Contains("MissingOrMalformedSignature"));
+        Assert.Contains(diagnostics, message => message.Contains("TimestampOutsideTolerance"));
+        Assert.Contains(diagnostics, message => message.Contains("SignatureMismatch"));
+        Assert.All(diagnostics, message =>
+        {
+            Assert.DoesNotContain(Secret, message);
+            Assert.DoesNotContain(signature, message);
+            Assert.DoesNotContain(payload.AccountNumber, message);
+            Assert.DoesNotContain(payload.Content, message);
+        });
     }
 
     [Fact]

@@ -1,0 +1,59 @@
+name: Landing page
+on:
+  push:
+    branches: [main, develop]
+    paths:
+      - 'landing/**'
+      - 'tests/landing/**'
+      - 'scripts/*landing*'
+      - 'src/POS.WinUI/Resources/Assets/logo.*'
+      - '.github/workflows/landing.yml'
+      - 'render.yaml'
+  pull_request:
+    branches: [main, develop]
+    paths:
+      - 'landing/**'
+      - 'tests/landing/**'
+      - 'scripts/*landing*'
+      - 'src/POS.WinUI/Resources/Assets/logo.*'
+      - '.github/workflows/landing.yml'
+      - 'render.yaml'
+permissions:
+  contents: read
+concurrency:
+  group: landing-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: node scripts/build-landing.mjs
+      - run: node --test tests/landing/release.test.mjs
+      - uses: actions/upload-artifact@v4
+        with:
+          name: orapos-landing
+          path: artifacts/site
+          retention-days: 14
+      - name: Upload GitHub Pages site
+        if: github.event_name == 'push' && github.ref == 'refs/heads/develop'
+        uses: actions/upload-pages-artifact@v4
+        with:
+          path: artifacts/site
+  deploy:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/develop'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy static landing page
+        id: deployment
+        uses: actions/deploy-pages@v4

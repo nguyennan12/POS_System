@@ -22,7 +22,7 @@ public partial class frmDashboard : Window
         ViewModel = viewModel ?? throw new ArgumentNullException(nameof(viewModel));
         DataContext = ViewModel;
 
-        Title = "Tổng quan kinh doanh (Executive Dashboard) - POS System";
+        Title = "Tổng quan kinh doanh (Executive Dashboard) - OraPos";
         Width = 1280;
         Height = 840;
         WindowStartupLocation = WindowStartupLocation.CenterScreen;

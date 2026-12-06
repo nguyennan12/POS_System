@@ -133,6 +133,16 @@ When preserving existing employee PINs, use the original `Auth__PinLookupSecret`
 
 ## 4. Verify the API
 
+### SePay Dashboard test-send contract
+
+`POST /api/v1/payments/webhook/sepay` accepts SePay's Dashboard sample with `id=0`
+only after the usual HMAC-SHA256, timestamp and payload checks. A valid sample
+returns HTTP 200 with `{"success":true}` and logs `SePay webhook test probe accepted`.
+It does not persist a bank transaction, queue settlement or change any order.
+Negative IDs and invalid signatures remain rejected with HTTP 400. Positive IDs
+continue through normal transaction deduplication and settlement. A successful
+Dashboard probe proves endpoint/authentication compatibility, not a completed sale.
+
 After deployment:
 
 ```powershell

@@ -13,7 +13,7 @@ namespace POS.Api.Controllers;
 [Authorize]
 [ApiController]
 [Route("api/v1/payments")]
-public class PaymentsController(ISender mediator) : ControllerBase
+public class PaymentsController(ISender mediator, ILogger<PaymentsController>? logger = null) : ControllerBase
 {
     [HttpPost("qr/generate")]
     public async Task<ActionResult<ApiResponse<QrPaymentResponse>>> GenerateQr(
@@ -61,6 +61,16 @@ public class PaymentsController(ISender mediator) : ControllerBase
         var rawBody = HttpContext.Items[PaymentWebhookAttribute.RawBodyKey] as byte[] ?? [];
         var signature = Request.Headers["X-SePay-Signature"].ToString();
         var result = await mediator.Send(request.ToCommand(rawBody, signature, Request.Headers["X-SePay-Timestamp"].ToString()), cancellationToken);
+        if (result.IsFailure)
+        {
+            // Only log validation field names and booleans, never body/secret/account data.
+            var fields = result is POS.Domain.Common.IValidationResult validation
+                ? string.Join(",", validation.Errors.Select(error => error.Code)) : "none";
+            logger?.LogWarning(
+                "SePay webhook rejected: {ErrorCode}; ValidationFields={ValidationFields}; PositiveId={PositiveId}; SignaturePresent={SignaturePresent}; TimestampPresent={TimestampPresent}",
+                result.Error.Code, fields, request.Id > 0, !string.IsNullOrWhiteSpace(signature),
+                !string.IsNullOrWhiteSpace(Request.Headers["X-SePay-Timestamp"].ToString()));
+        }
         return result.IsSuccess ? Ok(new { success = true })
             : BadRequest(new SePayWebhookResponse(false, "Không thể xác nhận thanh toán."));
     }

@@ -22,7 +22,7 @@ public partial class frmReport : Window
         ViewModel = viewModel ?? throw new ArgumentNullException(nameof(viewModel));
         DataContext = ViewModel;
 
-        Title = "Báo cáo & Thống kê kinh doanh (Report Visualizer) - POS System";
+        Title = "Báo cáo & Thống kê kinh doanh (Report Visualizer) - OraPos";
         Width = 1280;
         Height = 840;
         WindowStartupLocation = WindowStartupLocation.CenterScreen;

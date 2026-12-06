@@ -1,0 +1,7 @@
+{
+  "stylesSha256": [
+    "99a21a1de44812ee01bb234d790b8840adee92c9f24174fed582460f1b2a85f3"
+  ],
+  "effectsSha256": "366dcb9e9f9500c0937f5260c20fe8973dd1da00b738aaabf44e8a66cb8114b5",
+  "description": "Original CSS and animation code from the supplied HTML; only logo/config substitutions are excluded."
+}

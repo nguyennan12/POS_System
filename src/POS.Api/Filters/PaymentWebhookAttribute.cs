@@ -32,7 +32,13 @@ public sealed class PaymentWebhookAttribute : Attribute, IAsyncResourceFilter, I
 
     public void OnActionExecuting(ActionExecutingContext context)
     {
-        if (!context.ModelState.IsValid) context.Result = Failure(context.HttpContext);
+        if (!context.ModelState.IsValid)
+        {
+            if (context.HttpContext.Request.Path.Value?.EndsWith("/sepay", StringComparison.OrdinalIgnoreCase) == true)
+                context.HttpContext.RequestServices.GetService<ILogger<PaymentWebhookAttribute>>()?
+                    .LogWarning("SePay webhook rejected: InvalidJsonOrModelBinding");
+            context.Result = Failure(context.HttpContext);
+        }
     }
 
     public void OnActionExecuted(ActionExecutedContext context) { }

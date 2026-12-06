@@ -1,0 +1,31 @@
+# Creates only the static landing page. The existing API and external DBs stay separate.
+services:
+  - type: web
+    name: orapos-landing
+    runtime: static
+    branch: develop
+    buildCommand: node scripts/build-landing.mjs
+    staticPublishPath: artifacts/site
+    autoDeployTrigger: checksPass
+    envVars:
+      - key: NODE_VERSION
+        value: '24'
+    buildFilter:
+      paths:
+        - landing/**
+        - scripts/*landing*
+        - src/POS.WinUI/Resources/Assets/logo.*
+        - render.yaml
+    headers:
+      - path: /*
+        name: X-Content-Type-Options
+        value: nosniff
+      - path: /*
+        name: Referrer-Policy
+        value: strict-origin-when-cross-origin
+      - path: /assets/site-config.js
+        name: Cache-Control
+        value: no-cache
+      - path: /assets/release.js
+        name: Cache-Control
+        value: no-cache

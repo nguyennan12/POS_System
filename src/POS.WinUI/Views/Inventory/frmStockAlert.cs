@@ -22,7 +22,7 @@ public partial class frmStockAlert : Window
         ViewModel = viewModel ?? throw new ArgumentNullException(nameof(viewModel));
         DataContext = ViewModel;
 
-        Title = "Cảnh báo tồn kho & Hạn dùng - POS System";
+        Title = "Cảnh báo tồn kho & Hạn dùng - OraPos";
         Width = 1180;
         Height = 800;
         WindowStartupLocation = WindowStartupLocation.CenterScreen;
