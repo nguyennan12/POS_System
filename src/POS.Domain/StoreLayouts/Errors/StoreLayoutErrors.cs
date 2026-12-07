@@ -93,4 +93,19 @@ public static class StoreLayoutErrors
         ErrorType.Invalid,
         "SHELF_HAS_PLACEMENTS",
         "Kệ hàng hoặc tầng kệ đang chứa sản phẩm, không thể xóa trực tiếp.");
+
+    public static readonly Error LayoutArchived = new(
+        ErrorType.Invalid,
+        "STORE_LAYOUT_ARCHIVED",
+        "Mặt bằng đã lưu trữ không thể chỉnh sửa vị trí sản phẩm.");
+
+    public static readonly Error InvalidDimensions = new(
+        ErrorType.Validation,
+        "STORE_LAYOUT_INVALID_DIMENSIONS",
+        "Kích thước chiều rộng và chiều cao phải lớn hơn hoặc bằng 1 ô.");
+
+    public static readonly Error ZoneOutOfBounds = new(
+        ErrorType.Validation,
+        "STORE_ZONE_OUT_OF_BOUNDS",
+        "Khu vực nằm ngoài phạm vi lưới mặt bằng.");
 }

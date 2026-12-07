@@ -9,7 +9,7 @@ public sealed partial class StoreLayoutViewModel
     {
         MapVm.ShelfSelected += OnShelfSelectedOnMap;
         EditorVm.LayoutMutated += OnLayoutMutated;
-        EditorVm.RequestCloneCurrentLayout += OpenCloneDialog;
+        EditorVm.RequestCloneCurrentLayout += OnRequestCloneCurrentLayout;
         EditorVm.RequestReloadLayout += OnRequestReloadLayout;
         EditorVm.CellsReverted += OnCellsReverted;
         PlacementVm.PlacementMutated += OnPlacementMutated;
@@ -21,7 +21,7 @@ public sealed partial class StoreLayoutViewModel
     {
         MapVm.ShelfSelected -= OnShelfSelectedOnMap;
         EditorVm.LayoutMutated -= OnLayoutMutated;
-        EditorVm.RequestCloneCurrentLayout -= OpenCloneDialog;
+        EditorVm.RequestCloneCurrentLayout -= OnRequestCloneCurrentLayout;
         EditorVm.RequestReloadLayout -= OnRequestReloadLayout;
         EditorVm.CellsReverted -= OnCellsReverted;
         PlacementVm.PlacementMutated -= OnPlacementMutated;
@@ -62,6 +62,11 @@ public sealed partial class StoreLayoutViewModel
         await ReloadCurrentLayoutQuietAsync();
     }
 
+    private async void OnRequestCloneCurrentLayout()
+    {
+        await OpenCloneDialog();
+    }
+
     private async void OnRequestReloadLayout()
     {
         await ReloadCurrentLayoutAsync();
@@ -73,6 +78,15 @@ public sealed partial class StoreLayoutViewModel
         {
             CurrentLayout.Revision = newRevision;
             await ReloadCurrentLayoutQuietAsync();
+
+            if (PickingVm.SelectedItems.Count > 0 && PickingVm.OrderedStops.Count > 0)
+            {
+                await PickingVm.CalculateRouteAsync();
+            }
+            else
+            {
+                PickingVm.ClearAll();
+            }
         }
     }
 
