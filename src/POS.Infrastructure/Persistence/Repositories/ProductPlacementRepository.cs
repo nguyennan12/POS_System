@@ -64,7 +64,8 @@ public class ProductPlacementRepository(AppDbContext dbContext) : IProductPlacem
                         level.LevelNumber,
                         placement.IsPrimary,
                         pickX,
-                        pickY));
+                        pickY,
+                        placement.Id));
                 }
             }
         }
@@ -131,7 +132,8 @@ public class ProductPlacementRepository(AppDbContext dbContext) : IProductPlacem
                         level.LevelNumber,
                         placement.IsPrimary,
                         pickX,
-                        pickY));
+                        pickY,
+                        placement.Id));
                 }
             }
         }
@@ -207,6 +209,44 @@ public class ProductPlacementRepository(AppDbContext dbContext) : IProductPlacem
         }
 
         return new ShelfContentsDto(shelf.Id, shelf.Code, shelf.Name, levelContents);
+    }
+
+    public async Task<LayoutPlacementsSummaryDto?> GetLayoutPlacementsSummaryAsync(
+        Guid storeId,
+        Guid layoutId,
+        CancellationToken cancellationToken = default)
+    {
+        var layoutExists = await dbContext.StoreLayouts
+            .AsNoTracking()
+            .AnyAsync(l => l.Id == layoutId && l.StoreId == storeId, cancellationToken);
+
+        if (!layoutExists) return null;
+
+        var items = await (
+            from p in dbContext.ProductPlacements.AsNoTracking()
+            join lvl in dbContext.ShelfLevels.AsNoTracking() on p.ShelfLevelId equals lvl.Id
+            join sh in dbContext.Shelves.AsNoTracking() on lvl.ShelfId equals sh.Id
+            join sku in dbContext.Skus.AsNoTracking() on p.SkuId equals sku.Id into skuGroup
+            from sku in skuGroup.DefaultIfEmpty()
+            join prod in dbContext.Products.AsNoTracking() on sku.ProductId equals prod.Id into prodGroup
+            from prod in prodGroup.DefaultIfEmpty()
+            where sh.LayoutId == layoutId
+            orderby sh.Code, lvl.SortOrder, lvl.LevelNumber, p.IsPrimary descending
+            select new LayoutPlacementSummaryItemDto(
+                p.Id,
+                p.SkuId,
+                sku != null ? sku.SkuCode : "UNKNOWN",
+                prod != null ? prod.Name : (sku != null ? sku.SkuCode : "UNKNOWN"),
+                sku != null ? sku.Barcode : null,
+                sh.Id,
+                sh.Code,
+                sh.Name,
+                lvl.Id,
+                lvl.LevelNumber,
+                p.IsPrimary))
+            .ToListAsync(cancellationToken);
+
+        return new LayoutPlacementsSummaryDto(layoutId, items.Count, items);
     }
 
     public async Task<(IReadOnlyList<PlacementHistoryDto> Items, int Total)> GetHistoryAsync(

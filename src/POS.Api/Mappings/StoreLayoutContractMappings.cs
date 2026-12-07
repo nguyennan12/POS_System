@@ -30,7 +30,7 @@ public static class StoreLayoutContractMappings
         new(dto.Id, dto.ShelfLevelId, dto.SkuId, dto.IsPrimary, dto.Note, dto.UpdatedBy, dto.UpdatedAt, dto.LayoutRevision);
 
     public static ProductLocationItemResponse ToResponse(this ProductLocationDto dto) =>
-        new(dto.ZoneId, dto.ZoneName, dto.ShelfId, dto.ShelfCode, dto.ShelfName, dto.ShelfLevelId, dto.LevelNumber, dto.IsPrimary, dto.PickCellX, dto.PickCellY);
+        new(dto.ZoneId, dto.ZoneName, dto.ShelfId, dto.ShelfCode, dto.ShelfName, dto.ShelfLevelId, dto.LevelNumber, dto.IsPrimary, dto.PickCellX, dto.PickCellY, dto.PlacementId);
 
     public static ProductLocationsResponse ToResponse(this ProductLocationsDto dto) =>
         new(dto.SkuId, dto.LayoutId, dto.LayoutVersion, dto.HasPlacement, dto.Locations.Select(l => l.ToResponse()).ToList());
@@ -43,6 +43,23 @@ public static class StoreLayoutContractMappings
 
     public static ShelfContentsResponse ToResponse(this ShelfContentsDto dto) =>
         new(dto.ShelfId, dto.ShelfCode, dto.ShelfName, dto.Levels.Select(l => l.ToResponse()).ToList());
+
+    public static LayoutPlacementsSummaryResponse ToResponse(this LayoutPlacementsSummaryDto dto) =>
+        new(
+            dto.LayoutId,
+            dto.TotalCount,
+            dto.Items.Select(i => new LayoutPlacementSummaryItemResponse(
+                i.PlacementId,
+                i.SkuId,
+                i.SkuCode,
+                i.ProductName,
+                i.Barcode,
+                i.ShelfId,
+                i.ShelfCode,
+                i.ShelfName,
+                i.ShelfLevelId,
+                i.LevelNumber,
+                i.IsPrimary)).ToList());
 
     public static PlacementHistoryResponse ToResponse(this PlacementHistoryDto dto) =>
         new(dto.Id, dto.SkuId, dto.Action.ToString(), dto.FromShelfLevelId, dto.ToShelfLevelId, dto.PerformedBy, dto.Note, dto.CreatedAt);
@@ -58,4 +75,34 @@ public static class StoreLayoutContractMappings
 
     public static PickingRoutePreviewResponse ToResponse(this PickingRoutePreviewDto dto) =>
         new(dto.LayoutId, dto.LayoutVersion, dto.StartCell.ToResponse(), dto.OrderedStops.Select(s => s.ToResponse()).ToList(), dto.PathCells.Select(p => p.ToResponse()).ToList(), dto.MissingSkuIds, dto.UnreachableSkuIds, dto.RouteNotice);
+
+    public static BulkAssignProductPlacementsResponse ToResponse(this BulkAssignProductPlacementsDto dto) =>
+        new(
+            dto.LayoutId,
+            dto.NewRevision,
+            dto.TotalCount,
+            dto.SuccessCount,
+            dto.FailureCount,
+            dto.Results.Select(r => new BulkAssignPlacementItemResultResponse(r.Index, r.SkuId, r.ShelfLevelId, r.Success, r.PlacementId, r.ErrorMessage)).ToList());
+
+    public static PlacementImportPreviewRowResponse ToResponse(this PlacementImportPreviewRowDto dto) =>
+        new(
+            dto.RowNumber,
+            dto.LookupCode,
+            dto.ShelfCode,
+            dto.LevelNumber,
+            dto.IsPrimary,
+            dto.Note,
+            dto.ResolvedSkuId,
+            dto.ResolvedSkuCode,
+            dto.ResolvedProductName,
+            dto.ResolvedShelfLevelId,
+            dto.IsValid,
+            dto.ErrorMessage);
+
+    public static PlacementImportPreviewResponse ToResponse(this PlacementImportPreviewDto dto) =>
+        new(dto.FileName, dto.FileSizeBytes, dto.TotalRows, dto.ValidRowsCount, dto.ErrorRowsCount, dto.PreviewRows.Select(r => r.ToResponse()).ToList(), dto.Errors);
+
+    public static PlacementImportResultResponse ToResponse(this PlacementImportResultDto dto) =>
+        new(dto.LayoutId, dto.NewRevision, dto.TotalRows, dto.SuccessCount, dto.FailureCount, dto.RowResults.Select(r => r.ToResponse()).ToList(), dto.Errors);
 }

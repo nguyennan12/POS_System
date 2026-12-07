@@ -10,11 +10,11 @@ public partial class StoreLayoutSummaryItem : ObservableObject
     public Guid Id { get; set; }
     public Guid StoreId { get; set; }
     public int VersionNumber { get; set; }
-    public string Name { get; set; } = string.Empty;
+    [ObservableProperty] private string _name = string.Empty;
     public int GridWidth { get; set; }
     public int GridHeight { get; set; }
     public string Status { get; set; } = string.Empty;
-    public int Revision { get; set; }
+    [ObservableProperty] private int _revision;
     public DateTime CreatedAt { get; set; }
     public DateTime? PublishedAt { get; set; }
 
@@ -64,8 +64,14 @@ public partial class StoreZoneModel : ObservableObject
     [ObservableProperty] private string _color = "#3B82F6";
     [ObservableProperty] private int _positionX;
     [ObservableProperty] private int _positionY;
-    [ObservableProperty] private int _width;
-    [ObservableProperty] private int _height;
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(SizeDisplay))]
+    private int _width;
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(SizeDisplay))]
+    private int _height;
+
+    public string SizeDisplay => $"{Width}m × {Height}m ({Width * Height} ô)";
 }
 
 public partial class StoreLayoutCellModel : ObservableObject
@@ -87,31 +93,62 @@ public partial class ShelfModel : ObservableObject
     [ObservableProperty] private Guid _id;
     [ObservableProperty] private Guid _layoutId;
     [ObservableProperty] private Guid? _zoneId;
-    [ObservableProperty] private string _code = string.Empty;
-    [ObservableProperty] private string _name = string.Empty;
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShelfSelectorLabel))]
+    private string _code = string.Empty;
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShelfSelectorLabel))]
+    private string _name = string.Empty;
     [ObservableProperty] private int _positionX;
     [ObservableProperty] private int _positionY;
-    [ObservableProperty] private int _width;
-    [ObservableProperty] private int _height;
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(SizeDisplay))]
+    private int _width;
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(SizeDisplay))]
+    private int _height;
     [ObservableProperty] private string _orientation = "North";
     [ObservableProperty] private string _status = "Active";
 
     public ObservableCollection<ShelfLevelModel> Levels { get; } = [];
 
     public int TotalPlacementsCount => Levels.Sum(l => l.Placements.Count);
+    public string SizeDisplay => $"{Width}m × {Height}m ({Width * Height} ô)";
+    public string ShelfSelectorLabel => string.IsNullOrWhiteSpace(Code) ? Name : $"{Code} - {Name}";
 }
 
 public partial class ShelfLevelModel : ObservableObject
 {
     [ObservableProperty] private Guid _id;
     [ObservableProperty] private Guid _shelfId;
-    [ObservableProperty] private int _levelNumber;
-    [ObservableProperty] private string? _label;
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(DisplayTitle))]
+    private int _levelNumber;
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(DisplayTitle))]
+    private string? _label;
     [ObservableProperty] private int _sortOrder;
 
     public ObservableCollection<ProductPlacementModel> Placements { get; } = [];
 
-    public string DisplayTitle => string.IsNullOrWhiteSpace(Label) ? $"Tầng {LevelNumber}" : $"Tầng {LevelNumber} - {Label}";
+    public int PlacementsCount => Placements.Count;
+    public bool HasPlacements => Placements.Count > 0;
+    public string PlacementCountDisplay => $"{Placements.Count} SKU";
+
+    public string DisplayTitle
+    {
+        get
+        {
+            if (string.IsNullOrWhiteSpace(Label)) return $"Tầng {LevelNumber}";
+            var trimmed = Label.Trim();
+            if (trimmed.Equals($"Tầng {LevelNumber}", StringComparison.OrdinalIgnoreCase) ||
+                trimmed.Equals($"Level {LevelNumber}", StringComparison.OrdinalIgnoreCase))
+            {
+                return $"Tầng {LevelNumber}";
+            }
+            return $"Tầng {LevelNumber} - {trimmed}";
+        }
+    }
 }
 
 public partial class ProductPlacementModel : ObservableObject

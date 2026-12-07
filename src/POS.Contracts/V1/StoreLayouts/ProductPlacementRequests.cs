@@ -22,3 +22,14 @@ public sealed record RemoveProductPlacementRequest(
     Guid LayoutId,
     string? Note,
     int ExpectedRevision);
+
+public sealed record BulkAssignPlacementItemRequest(
+    Guid ShelfLevelId,
+    Guid SkuId,
+    bool IsPrimary,
+    string? Note);
+
+public sealed record BulkAssignProductPlacementsRequest(
+    Guid LayoutId,
+    int ExpectedRevision,
+    IReadOnlyList<BulkAssignPlacementItemRequest> Items);

@@ -7,219 +7,687 @@
              xmlns:vm="clr-namespace:POS.WinUI.ViewModels.SmartStore"
              xmlns:models="clr-namespace:POS.WinUI.ViewModels.SmartStore.Models"
              mc:Ignorable="d" 
-             d:DesignHeight="750" d:DesignWidth="400"
+             d:DesignHeight="820" d:DesignWidth="420"
              Background="{StaticResource CardBackgroundBrush}">
 
-    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-        <StackPanel Margin="16">
-            <!-- Header -->
-            <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,0,14">
-                <Border Width="34" Height="34" CornerRadius="8" Background="{StaticResource PrimaryLightBrush}" BorderBrush="{StaticResource PrimaryBorderBrush}" BorderThickness="1" Margin="0,0,10,0">
-                    <ui:SymbolIcon Symbol="BarcodeScanner24" FontSize="18" Foreground="{StaticResource PrimaryBrush}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+    <UserControl.Resources>
+        <Style x:Key="VirtualizedCardListBoxStyle" TargetType="ListBox">
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="ScrollViewer.HorizontalScrollBarVisibility" Value="Disabled"/>
+            <Setter Property="VirtualizingPanel.IsVirtualizing" Value="True"/>
+            <Setter Property="VirtualizingPanel.VirtualizationMode" Value="Recycling"/>
+            <Setter Property="ItemContainerStyle">
+                <Setter.Value>
+                    <Style TargetType="ListBoxItem">
+                        <Setter Property="Padding" Value="0"/>
+                        <Setter Property="Margin" Value="0,0,0,6"/>
+                        <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+                        <Setter Property="Background" Value="Transparent"/>
+                        <Setter Property="BorderThickness" Value="0"/>
+                    </Style>
+                </Setter.Value>
+            </Setter>
+        </Style>
+    </UserControl.Resources>
+
+    <Grid>
+        <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+            <StackPanel Margin="16">
+                <!-- Header -->
+                <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,0,12">
+                    <Border Width="34" Height="34" CornerRadius="8" Background="{StaticResource PrimaryLightBrush}" BorderBrush="{StaticResource PrimaryBorderBrush}" BorderThickness="1" Margin="0,0,10,0">
+                        <ui:SymbolIcon Symbol="BarcodeScanner24" FontSize="18" Foreground="{StaticResource PrimaryBrush}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                    </Border>
+                    <StackPanel VerticalAlignment="Center">
+                        <TextBlock Text="Gán Vị Trí Sản Phẩm" FontSize="15" FontWeight="Bold" Foreground="{StaticResource TextPrimaryBrush}"/>
+                        <TextBlock Text="Quét mã vạch, quét hàng loạt, nhập bảng &amp; điều chuyển" FontSize="11" Foreground="{StaticResource TextMutedBrush}"/>
+                    </StackPanel>
+                </StackPanel>
+
+                <!-- Active Edit Info Banner -->
+                <Border Margin="0,0,0,10" Padding="10" CornerRadius="8" 
+                        Background="#ECFDF5" BorderBrush="#A7F3D0" BorderThickness="1"
+                        Visibility="{Binding IsActiveEditBannerVisible, Converter={StaticResource BoolToVis}}">
+                    <StackPanel Orientation="Horizontal">
+                        <ui:SymbolIcon Symbol="CheckmarkCircle24" FontSize="14" Foreground="{StaticResource SuccessBrush}" Margin="0,1,6,0" VerticalAlignment="Top"/>
+                        <TextBlock Text="Đang thao tác trên mặt bằng Hoạt động (Active). Mọi gán/chuyển/gỡ SKU được lưu lịch sử và đồng bộ ngay cho Smart Picking." 
+                                   FontSize="10.5" Foreground="#065F46" TextWrapping="Wrap"/>
+                    </StackPanel>
                 </Border>
-                <StackPanel VerticalAlignment="Center">
-                    <TextBlock Text="Gán Vị Trí Sản Phẩm" FontSize="15" FontWeight="Bold" Foreground="{StaticResource TextPrimaryBrush}"/>
-                    <TextBlock Text="Quét mã vạch và phân bổ vị trí trên kệ" FontSize="11" Foreground="{StaticResource TextMutedBrush}"/>
-                </StackPanel>
-            </StackPanel>
 
-            <!-- Read-Only Banner when on Active layout -->
-            <Border Margin="0,0,0,12" Padding="12" CornerRadius="8" 
-                    Background="{StaticResource PrimaryLightBrush}" 
-                    BorderBrush="{StaticResource PrimaryBorderBrush}" 
-                    BorderThickness="1"
-                    Visibility="{Binding CanEdit, Converter={StaticResource InverseBoolToVis}}">
-                <StackPanel>
-                    <StackPanel Orientation="Horizontal" Margin="0,0,0,6">
-                        <ui:SymbolIcon Symbol="ShieldLock24" FontSize="15" Foreground="{StaticResource PrimaryBrush}" Margin="0,0,6,0"/>
-                        <TextBlock Text="Mặt Bằng Đang Hoạt Động (Chỉ đọc)" FontSize="12" FontWeight="Bold" Foreground="{StaticResource PrimaryBrush}"/>
+                <!-- Read-Only Banner (Archived or missing permission) -->
+                <Border Margin="0,0,0,10" Padding="10" CornerRadius="8" 
+                        Background="{StaticResource PrimaryLightBrush}" BorderBrush="{StaticResource PrimaryBorderBrush}" BorderThickness="1"
+                        Visibility="{Binding IsReadOnlyBannerVisible, Converter={StaticResource BoolToVis}}">
+                    <StackPanel>
+                        <StackPanel Orientation="Horizontal" Margin="0,0,0,4">
+                            <ui:SymbolIcon Symbol="ShieldLock24" FontSize="14" Foreground="{StaticResource PrimaryBrush}" Margin="0,0,6,0"/>
+                            <TextBlock Text="Chế Độ Chỉ Đọc" FontSize="11.5" FontWeight="Bold" Foreground="{StaticResource PrimaryBrush}"/>
+                        </StackPanel>
+                        <TextBlock Text="Mặt bằng đã lưu trữ hoặc tài khoản chưa có quyền 'product_placements:manage'." 
+                                   FontSize="10.5" Foreground="{StaticResource TextSecondaryBrush}" TextWrapping="Wrap"/>
                     </StackPanel>
-                    <TextBlock Text="Mặt bằng này đang hoạt động chính thức nên được bảo vệ chống sửa. Vui lòng chuyển sang bản thảo (Draft) hoặc nhân bản mặt bằng để gán vị trí SKU." 
-                               FontSize="11" Foreground="{StaticResource TextSecondaryBrush}" TextWrapping="Wrap"/>
-                </StackPanel>
-            </Border>
+                </Border>
 
-            <!-- Alerts -->
-            <Border Margin="0,0,0,10" Padding="10,8" CornerRadius="6" Background="{StaticResource DangerBgBrush}" BorderBrush="{StaticResource DangerBorderBrush}" BorderThickness="1"
-                    Visibility="{Binding ErrorMessage, Converter={StaticResource NullOrEmptyToVis}}">
-                <TextBlock Text="{Binding ErrorMessage}" FontSize="11" Foreground="{StaticResource DangerTextBrush}" TextWrapping="Wrap"/>
-            </Border>
-            <Border Margin="0,0,0,10" Padding="10,8" CornerRadius="6" Background="#ECFDF5" BorderBrush="#A7F3D0" BorderThickness="1"
-                    Visibility="{Binding SuccessMessage, Converter={StaticResource NullOrEmptyToVis}}">
-                <TextBlock Text="{Binding SuccessMessage}" FontSize="11" Foreground="{StaticResource SuccessBrush}" TextWrapping="Wrap"/>
-            </Border>
-
-            <!-- 1. Quét Mã Vạch -->
-            <TextBlock Text="MÃ VẠCH (BARCODE) HOẶC SKU" FontSize="11" FontWeight="Bold" Foreground="{StaticResource TextSecondaryBrush}" Margin="0,0,0,6"/>
-            <Grid Margin="0,0,0,14">
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="*"/>
-                    <ColumnDefinition Width="Auto"/>
-                </Grid.ColumnDefinitions>
-                <TextBox Text="{Binding BarcodeInput, UpdateSourceTrigger=PropertyChanged}" 
-                         Height="38" VerticalContentAlignment="Center" Padding="10,0"
-                         FontSize="12" BorderBrush="{StaticResource InputBorderBrush}"
-                         ToolTip="Nhập mã vạch hoặc mã SKU rồi nhấn Enter để tra cứu"
-                         KeyDown="OnBarcodeInputKeyDown"/>
-                <Button Grid.Column="1" Command="{Binding LookupBarcodeCommand}"
-                        Style="{StaticResource PrimaryButtonStyle}"
-                        Height="38" Padding="14,0" Margin="8,0,0,0"
-                        ToolTip="Tìm kiếm thông tin sản phẩm">
-                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                        <ui:SymbolIcon Symbol="Search24" FontSize="14" Foreground="{StaticResource TextWhiteBrush}" Margin="0,0,4,0"/>
-                        <TextBlock Text="Tìm" FontSize="12" FontWeight="SemiBold" Foreground="{StaticResource TextWhiteBrush}"/>
-                    </StackPanel>
-                </Button>
-            </Grid>
-
-            <!-- 2. Thông Tin Sản Phẩm Đã Quét -->
-            <Border Background="{StaticResource InputBackgroundBrush}" CornerRadius="8" BorderBrush="{StaticResource InputBorderBrush}" BorderThickness="1" Padding="12" Margin="0,0,0,14"
-                    Visibility="{Binding ScannedProductName, Converter={StaticResource NullOrEmptyToVis}}">
-                <StackPanel>
-                    <TextBlock Text="{Binding ScannedProductName}" FontSize="13" FontWeight="Bold" Foreground="{StaticResource TextPrimaryBrush}" TextWrapping="Wrap"/>
-                    <Grid Margin="0,6,0,0">
+                <!-- Sub-Mode Switcher -->
+                <Border Background="{StaticResource SegmentedBackgroundBrush}" CornerRadius="8" Padding="3" Margin="0,0,0,12">
+                    <Grid>
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="*"/>
                             <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="*"/>
                         </Grid.ColumnDefinitions>
-                        <StackPanel Grid.Column="0">
-                            <TextBlock Text="{Binding ScannedSkuCode, StringFormat='Mã: {0}'}" FontSize="11" Foreground="{StaticResource TextMutedBrush}"/>
-                            <TextBlock Text="{Binding ScannedBarcode, StringFormat='Mã vạch: {0}'}" FontSize="11" Foreground="{StaticResource TextMutedBrush}"/>
-                        </StackPanel>
-                        <StackPanel Grid.Column="1">
-                            <TextBlock Text="{Binding ScannedSellPrice, StringFormat='Giá: {0:N0} đ'}" FontSize="11" FontWeight="SemiBold" Foreground="{StaticResource SuccessBrush}"/>
-                            <TextBlock Text="{Binding ScannedStockQty, StringFormat='Tồn kho: {0:N0}'}" FontSize="11" FontWeight="SemiBold" Foreground="{StaticResource PrimaryBrush}"/>
-                        </StackPanel>
+                        <Button Grid.Column="0" Command="{Binding SwitchPlacementTabCommand}" CommandParameter="Single" Height="30" Padding="4,0" Cursor="Hand">
+                            <Button.Style>
+                                <Style TargetType="Button">
+                                    <Setter Property="Background" Value="Transparent"/>
+                                    <Setter Property="Foreground" Value="{StaticResource TextSecondaryBrush}"/>
+                                    <Setter Property="BorderThickness" Value="0"/>
+                                    <Setter Property="Template">
+                                        <Setter.Value>
+                                            <ControlTemplate TargetType="Button">
+                                                <Border CornerRadius="6" Background="{TemplateBinding Background}" Padding="{TemplateBinding Padding}">
+                                                    <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                                </Border>
+                                            </ControlTemplate>
+                                        </Setter.Value>
+                                    </Setter>
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding IsSingleTab}" Value="True">
+                                            <Setter Property="Background" Value="{StaticResource PrimaryBrush}"/>
+                                            <Setter Property="Foreground" Value="{StaticResource TextWhiteBrush}"/>
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </Button.Style>
+                            <TextBlock Text="Gán lẻ" FontSize="11" FontWeight="SemiBold"/>
+                        </Button>
+
+                        <Button Grid.Column="1" Command="{Binding SwitchPlacementTabCommand}" CommandParameter="Batch" Height="30" Padding="4,0" Cursor="Hand">
+                            <Button.Style>
+                                <Style TargetType="Button">
+                                    <Setter Property="Background" Value="Transparent"/>
+                                    <Setter Property="Foreground" Value="{StaticResource TextSecondaryBrush}"/>
+                                    <Setter Property="BorderThickness" Value="0"/>
+                                    <Setter Property="Template">
+                                        <Setter.Value>
+                                            <ControlTemplate TargetType="Button">
+                                                <Border CornerRadius="6" Background="{TemplateBinding Background}" Padding="{TemplateBinding Padding}">
+                                                    <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                                </Border>
+                                            </ControlTemplate>
+                                        </Setter.Value>
+                                    </Setter>
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding IsBatchTab}" Value="True">
+                                            <Setter Property="Background" Value="{StaticResource PrimaryBrush}"/>
+                                            <Setter Property="Foreground" Value="{StaticResource TextWhiteBrush}"/>
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </Button.Style>
+                            <TextBlock Text="Quét loạt" FontSize="11" FontWeight="SemiBold"/>
+                        </Button>
+
+                        <Button Grid.Column="2" Command="{Binding SwitchPlacementTabCommand}" CommandParameter="Import" Height="30" Padding="4,0" Cursor="Hand">
+                            <Button.Style>
+                                <Style TargetType="Button">
+                                    <Setter Property="Background" Value="Transparent"/>
+                                    <Setter Property="Foreground" Value="{StaticResource TextSecondaryBrush}"/>
+                                    <Setter Property="BorderThickness" Value="0"/>
+                                    <Setter Property="Template">
+                                        <Setter.Value>
+                                            <ControlTemplate TargetType="Button">
+                                                <Border CornerRadius="6" Background="{TemplateBinding Background}" Padding="{TemplateBinding Padding}">
+                                                    <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                                </Border>
+                                            </ControlTemplate>
+                                        </Setter.Value>
+                                    </Setter>
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding IsImportTab}" Value="True">
+                                            <Setter Property="Background" Value="{StaticResource PrimaryBrush}"/>
+                                            <Setter Property="Foreground" Value="{StaticResource TextWhiteBrush}"/>
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </Button.Style>
+                            <TextBlock Text="Nhập bảng" FontSize="11" FontWeight="SemiBold"/>
+                        </Button>
+
+                        <Button Grid.Column="3" Command="{Binding SwitchPlacementTabCommand}" CommandParameter="History" Height="30" Padding="4,0" Cursor="Hand">
+                            <Button.Style>
+                                <Style TargetType="Button">
+                                    <Setter Property="Background" Value="Transparent"/>
+                                    <Setter Property="Foreground" Value="{StaticResource TextSecondaryBrush}"/>
+                                    <Setter Property="BorderThickness" Value="0"/>
+                                    <Setter Property="Template">
+                                        <Setter.Value>
+                                            <ControlTemplate TargetType="Button">
+                                                <Border CornerRadius="6" Background="{TemplateBinding Background}" Padding="{TemplateBinding Padding}">
+                                                    <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                                </Border>
+                                            </ControlTemplate>
+                                        </Setter.Value>
+                                    </Setter>
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding IsHistoryTab}" Value="True">
+                                            <Setter Property="Background" Value="{StaticResource PrimaryBrush}"/>
+                                            <Setter Property="Foreground" Value="{StaticResource TextWhiteBrush}"/>
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </Button.Style>
+                            <TextBlock Text="Lịch sử" FontSize="11" FontWeight="SemiBold"/>
+                        </Button>
+                    </Grid>
+                </Border>
+
+                <!-- Alerts -->
+                <Border Margin="0,0,0,10" Padding="10,8" CornerRadius="6" Background="{StaticResource DangerBgBrush}" BorderBrush="{StaticResource DangerBorderBrush}" BorderThickness="1"
+                        Visibility="{Binding ErrorMessage, Converter={StaticResource NullOrEmptyToVis}}">
+                    <TextBlock Text="{Binding ErrorMessage}" FontSize="11" Foreground="{StaticResource DangerTextBrush}" TextWrapping="Wrap"/>
+                </Border>
+                <Border Margin="0,0,0,10" Padding="10,8" CornerRadius="6" Background="#ECFDF5" BorderBrush="#A7F3D0" BorderThickness="1"
+                        Visibility="{Binding SuccessMessage, Converter={StaticResource NullOrEmptyToVis}}">
+                    <TextBlock Text="{Binding SuccessMessage}" FontSize="11" Foreground="{StaticResource SuccessBrush}" TextWrapping="Wrap"/>
+                </Border>
+
+                <!-- Shared Ambiguous Lookup Candidates Picker -->
+                <Border Margin="0,0,0,12" Padding="10" CornerRadius="8" Background="#FFFBEB" BorderBrush="#FDE68A" BorderThickness="1"
+                        Visibility="{Binding HasLookupCandidates, Converter={StaticResource BoolToVis}}">
+                    <StackPanel>
+                        <TextBlock Text="CHỌN ĐÚNG SKU TRONG DANH SÁCH KẾT QUẢ:" FontSize="10.5" FontWeight="Bold" Foreground="#B45309" Margin="0,0,0,6"/>
+                        <ItemsControl ItemsSource="{Binding LookupCandidates}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Button Command="{Binding DataContext.SelectLookupCandidateCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                            CommandParameter="{Binding}"
+                                            HorizontalContentAlignment="Stretch"
+                                            Padding="8,6" Margin="0,0,0,4" Cursor="Hand"
+                                            Background="#FFFFFF" BorderBrush="#FCD34D" BorderThickness="1">
+                                        <StackPanel>
+                                            <TextBlock Text="{Binding ProductName}" FontSize="11.5" FontWeight="Bold" Foreground="{StaticResource TextPrimaryBrush}" TextTrimming="CharacterEllipsis"/>
+                                            <TextBlock Text="{Binding DisplaySubtitle}" FontSize="10" Foreground="{StaticResource TextSecondaryBrush}" TextWrapping="Wrap"/>
+                                        </StackPanel>
+                                    </Button>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </StackPanel>
+                </Border>
+
+                <!-- ════════════ TAB 1: SINGLE SKU PLACEMENT ════════════ -->
+                <StackPanel Visibility="{Binding IsSingleTab, Converter={StaticResource BoolToVis}}">
+                    <TextBlock Text="MÃ VẠCH, SKU HOẶC TÊN SẢN PHẨM" FontSize="11" FontWeight="Bold" Foreground="{StaticResource TextSecondaryBrush}" Margin="0,0,0,6"/>
+                    <Grid Margin="0,0,0,12">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="Auto"/>
+                        </Grid.ColumnDefinitions>
+                        <ui:TextBox Text="{Binding BarcodeInput, UpdateSourceTrigger=PropertyChanged}" 
+                                    PlaceholderText="Quét mã vạch, nhập mã SKU hoặc tên..."
+                                    Height="38" VerticalContentAlignment="Center" Padding="10,0"
+                                    FontSize="12" BorderBrush="{StaticResource InputBorderBrush}"
+                                    KeyDown="OnBarcodeInputKeyDown"/>
+                        <Button Grid.Column="1" Command="{Binding LookupBarcodeCommand}"
+                                Style="{StaticResource PrimaryButtonStyle}"
+                                Height="38" Padding="14,0" Margin="8,0,0,0"
+                                ToolTip="Tìm kiếm thông tin sản phẩm">
+                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                <ui:SymbolIcon Symbol="Search24" FontSize="14" Foreground="{StaticResource TextWhiteBrush}" Margin="0,0,4,0"/>
+                                <TextBlock Text="Tìm" FontSize="12" FontWeight="SemiBold" Foreground="{StaticResource TextWhiteBrush}"/>
+                            </StackPanel>
+                        </Button>
                     </Grid>
 
-                    <!-- Existing locations list -->
-                    <TextBlock Text="Vị trí hiện tại trên sơ đồ:" FontSize="10.5" FontWeight="SemiBold" Foreground="{StaticResource TextSecondaryBrush}" Margin="0,8,0,4"/>
-                    <ItemsControl ItemsSource="{Binding ExistingLocations}">
-                        <ItemsControl.ItemTemplate>
-                            <DataTemplate>
-                                <Border Background="{StaticResource CardBackgroundBrush}" CornerRadius="4" BorderBrush="{StaticResource InputBorderBrush}" BorderThickness="1" Padding="6,3" Margin="0,2">
-                                    <StackPanel Orientation="Horizontal">
-                                        <TextBlock Text="{Binding ShelfCode, StringFormat='Kệ {0}'}" FontSize="10.5" FontWeight="Bold" Foreground="{StaticResource TextPrimaryBrush}"/>
-                                        <TextBlock Text="{Binding LevelNumber, StringFormat=' - Tầng {0}'}" FontSize="10.5" Foreground="{StaticResource TextSecondaryBrush}"/>
-                                        <Border Visibility="{Binding IsPrimary, Converter={StaticResource BoolToVis}}"
-                                                Background="{StaticResource PrimaryLightBrush}" CornerRadius="3" Padding="4,1" Margin="8,0,0,0">
-                                            <TextBlock Text="Vị trí chính" FontSize="9" FontWeight="Bold" Foreground="{StaticResource PrimaryBrush}"/>
+                    <!-- Scanned Product Info + Existing Locations -->
+                    <Border Background="{StaticResource InputBackgroundBrush}" CornerRadius="8" BorderBrush="{StaticResource InputBorderBrush}" BorderThickness="1" Padding="12" Margin="0,0,0,12"
+                            Visibility="{Binding ScannedProductName, Converter={StaticResource NullOrEmptyToVis}}">
+                        <StackPanel>
+                            <TextBlock Text="{Binding ScannedProductName}" FontSize="13" FontWeight="Bold" Foreground="{StaticResource TextPrimaryBrush}" TextWrapping="Wrap"/>
+                            <Grid Margin="0,6,0,0">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="*"/>
+                                </Grid.ColumnDefinitions>
+                                <StackPanel Grid.Column="0">
+                                    <TextBlock Text="{Binding ScannedSkuCode, StringFormat='Mã: {0}'}" FontSize="11" Foreground="{StaticResource TextMutedBrush}"/>
+                                    <TextBlock Text="{Binding ScannedBarcode, StringFormat='Mã vạch: {0}'}" FontSize="11" Foreground="{StaticResource TextMutedBrush}"/>
+                                </StackPanel>
+                                <StackPanel Grid.Column="1">
+                                    <TextBlock Text="{Binding ScannedSellPrice, StringFormat='Giá: {0:N0} đ'}" FontSize="11" FontWeight="SemiBold" Foreground="{StaticResource SuccessBrush}"/>
+                                    <TextBlock Text="{Binding ScannedStockQty, StringFormat='Tồn kho: {0:N0}'}" FontSize="11" FontWeight="SemiBold" Foreground="{StaticResource PrimaryBrush}"/>
+                                </StackPanel>
+                            </Grid>
+
+                            <TextBlock Text="Vị trí hiện tại trên sơ đồ:" FontSize="10.5" FontWeight="SemiBold" Foreground="{StaticResource TextSecondaryBrush}" Margin="0,8,0,4"/>
+                            <ItemsControl ItemsSource="{Binding ExistingLocations}">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <Border Background="{StaticResource CardBackgroundBrush}" CornerRadius="6" BorderBrush="{StaticResource InputBorderBrush}" BorderThickness="1" Padding="8,5" Margin="0,2">
+                                            <Grid>
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="*"/>
+                                                    <ColumnDefinition Width="Auto"/>
+                                                </Grid.ColumnDefinitions>
+                                                <StackPanel Grid.Column="0" VerticalAlignment="Center">
+                                                    <StackPanel Orientation="Horizontal">
+                                                        <TextBlock Text="{Binding DisplayLocation}" FontSize="11" FontWeight="Bold" Foreground="{StaticResource TextPrimaryBrush}"/>
+                                                        <Border Visibility="{Binding IsPrimary, Converter={StaticResource BoolToVis}}"
+                                                                Background="{StaticResource PrimaryLightBrush}" CornerRadius="3" Padding="4,1" Margin="6,0,0,0">
+                                                            <TextBlock Text="Chính" FontSize="9" FontWeight="Bold" Foreground="{StaticResource PrimaryBrush}"/>
+                                                        </Border>
+                                                    </StackPanel>
+                                                    <TextBlock Text="{Binding ZoneName}" FontSize="9.5" Foreground="{StaticResource TextMutedBrush}"/>
+                                                </StackPanel>
+                                                <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center"
+                                                            Visibility="{Binding CanMutate, Converter={StaticResource BoolToVis}}">
+                                                    <Button Command="{Binding DataContext.SetPrimaryPlacementCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                            CommandParameter="{Binding}"
+                                                            Visibility="{Binding CanSetPrimary, Converter={StaticResource BoolToVis}}"
+                                                            Height="24" Padding="6,0" Margin="0,0,4,0" Cursor="Hand"
+                                                            Background="{StaticResource PrimaryLightBrush}" BorderBrush="{StaticResource PrimaryBorderBrush}" BorderThickness="1"
+                                                            ToolTip="Đặt làm vị trí chính">
+                                                        <TextBlock Text="Chính" FontSize="9.5" FontWeight="Bold" Foreground="{StaticResource PrimaryBrush}"/>
+                                                    </Button>
+                                                    <Button Command="{Binding DataContext.StartMovePlacementCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                            CommandParameter="{Binding}"
+                                                            Height="24" Padding="6,0" Margin="0,0,4,0" Cursor="Hand"
+                                                            Background="#F1F5F9" BorderBrush="#CBD5E1" BorderThickness="1"
+                                                            ToolTip="Chuyển sang kệ/tầng khác">
+                                                        <TextBlock Text="Chuyển" FontSize="9.5" FontWeight="SemiBold" Foreground="{StaticResource TextSecondaryBrush}"/>
+                                                    </Button>
+                                                    <Button Command="{Binding DataContext.DeletePlacementCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                            CommandParameter="{Binding}"
+                                                            Height="24" Padding="6,0" Cursor="Hand"
+                                                            Background="#FEF2F2" BorderBrush="#FECACA" BorderThickness="1"
+                                                            ToolTip="Gỡ khỏi kệ">
+                                                        <TextBlock Text="Gỡ" FontSize="9.5" FontWeight="SemiBold" Foreground="{StaticResource DangerBrush}"/>
+                                                    </Button>
+                                                </StackPanel>
+                                            </Grid>
                                         </Border>
-                                    </StackPanel>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </StackPanel>
+                    </Border>
+
+                    <!-- Target Shelf & Level -->
+                    <TextBlock Text="VỊ TRÍ CHỈ ĐỊNH TRÊN KỆ" FontSize="11" FontWeight="Bold" Foreground="{StaticResource TextSecondaryBrush}" Margin="0,0,0,6"/>
+                    <Border Background="{StaticResource InputBackgroundBrush}" CornerRadius="8" BorderBrush="{StaticResource InputBorderBrush}" BorderThickness="1" Padding="12" Margin="0,0,0,12">
+                        <StackPanel>
+                            <ui:TextBox Text="{Binding ShelfSearchText, UpdateSourceTrigger=PropertyChanged}"
+                                        PlaceholderText="Lọc nhanh kệ theo mã hoặc tên..."
+                                        Height="30" FontSize="11" Margin="0,0,0,6"/>
+
+                            <TextBlock Text="Chọn kệ hàng:" FontSize="11" Foreground="{StaticResource TextMutedBrush}" Margin="0,0,0,4"/>
+                            <ComboBox ItemsSource="{Binding AvailableShelves}" 
+                                      SelectedItem="{Binding SelectedShelf}"
+                                      DisplayMemberPath="ShelfSelectorLabel"
+                                      Height="36" Margin="0,0,0,10"/>
+
+                            <TextBlock Text="Chọn tầng kệ:" FontSize="11" Foreground="{StaticResource TextMutedBrush}" Margin="0,0,0,4"/>
+                            <ComboBox ItemsSource="{Binding AvailableLevels}" 
+                                      SelectedItem="{Binding SelectedShelfLevel}"
+                                      Height="36" Margin="0,0,0,10">
+                                <ComboBox.ItemTemplate>
+                                    <DataTemplate>
+                                        <TextBlock Text="{Binding DisplayTitle}" FontSize="12"/>
+                                    </DataTemplate>
+                                </ComboBox.ItemTemplate>
+                            </ComboBox>
+
+                            <CheckBox IsChecked="{Binding IsPrimary}" Content="Đặt làm vị trí lấy hàng chính (Primary)" Margin="0,0,0,8" FontSize="11.5"/>
+
+                            <TextBlock Text="Ghi chú vị trí (tùy chọn):" FontSize="11" Foreground="{StaticResource TextMutedBrush}" Margin="0,0,0,4"/>
+                            <TextBox Text="{Binding PlacementNote, UpdateSourceTrigger=PropertyChanged}" Height="32" FontSize="11.5" Margin="0,0,0,12"/>
+
+                            <Button Command="{Binding AssignPlacementCommand}"
+                                    IsEnabled="{Binding HasScannedSku}"
+                                    Height="38" Cursor="Hand"
+                                    Background="{StaticResource SuccessBrush}" BorderThickness="0">
+                                <Button.Template>
+                                    <ControlTemplate TargetType="Button">
+                                        <Border CornerRadius="8" Background="{TemplateBinding Background}" Padding="12,0">
+                                            <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center">
+                                                <ui:SymbolIcon Symbol="AddCircle24" FontSize="15" Foreground="{StaticResource TextWhiteBrush}" Margin="0,0,8,0"/>
+                                                <TextBlock Text="Gán Sản Phẩm Vào Vị Trí" FontWeight="SemiBold" FontSize="12.5" Foreground="{StaticResource TextWhiteBrush}"/>
+                                            </StackPanel>
+                                        </Border>
+                                    </ControlTemplate>
+                                </Button.Template>
+                            </Button>
+                        </StackPanel>
+                    </Border>
+
+                    <!-- Shelf Contents with Search & Level Filter -->
+                    <TextBlock Text="SẢN PHẨM TRÊN KỆ HIỆN TẠI" FontSize="11" FontWeight="Bold" Foreground="{StaticResource TextSecondaryBrush}" Margin="0,0,0,6"/>
+                    <Grid Margin="0,0,0,8">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="1.4*"/>
+                            <ColumnDefinition Width="6"/>
+                            <ColumnDefinition Width="*"/>
+                        </Grid.ColumnDefinitions>
+                        <ui:TextBox Grid.Column="0" Text="{Binding ShelfContentSearchText, UpdateSourceTrigger=PropertyChanged}"
+                                    PlaceholderText="Tìm tên, SKU, barcode..." Height="30" FontSize="11"/>
+                        <ComboBox Grid.Column="2" ItemsSource="{Binding LevelFilterOptions}" SelectedItem="{Binding SelectedLevelFilter}"
+                                  DisplayMemberPath="DisplayName" Height="30" FontSize="11"/>
+                    </Grid>
+
+                    <ListBox ItemsSource="{Binding ShelfPlacements}"
+                             Style="{StaticResource VirtualizedCardListBoxStyle}"
+                             MaxHeight="340">
+                        <ListBox.ItemTemplate>
+                            <DataTemplate>
+                                <Border Background="{StaticResource CardBackgroundBrush}" CornerRadius="8" BorderBrush="{StaticResource InputBorderBrush}" BorderThickness="1" Padding="10,8">
+                                    <Grid>
+                                        <Grid.RowDefinitions>
+                                            <RowDefinition Height="Auto"/>
+                                            <RowDefinition Height="Auto"/>
+                                        </Grid.RowDefinitions>
+                                        <StackPanel Grid.Row="0">
+                                            <TextBlock Text="{Binding ProductName}" FontSize="12" FontWeight="Bold" Foreground="{StaticResource TextPrimaryBrush}" TextTrimming="CharacterEllipsis"/>
+                                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="0,4,0,0">
+                                                <Border Background="#F1F5F9" CornerRadius="4" Padding="5,1" Margin="0,0,6,0" VerticalAlignment="Center">
+                                                    <TextBlock Text="{Binding DisplayLevel}" FontSize="10" FontWeight="SemiBold" Foreground="{StaticResource TextSecondaryBrush}"/>
+                                                </Border>
+                                                <TextBlock Text="{Binding SkuCode, StringFormat='SKU: {0}'}" FontSize="10.5" Foreground="{StaticResource TextMutedBrush}" VerticalAlignment="Center"/>
+                                                <Border Visibility="{Binding IsPrimary, Converter={StaticResource BoolToVis}}"
+                                                        Background="{StaticResource PrimaryLightBrush}" BorderBrush="{StaticResource PrimaryBorderBrush}" BorderThickness="1"
+                                                        CornerRadius="4" Padding="5,1" Margin="6,0,0,0" VerticalAlignment="Center">
+                                                    <TextBlock Text="Chính" FontSize="9" FontWeight="Bold" Foreground="{StaticResource PrimaryBrush}"/>
+                                                </Border>
+                                            </StackPanel>
+                                        </StackPanel>
+
+                                        <StackPanel Grid.Row="1" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,6,0,0"
+                                                    Visibility="{Binding DataContext.CanEdit, RelativeSource={RelativeSource AncestorType=UserControl}, Converter={StaticResource BoolToVis}}">
+                                            <Button Command="{Binding DataContext.SetPrimaryPlacementCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                    CommandParameter="{Binding}"
+                                                    Visibility="{Binding CanSetPrimary, Converter={StaticResource BoolToVis}}"
+                                                    Height="24" Padding="8,0" Margin="0,0,6,0" Cursor="Hand"
+                                                    Background="{StaticResource PrimaryLightBrush}" BorderBrush="{StaticResource PrimaryBorderBrush}" BorderThickness="1">
+                                                <TextBlock Text="Đặt chính" FontSize="10" FontWeight="SemiBold" Foreground="{StaticResource PrimaryBrush}"/>
+                                            </Button>
+                                            <Button Command="{Binding DataContext.StartMovePlacementCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                    CommandParameter="{Binding}"
+                                                    Height="24" Padding="8,0" Margin="0,0,6,0" Cursor="Hand"
+                                                    Background="#F1F5F9" BorderBrush="#CBD5E1" BorderThickness="1">
+                                                <TextBlock Text="Chuyển kệ" FontSize="10" FontWeight="SemiBold" Foreground="{StaticResource TextSecondaryBrush}"/>
+                                            </Button>
+                                            <Button Command="{Binding DataContext.DeletePlacementCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                    CommandParameter="{Binding}"
+                                                    Height="24" Padding="8,0" Cursor="Hand"
+                                                    Background="#FEF2F2" BorderBrush="#FECACA" BorderThickness="1">
+                                                <TextBlock Text="Gỡ" FontSize="10" FontWeight="SemiBold" Foreground="{StaticResource DangerBrush}"/>
+                                            </Button>
+                                        </StackPanel>
+                                    </Grid>
                                 </Border>
                             </DataTemplate>
-                        </ItemsControl.ItemTemplate>
-                    </ItemsControl>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
                 </StackPanel>
-            </Border>
 
-            <!-- 3. Chọn Kệ & Tầng Để Gán -->
-            <TextBlock Text="VỊ TRÍ CHỈ ĐỊNH TRÊN KỆ" FontSize="11" FontWeight="Bold" Foreground="{StaticResource TextSecondaryBrush}" Margin="0,0,0,6"/>
-            <Border Background="{StaticResource InputBackgroundBrush}" CornerRadius="8" BorderBrush="{StaticResource InputBorderBrush}" BorderThickness="1" Padding="12" Margin="0,0,0,14">
-                <StackPanel>
-                    <TextBlock Text="Chọn kệ hàng:" FontSize="11" Foreground="{StaticResource TextMutedBrush}" Margin="0,0,0,4"/>
-                    <ComboBox ItemsSource="{Binding AvailableShelves}" 
-                              SelectedItem="{Binding SelectedShelf}"
-                              DisplayMemberPath="Name"
-                              Height="36" Margin="0,0,0,10"
-                              ToolTip="Chọn kệ hàng muốn đặt sản phẩm"/>
+                <!-- ════════════ TAB 2: CONTINUOUS BATCH SCAN QUEUE ════════════ -->
+                <StackPanel Visibility="{Binding IsBatchTab, Converter={StaticResource BoolToVis}}">
+                    <TextBlock Text="1. CHỌN KỆ &amp; TẦNG ĐÍCH CHO ĐỢT QUÉT" FontSize="11" FontWeight="Bold" Foreground="{StaticResource TextSecondaryBrush}" Margin="0,0,0,6"/>
+                    <Border Background="{StaticResource InputBackgroundBrush}" CornerRadius="8" BorderBrush="{StaticResource InputBorderBrush}" BorderThickness="1" Padding="10" Margin="0,0,0,12">
+                        <StackPanel>
+                            <ComboBox ItemsSource="{Binding AvailableShelves}" SelectedItem="{Binding SelectedShelf}" DisplayMemberPath="ShelfSelectorLabel" Height="34" Margin="0,0,0,6"/>
+                            <ComboBox ItemsSource="{Binding AvailableLevels}" SelectedItem="{Binding SelectedShelfLevel}" DisplayMemberPath="DisplayTitle" Height="34" Margin="0,0,0,6"/>
+                            <CheckBox IsChecked="{Binding BatchDefaultIsPrimary}" Content="Mặc định đặt làm vị trí chính (Primary)" FontSize="11" Margin="0,0,0,6"/>
+                            <ui:TextBox Text="{Binding BatchDefaultNote, UpdateSourceTrigger=PropertyChanged}" PlaceholderText="Ghi chú chung (tùy chọn)..." Height="30" FontSize="11"/>
+                        </StackPanel>
+                    </Border>
 
-                    <TextBlock Text="Chọn tầng kệ:" FontSize="11" Foreground="{StaticResource TextMutedBrush}" Margin="0,0,0,4"/>
-                    <ComboBox ItemsSource="{Binding AvailableLevels}" 
-                              SelectedItem="{Binding SelectedShelfLevel}"
-                              Height="36" Margin="0,0,0,10"
-                              ToolTip="Chọn tầng của kệ hàng">
-                        <ComboBox.ItemTemplate>
+                    <TextBlock Text="2. QUÉT LIÊN TIẾP VÀO DANH SÁCH CHỜ" FontSize="11" FontWeight="Bold" Foreground="{StaticResource TextSecondaryBrush}" Margin="0,0,0,6"/>
+                    <Grid Margin="0,0,0,10">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="Auto"/>
+                        </Grid.ColumnDefinitions>
+                        <ui:TextBox Text="{Binding BatchScanInput, UpdateSourceTrigger=PropertyChanged}"
+                                    PlaceholderText="Quét barcode / nhập SKU rồi nhấn Enter..."
+                                    Height="38" FontSize="12"
+                                    KeyDown="OnBatchScanInputKeyDown"/>
+                        <Button Grid.Column="1" Command="{Binding AddToBatchQueueCommand}"
+                                Height="38" Padding="14,0" Margin="8,0,0,0" Cursor="Hand"
+                                Background="{StaticResource PrimaryBrush}" BorderThickness="0">
+                            <Button.Template>
+                                <ControlTemplate TargetType="Button">
+                                    <Border CornerRadius="8" Background="{TemplateBinding Background}" Padding="{TemplateBinding Padding}">
+                                        <TextBlock Text="+ Thêm" FontSize="12" FontWeight="SemiBold" Foreground="{StaticResource TextWhiteBrush}" VerticalAlignment="Center" HorizontalAlignment="Center"/>
+                                    </Border>
+                                </ControlTemplate>
+                            </Button.Template>
+                        </Button>
+                    </Grid>
+
+                    <Grid Margin="0,0,0,6">
+                        <TextBlock Text="{Binding PendingBatchItems.Count, StringFormat='DANH SÁCH CHỜ ({0} SKU)'}" FontSize="11" FontWeight="Bold" Foreground="{StaticResource TextSecondaryBrush}" VerticalAlignment="Center"/>
+                        <Button Command="{Binding ClearBatchQueueCommand}" HorizontalAlignment="Right" Background="Transparent" BorderThickness="0" Cursor="Hand">
+                            <TextBlock Text="Xóa tất cả" FontSize="10.5" Foreground="{StaticResource DangerBrush}"/>
+                        </Button>
+                    </Grid>
+
+                    <ListBox ItemsSource="{Binding PendingBatchItems}"
+                             Style="{StaticResource VirtualizedCardListBoxStyle}"
+                             MaxHeight="340"
+                             Margin="0,0,0,12">
+                        <ListBox.ItemTemplate>
                             <DataTemplate>
-                                <TextBlock Text="{Binding DisplayTitle}" FontSize="12"/>
+                                <Border Background="{StaticResource CardBackgroundBrush}" CornerRadius="6" BorderBrush="{StaticResource InputBorderBrush}" BorderThickness="1" Padding="8">
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="Auto"/>
+                                        </Grid.ColumnDefinitions>
+                                        <StackPanel Grid.Column="0">
+                                            <TextBlock Text="{Binding ProductName}" FontSize="11.5" FontWeight="Bold" Foreground="{StaticResource TextPrimaryBrush}" TextTrimming="CharacterEllipsis"/>
+                                            <TextBlock Text="{Binding SkuCode, StringFormat='SKU: {0}'}" FontSize="10" Foreground="{StaticResource TextMutedBrush}"/>
+                                            <TextBlock Text="{Binding TargetDisplay, StringFormat='Đích: {0}'}" FontSize="10" FontWeight="SemiBold" Foreground="{StaticResource PrimaryBrush}"/>
+                                            <CheckBox IsChecked="{Binding IsPrimary}" Content="Vị trí chính" FontSize="10" Margin="0,2,0,0"/>
+                                            <TextBlock Text="{Binding ErrorMessage}" FontSize="10" Foreground="{StaticResource DangerTextBrush}" TextWrapping="Wrap"
+                                                       Visibility="{Binding ErrorMessage, Converter={StaticResource NullOrEmptyToVis}}"/>
+                                        </StackPanel>
+                                        <Button Grid.Column="1" Command="{Binding DataContext.RemoveBatchItemCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                CommandParameter="{Binding}" Width="26" Height="26" Background="#FEF2F2" BorderBrush="#FECACA" BorderThickness="1" Cursor="Hand">
+                                            <ui:SymbolIcon Symbol="Dismiss24" FontSize="12" Foreground="{StaticResource DangerBrush}"/>
+                                        </Button>
+                                    </Grid>
+                                </Border>
                             </DataTemplate>
-                        </ComboBox.ItemTemplate>
-                    </ComboBox>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
 
-                    <CheckBox IsChecked="{Binding IsPrimary}" Content="Đặt làm vị trí lấy hàng chính (Primary)" Margin="0,0,0,8" FontSize="11.5"
-                              ToolTip="Khi tối ưu đường nhặt hàng, hệ thống sẽ ưu tiên dẫn đến vị trí này"/>
-
-                    <TextBlock Text="Ghi chú vị trí (tùy chọn):" FontSize="11" Foreground="{StaticResource TextMutedBrush}" Margin="0,0,0,4"/>
-                    <TextBox Text="{Binding PlacementNote, UpdateSourceTrigger=PropertyChanged}" Height="34" FontSize="11.5" Margin="0,0,0,14"/>
-
-                    <Button Command="{Binding AssignPlacementCommand}"
-                            IsEnabled="{Binding HasScannedSku}"
-                            Height="38" Cursor="Hand"
-                            Background="{StaticResource SuccessBrush}" BorderThickness="0"
-                            ToolTip="Xác nhận gán sản phẩm đã quét vào tầng kệ đã chọn">
+                    <Button Command="{Binding ConfirmBatchAssignCommand}"
+                            IsEnabled="{Binding CanEdit}"
+                            Height="40" Cursor="Hand" Background="{StaticResource SuccessBrush}" BorderThickness="0">
                         <Button.Template>
                             <ControlTemplate TargetType="Button">
                                 <Border CornerRadius="8" Background="{TemplateBinding Background}" Padding="12,0">
-                                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center">
-                                        <ui:SymbolIcon Symbol="AddCircle24" FontSize="15" Foreground="{StaticResource TextWhiteBrush}" Margin="0,0,8,0"/>
-                                        <TextBlock Text="Gán Sản Phẩm Vào Vị Trí" FontWeight="SemiBold" FontSize="12.5" Foreground="{StaticResource TextWhiteBrush}"/>
-                                    </StackPanel>
+                                    <TextBlock Text="Xác Nhận Gán Tất Cả SKU Trong Danh Sách" FontSize="12" FontWeight="Bold" Foreground="{StaticResource TextWhiteBrush}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                                 </Border>
                             </ControlTemplate>
                         </Button.Template>
                     </Button>
                 </StackPanel>
-            </Border>
 
-            <!-- 4. Danh Sách Sản Phẩm Trên Kệ Này -->
-            <TextBlock Text="SẢN PHẨM TRÊN KỆ HIỆN TẠI" FontSize="11" FontWeight="Bold" Foreground="{StaticResource TextSecondaryBrush}" Margin="0,0,0,6"/>
-            <ItemsControl ItemsSource="{Binding ShelfPlacements}">
-                <ItemsControl.ItemTemplate>
-                    <DataTemplate>
-                        <Border Background="{StaticResource CardBackgroundBrush}" CornerRadius="8" BorderBrush="{StaticResource InputBorderBrush}" BorderThickness="1" Padding="10,8" Margin="0,0,0,6">
+                <!-- ════════════ TAB 3: TABLE IMPORT (EXCEL / CSV) ════════════ -->
+                <StackPanel Visibility="{Binding IsImportTab, Converter={StaticResource BoolToVis}}">
+                    <TextBlock Text="NHẬP BẢNG PHÂN BỔ VỊ TRÍ SKU" FontSize="11" FontWeight="Bold" Foreground="{StaticResource TextSecondaryBrush}" Margin="0,0,0,6"/>
+                    <Border Background="{StaticResource InputBackgroundBrush}" CornerRadius="8" BorderBrush="{StaticResource InputBorderBrush}" BorderThickness="1" Padding="10" Margin="0,0,0,10">
+                        <StackPanel>
+                            <TextBlock Text="Cột hỗ trợ: Barcode hoặc SKU, Mã kệ, Số tầng, Vị trí chính, Ghi chú (.xlsx, .xls, .csv)" FontSize="10.5" Foreground="{StaticResource TextSecondaryBrush}" TextWrapping="Wrap" Margin="0,0,0,8"/>
                             <Grid>
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="*"/>
-                                    <ColumnDefinition Width="Auto"/>
+                                    <ColumnDefinition Width="8"/>
+                                    <ColumnDefinition Width="*"/>
                                 </Grid.ColumnDefinitions>
-                                <StackPanel Grid.Column="0" VerticalAlignment="Center">
-                                    <TextBlock Text="{Binding ProductName}" FontSize="12" FontWeight="Bold" Foreground="{StaticResource TextPrimaryBrush}" TextTrimming="CharacterEllipsis"/>
-                                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="0,4,0,0">
-                                        <!-- Level Tag -->
-                                        <Border Background="#F1F5F9" CornerRadius="4" Padding="5,1" Margin="0,0,6,0" VerticalAlignment="Center">
-                                            <TextBlock Text="{Binding DisplayLevel}" FontSize="10" FontWeight="SemiBold" Foreground="{StaticResource TextSecondaryBrush}"/>
-                                        </Border>
-
-                                        <!-- SKU Code -->
-                                        <TextBlock Text="{Binding SkuCode, StringFormat='SKU: {0}'}" FontSize="10.5" Foreground="{StaticResource TextMutedBrush}" VerticalAlignment="Center"/>
-
-                                        <!-- Primary Badge -->
-                                        <Border Visibility="{Binding IsPrimary, Converter={StaticResource BoolToVis}}"
-                                                Background="{StaticResource PrimaryLightBrush}" BorderBrush="{StaticResource PrimaryBorderBrush}" BorderThickness="1"
-                                                CornerRadius="4" Padding="5,1" Margin="6,0,0,0" VerticalAlignment="Center">
-                                            <TextBlock Text="Chính" FontSize="9" FontWeight="Bold" Foreground="{StaticResource PrimaryBrush}"/>
-                                        </Border>
-                                    </StackPanel>
-                                </StackPanel>
-
-                                <!-- Nút Xóa có Template chuẩn, không bị cắt icon thùng rác -->
-                                <Button Grid.Column="1" 
-                                        Command="{Binding DataContext.DeletePlacementCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
-                                        CommandParameter="{Binding}"
-                                        Width="28" Height="28" Margin="6,0,0,0"
-                                        Cursor="Hand" ToolTip="Gỡ sản phẩm khỏi kệ">
+                                <Button Grid.Column="0" Command="{Binding DownloadPlacementTemplateCommand}" Style="{StaticResource OutlineButtonStyle}" Height="36" FontSize="12" Padding="8,0" Content="Tải file mẫu"/>
+                                <Button Grid.Column="2" Command="{Binding ChooseImportFileCommand}" Height="36" Padding="8,0" Cursor="Hand" Background="{StaticResource PrimaryBrush}" BorderThickness="0">
                                     <Button.Template>
                                         <ControlTemplate TargetType="Button">
-                                            <Border x:Name="delBorder" Background="#FEF2F2" BorderBrush="#FECACA" BorderThickness="1" CornerRadius="6">
-                                                <ui:SymbolIcon Symbol="Delete24" FontSize="13" Foreground="{StaticResource DangerBrush}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                            <Border CornerRadius="8" Background="{TemplateBinding Background}" Padding="{TemplateBinding Padding}">
+                                                <TextBlock Text="Chọn file &amp; Xem trước" FontSize="12" FontWeight="SemiBold" Foreground="{StaticResource TextWhiteBrush}" VerticalAlignment="Center" HorizontalAlignment="Center"/>
                                             </Border>
-                                            <ControlTemplate.Triggers>
-                                                <Trigger Property="IsMouseOver" Value="True">
-                                                    <Setter TargetName="delBorder" Property="Background" Value="#FEE2E2"/>
-                                                    <Setter TargetName="delBorder" Property="BorderBrush" Value="#FCA5A5"/>
-                                                </Trigger>
-                                                <Trigger Property="IsPressed" Value="True">
-                                                    <Setter TargetName="delBorder" Property="Background" Value="#FECACA"/>
-                                                </Trigger>
-                                            </ControlTemplate.Triggers>
                                         </ControlTemplate>
                                     </Button.Template>
                                 </Button>
                             </Grid>
-                        </Border>
-                    </DataTemplate>
-                </ItemsControl.ItemTemplate>
-            </ItemsControl>
-        </StackPanel>
-    </ScrollViewer>
+                        </StackPanel>
+                    </Border>
+
+                    <TextBlock Text="{Binding ImportSummaryText}" FontSize="11" FontWeight="SemiBold" Foreground="{StaticResource TextPrimaryBrush}" TextWrapping="Wrap"
+                               Visibility="{Binding ImportSummaryText, Converter={StaticResource NullOrEmptyToVis}}" Margin="0,0,0,8"/>
+
+                    <ListBox ItemsSource="{Binding ImportPreviewRows}"
+                             Style="{StaticResource VirtualizedCardListBoxStyle}"
+                             MaxHeight="360"
+                             Margin="0,0,0,10">
+                        <ListBox.ItemTemplate>
+                            <DataTemplate>
+                                <Border CornerRadius="6" BorderThickness="1" Padding="8" Background="#FFFFFF" BorderBrush="{StaticResource InputBorderBrush}">
+                                    <StackPanel>
+                                        <Grid>
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*"/>
+                                                <ColumnDefinition Width="Auto"/>
+                                            </Grid.ColumnDefinitions>
+                                            <TextBlock Grid.Column="0" FontSize="11" FontWeight="Bold" Foreground="{StaticResource TextPrimaryBrush}">
+                                                <Run Text="Dòng "/>
+                                                <Run Text="{Binding RowNumber}"/>
+                                                <Run Text=": "/>
+                                                <Run Text="{Binding LookupCode}"/>
+                                                <Run Text=" → "/>
+                                                <Run Text="{Binding ShelfCode}"/>
+                                                <Run Text=" - Tầng "/>
+                                                <Run Text="{Binding LevelNumber}"/>
+                                            </TextBlock>
+                                            <Border Grid.Column="1" CornerRadius="4" Padding="5,1" Background="#F1F5F9">
+                                                <TextBlock FontSize="9.5" FontWeight="Bold">
+                                                    <TextBlock.Style>
+                                                        <Style TargetType="TextBlock">
+                                                            <Setter Property="Text" Value="Lỗi"/>
+                                                            <Setter Property="Foreground" Value="{StaticResource DangerTextBrush}"/>
+                                                            <Style.Triggers>
+                                                                <DataTrigger Binding="{Binding IsValid}" Value="True">
+                                                                    <Setter Property="Text" Value="Hợp lệ"/>
+                                                                    <Setter Property="Foreground" Value="{StaticResource SuccessBrush}"/>
+                                                                </DataTrigger>
+                                                            </Style.Triggers>
+                                                        </Style>
+                                                    </TextBlock.Style>
+                                                </TextBlock>
+                                            </Border>
+                                        </Grid>
+                                        <TextBlock Text="{Binding ResolvedProductName}" FontSize="10" Foreground="{StaticResource TextSecondaryBrush}"
+                                                   Visibility="{Binding ResolvedProductName, Converter={StaticResource NullOrEmptyToVis}}"/>
+                                        <TextBlock Text="{Binding ErrorMessage}" FontSize="10" Foreground="{StaticResource DangerTextBrush}" TextWrapping="Wrap"
+                                                   Visibility="{Binding ErrorMessage, Converter={StaticResource NullOrEmptyToVis}}"/>
+                                    </StackPanel>
+                                </Border>
+                            </DataTemplate>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
+
+                    <Button Command="{Binding ConfirmImportPlacementsCommand}"
+                            IsEnabled="{Binding CanConfirmImport}"
+                            Visibility="{Binding HasImportPreview, Converter={StaticResource BoolToVis}}"
+                            Height="38" Cursor="Hand" Background="{StaticResource SuccessBrush}" BorderThickness="0">
+                        <Button.Template>
+                            <ControlTemplate TargetType="Button">
+                                <Border CornerRadius="8" Background="{TemplateBinding Background}" Padding="12,0">
+                                    <TextBlock Text="Xác Nhận Nhập Các Dòng Hợp Lệ" FontSize="12" FontWeight="Bold" Foreground="{StaticResource TextWhiteBrush}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                </Border>
+                            </ControlTemplate>
+                        </Button.Template>
+                    </Button>
+                </StackPanel>
+
+                <!-- ════════════ TAB 4: PLACEMENT HISTORY ════════════ -->
+                <StackPanel Visibility="{Binding IsHistoryTab, Converter={StaticResource BoolToVis}}">
+                    <Grid Margin="0,0,0,8">
+                        <TextBlock Text="LỊCH SỬ VỊ TRÍ THEO SKU" FontSize="11" FontWeight="Bold" Foreground="{StaticResource TextSecondaryBrush}" VerticalAlignment="Center"/>
+                        <Button Command="{Binding LoadPlacementHistoryCommand}" CommandParameter="{Binding HistoryPage}" HorizontalAlignment="Right"
+                                Style="{StaticResource SmallOutlineButtonStyle}" Height="30" Padding="10,0" FontSize="11" Content="Tải lại"/>
+                    </Grid>
+
+                    <TextBlock Text="Hãy tra cứu/chọn một SKU ở tab 'Gán lẻ' để xem lịch sử gán, chuyển, gỡ và đổi vị trí chính."
+                               FontSize="11" Foreground="{StaticResource TextMutedBrush}" TextWrapping="Wrap"
+                               Visibility="{Binding HasScannedSku, Converter={StaticResource InverseBoolToVis}}" Margin="0,0,0,10"/>
+
+                    <TextBlock Text="{Binding ScannedProductName, StringFormat='SKU đang xem: {0}'}" FontSize="11.5" FontWeight="Bold" Foreground="{StaticResource PrimaryBrush}"
+                               Visibility="{Binding HasScannedSku, Converter={StaticResource BoolToVis}}" Margin="0,0,0,8"/>
+
+                    <ListBox ItemsSource="{Binding PlacementHistory}"
+                             Style="{StaticResource VirtualizedCardListBoxStyle}"
+                             MaxHeight="420">
+                        <ListBox.ItemTemplate>
+                            <DataTemplate>
+                                <Border Background="{StaticResource CardBackgroundBrush}" CornerRadius="6" BorderBrush="{StaticResource InputBorderBrush}" BorderThickness="1" Padding="8">
+                                    <StackPanel>
+                                        <Grid>
+                                            <TextBlock Text="{Binding ActionDisplay}" FontSize="11" FontWeight="Bold" Foreground="{StaticResource PrimaryBrush}"/>
+                                            <TextBlock Text="{Binding CreatedAtDisplay}" FontSize="10" Foreground="{StaticResource TextMutedBrush}" HorizontalAlignment="Right"/>
+                                        </Grid>
+                                        <TextBlock Text="{Binding RouteDisplay}" FontSize="10.5" FontWeight="SemiBold" Foreground="{StaticResource TextPrimaryBrush}"
+                                                   Visibility="{Binding RouteDisplay, Converter={StaticResource NullOrEmptyToVis}}" Margin="0,2,0,0"/>
+                                        <TextBlock Text="{Binding Note}" FontSize="10" Foreground="{StaticResource TextSecondaryBrush}" TextWrapping="Wrap"
+                                                   Visibility="{Binding Note, Converter={StaticResource NullOrEmptyToVis}}" Margin="0,2,0,0"/>
+                                    </StackPanel>
+                                </Border>
+                            </DataTemplate>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
+
+                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,8,0,0"
+                                Visibility="{Binding HasScannedSku, Converter={StaticResource BoolToVis}}">
+                        <Button Command="{Binding PrevHistoryPageCommand}" IsEnabled="{Binding HasPrevHistoryPage}" Style="{StaticResource SmallOutlineButtonStyle}" Height="28" Padding="10,0" Content="Trước" Margin="0,0,8,0"/>
+                        <TextBlock Text="{Binding HistoryPage, StringFormat='Trang {0}'}" FontSize="11" VerticalAlignment="Center" Foreground="{StaticResource TextSecondaryBrush}"/>
+                        <Button Command="{Binding NextHistoryPageCommand}" IsEnabled="{Binding HasNextHistoryPage}" Style="{StaticResource SmallOutlineButtonStyle}" Height="28" Padding="10,0" Content="Sau" Margin="8,0,0,0"/>
+                    </StackPanel>
+                </StackPanel>
+            </StackPanel>
+        </ScrollViewer>
+
+        <!-- Move Placement Modal Overlay -->
+        <Grid Background="#75000000" Visibility="{Binding IsMoveModalOpen, Converter={StaticResource BoolToVis}}">
+            <Border Width="370" Background="{StaticResource CardBackgroundBrush}" CornerRadius="12" BorderBrush="{StaticResource InputBorderBrush}" BorderThickness="1" Padding="16" HorizontalAlignment="Center" VerticalAlignment="Center">
+                <StackPanel>
+                    <TextBlock Text="Chuyển Vị Trí SKU" FontSize="14" FontWeight="Bold" Foreground="{StaticResource TextPrimaryBrush}" Margin="0,0,0,4"/>
+                    <TextBlock Text="{Binding MoveProductName}" FontSize="11.5" FontWeight="SemiBold" Foreground="{StaticResource PrimaryBrush}" TextWrapping="Wrap" Margin="0,0,0,8"/>
+
+                    <Border Background="{StaticResource InputBackgroundBrush}" CornerRadius="6" Padding="8" Margin="0,0,0,10">
+                        <TextBlock Text="{Binding MovePreviewSummary}" FontSize="11" FontWeight="SemiBold" Foreground="{StaticResource TextPrimaryBrush}" TextWrapping="Wrap"/>
+                    </Border>
+
+                    <TextBlock Text="Kệ đích:" FontSize="10.5" Foreground="{StaticResource TextMutedBrush}" Margin="0,0,0,3"/>
+                    <ComboBox ItemsSource="{Binding AvailableShelves}" SelectedItem="{Binding MoveTargetShelf}" DisplayMemberPath="ShelfSelectorLabel" Height="34" Margin="0,0,0,8"/>
+
+                    <TextBlock Text="Tầng đích:" FontSize="10.5" Foreground="{StaticResource TextMutedBrush}" Margin="0,0,0,3"/>
+                    <ComboBox ItemsSource="{Binding MoveTargetLevels}" SelectedItem="{Binding MoveTargetLevel}" DisplayMemberPath="DisplayTitle" Height="34" Margin="0,0,0,8"/>
+
+                    <TextBlock Text="Ghi chú chuyển vị trí:" FontSize="10.5" Foreground="{StaticResource TextMutedBrush}" Margin="0,0,0,3"/>
+                    <TextBox Text="{Binding MoveNote, UpdateSourceTrigger=PropertyChanged}" Height="32" FontSize="11" Margin="0,0,0,12"/>
+
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="8"/>
+                            <ColumnDefinition Width="*"/>
+                        </Grid.ColumnDefinitions>
+                        <Button Grid.Column="0" Command="{Binding CloseMoveModalCommand}" Style="{StaticResource OutlineButtonStyle}" Height="36" Content="Hủy"/>
+                        <Button Grid.Column="2" Command="{Binding ConfirmMovePlacementCommand}" Style="{StaticResource PrimaryButtonStyle}" Height="36" Content="Xác nhận chuyển"/>
+                    </Grid>
+                </StackPanel>
+            </Border>
+        </Grid>
+    </Grid>
 </UserControl>

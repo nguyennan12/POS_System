@@ -23,6 +23,9 @@ public static class StoreLayoutErrors
     public static Error ShelfNotFound => DomainErrors.ShelfNotFound;
     public static Error ShelfLevelNotFound => DomainErrors.ShelfLevelNotFound;
     public static Error ShelfHasPlacements => DomainErrors.ShelfHasPlacements;
+    public static Error LayoutArchived => DomainErrors.LayoutArchived;
+    public static Error InvalidDimensions => DomainErrors.InvalidDimensions;
+    public static Error ZoneOutOfBounds => DomainErrors.ZoneOutOfBounds;
 
     public static readonly Error StoreRequired = new(
         ErrorType.Validation,

@@ -1,11 +1,21 @@
 using CommunityToolkit.Mvvm.Input;
 using POS.Contracts.V1.StoreLayouts;
+using POS.Domain.StoreLayouts.Enums;
 using POS.WinUI.ViewModels.SmartStore.Models;
 
 namespace POS.WinUI.ViewModels.SmartStore;
 
 public sealed partial class StoreLayoutViewModel
 {
+    private const int LayoutsPageSize = 20;
+    private bool _suppressStatusFilterReload;
+
+    async partial void OnSelectedLayoutStatusFilterChanged(string value)
+    {
+        if (_suppressStatusFilterReload) return;
+        await LoadLayoutsAsync();
+    }
+
     async partial void OnSelectedLayoutSummaryChanged(StoreLayoutSummaryItem? value)
     {
         if (value != null && (CurrentLayout == null || CurrentLayout.Id != value.Id))
@@ -15,19 +25,41 @@ public sealed partial class StoreLayoutViewModel
     }
 
     [RelayCommand]
-    public async Task LoadLayoutsAsync()
+    public Task LoadLayoutsAsync() => LoadLayoutsPageAsync(pageNumber: 1, append: false);
+
+    [RelayCommand]
+    public async Task LoadMoreLayoutsAsync()
+    {
+        if (!HasMoreLayouts || IsLoading) return;
+        await LoadLayoutsPageAsync(CurrentLayoutsPage + 1, append: true);
+    }
+
+    private async Task LoadLayoutsPageAsync(int pageNumber, bool append)
     {
         IsLoading = true;
         try
         {
             var storeGuid = Guid.TryParse(CurrentStoreId, out var g) ? g : (Guid?)null;
-            var res = await _layoutClient.GetLayoutsAsync(storeId: storeGuid, pageNumber: 1, pageSize: 50);
+            StoreLayoutStatus? statusFilter = Enum.TryParse<StoreLayoutStatus>(SelectedLayoutStatusFilter, true, out var parsedStatus)
+                ? parsedStatus
+                : null;
 
-            Layouts.Clear();
+            var res = await _layoutClient.GetLayoutsAsync(
+                storeId: storeGuid,
+                status: statusFilter,
+                pageNumber: pageNumber,
+                pageSize: LayoutsPageSize);
+
+            if (!append)
+            {
+                Layouts.Clear();
+            }
+
             if (res?.Success == true && res.Data?.Items != null)
             {
                 foreach (var item in res.Data.Items)
                 {
+                    if (Layouts.Any(existing => existing.Id == item.Id)) continue;
                     Layouts.Add(new StoreLayoutSummaryItem
                     {
                         Id = item.Id,
@@ -42,21 +74,35 @@ public sealed partial class StoreLayoutViewModel
                         PublishedAt = item.PublishedAt
                     });
                 }
+
+                CurrentLayoutsPage = pageNumber;
+                TotalLayoutsCount = res.Data.TotalCount;
+                HasMoreLayouts = Layouts.Count < TotalLayoutsCount;
+            }
+            else if (!append)
+            {
+                CurrentLayoutsPage = 1;
+                TotalLayoutsCount = 0;
+                HasMoreLayouts = false;
             }
 
-            // Tự động chọn layout Active, hoặc layout đầu tiên
-            var active = Layouts.FirstOrDefault(l => l.IsActive) ?? Layouts.FirstOrDefault();
-            if (active != null)
+            if (!append)
             {
-                await SelectLayoutAsync(active);
-            }
-            else
-            {
-                CurrentLayout = null;
-                ActiveMode = "Map";
-                MapVm.Cells.Clear();
-                MapVm.Zones.Clear();
-                MapVm.Shelves.Clear();
+                var active = Layouts.FirstOrDefault(l => l.IsActive) ?? Layouts.FirstOrDefault();
+                if (active != null)
+                {
+                    await SelectLayoutAsync(active);
+                }
+                else
+                {
+                    CurrentLayout = null;
+                    ActiveMode = "Map";
+                    MapVm.Cells.Clear();
+                    MapVm.Zones.Clear();
+                    MapVm.Shelves.Clear();
+                    OnPropertyChanged(nameof(CanEditCurrentLayout));
+                    OnPropertyChanged(nameof(CanPublishCurrentLayout));
+                }
             }
         }
         catch (Exception ex)
@@ -206,14 +252,34 @@ public sealed partial class StoreLayoutViewModel
 
             foreach (var lv in s.Levels)
             {
-                shelfModel.Levels.Add(new ShelfLevelModel
+                var levelModel = new ShelfLevelModel
                 {
                     Id = lv.Id,
                     ShelfId = lv.ShelfId,
                     LevelNumber = lv.LevelNumber,
                     Label = lv.Label,
                     SortOrder = lv.SortOrder
-                });
+                };
+
+                if (lv.Placements != null)
+                {
+                    foreach (var p in lv.Placements)
+                    {
+                        levelModel.Placements.Add(new ProductPlacementModel
+                        {
+                            Id = p.Id,
+                            ShelfLevelId = p.ShelfLevelId,
+                            SkuId = p.SkuId,
+                            IsPrimary = p.IsPrimary,
+                            Note = p.Note,
+                            UpdatedBy = p.UpdatedBy,
+                            UpdatedAt = p.UpdatedAt,
+                            LayoutRevision = p.LayoutRevision
+                        });
+                    }
+                }
+
+                shelfModel.Levels.Add(levelModel);
             }
 
             model.Shelves.Add(shelfModel);
@@ -224,6 +290,7 @@ public sealed partial class StoreLayoutViewModel
         if (summary != null)
         {
             summary.Revision = model.Revision;
+            summary.Name = model.Name;
         }
 
         OnPropertyChanged(nameof(CanEditCurrentLayout));

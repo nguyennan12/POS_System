@@ -103,6 +103,9 @@ public sealed class CommandPermissionMappingTests
             ["MoveProductPlacementCommand"] = "product_placements:manage",
             ["SetPrimaryPlacementCommand"] = "product_placements:manage",
             ["RemoveProductPlacementCommand"] = "product_placements:manage",
+            ["BulkAssignProductPlacementsCommand"] = "product_placements:manage",
+            ["PreviewPlacementImportCommand"] = "product_placements:read",
+            ["ImportProductPlacementsCommand"] = "product_placements:manage",
         };
 
     private static readonly HashSet<string> AuthenticationCommands =

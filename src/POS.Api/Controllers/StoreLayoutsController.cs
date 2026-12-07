@@ -42,9 +42,9 @@ public class StoreLayoutsController(ISender mediator) : ControllerBase
         var paged = result.Value!;
         var response = new PagedResponse<StoreLayoutSummaryResponse>(
             paged.Items.Select(i => i.ToResponse()).ToList(),
-            paged.TotalCount,
             paged.PageNumber,
-            paged.PageSize);
+            paged.PageSize,
+            paged.TotalCount);
 
         return Ok(ApiResponse<PagedResponse<StoreLayoutSummaryResponse>>.Ok(response));
     }

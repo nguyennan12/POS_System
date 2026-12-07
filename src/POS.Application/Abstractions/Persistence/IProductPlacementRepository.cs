@@ -22,6 +22,11 @@ public interface IProductPlacementRepository
         Guid shelfId,
         CancellationToken cancellationToken = default);
 
+    Task<LayoutPlacementsSummaryDto?> GetLayoutPlacementsSummaryAsync(
+        Guid storeId,
+        Guid layoutId,
+        CancellationToken cancellationToken = default);
+
     Task<(IReadOnlyList<PlacementHistoryDto> Items, int Total)> GetHistoryAsync(
         Guid storeId,
         Guid skuId,
