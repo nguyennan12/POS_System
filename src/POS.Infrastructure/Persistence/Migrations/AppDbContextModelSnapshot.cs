@@ -904,6 +904,10 @@ namespace POS.Infrastructure.Migrations
                         .HasColumnType("numeric(18,3)")
                         .HasColumnName("qty_on_hand");
 
+                    b.Property<long>("Revision")
+                        .HasColumnType("bigint")
+                        .HasColumnName("revision");
+
                     b.Property<Guid>("SkuId")
                         .HasColumnType("uuid")
                         .HasColumnName("sku_id");
@@ -1192,6 +1196,10 @@ namespace POS.Infrastructure.Migrations
                         .HasPrecision(18, 3)
                         .HasColumnType("numeric(18,3)")
                         .HasColumnName("system_qty");
+
+                    b.Property<long?>("SystemRevision")
+                        .HasColumnType("bigint")
+                        .HasColumnName("system_revision");
 
                     b.Property<Guid>("TakeId")
                         .HasColumnType("uuid")
@@ -1840,7 +1848,7 @@ namespace POS.Infrastructure.Migrations
                         .ValueGeneratedOnAddOrUpdate()
                         .HasColumnType("tsvector")
                         .HasColumnName("search_vector")
-                        .HasComputedColumnSql("to_tsvector('simple'::regconfig,\n    regexp_replace(\n        translate(lower(coalesce(name, '') || ' ' || coalesce(brand, '')),\n            'àáạảãâầấậẩẫăằắặẳẵèéẹẻẽêềếệểễìíịỉĩòóọỏõôồốộổỗơờớợởỡùúụủũưừứựửữỳýỵỷỹđ',\n            'aaaaaaaaaaaaaaaaaeeeeeeeeeeeiiiiiooooooooooooooooouuuuuuuuuuuyyyyyd'),\n        '(?<=[[:alpha:]])(?=[[:digit:]])|(?<=[[:digit:]])(?=[[:alpha:]])', ' ', 'g'))", true);
+                        .HasComputedColumnSql("to_tsvector('simple'::regconfig,\r\n    regexp_replace(\r\n        translate(lower(coalesce(name, '') || ' ' || coalesce(brand, '')),\r\n            'àáạảãâầấậẩẫăằắặẳẵèéẹẻẽêềếệểễìíịỉĩòóọỏõôồốộổỗơờớợởỡùúụủũưừứựửữỳýỵỷỹđ',\r\n            'aaaaaaaaaaaaaaaaaeeeeeeeeeeeiiiiiooooooooooooooooouuuuuuuuuuuyyyyyd'),\r\n        '(?<=[[:alpha:]])(?=[[:digit:]])|(?<=[[:digit:]])(?=[[:alpha:]])', ' ', 'g'))", true);
 
                     b.Property<string>("Status")
                         .IsRequired()

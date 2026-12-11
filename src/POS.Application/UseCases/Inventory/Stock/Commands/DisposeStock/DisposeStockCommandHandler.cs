@@ -71,7 +71,10 @@ public class DisposeStockCommandHandler(
       }
 
       // Trừ tổng tồn kho atomic (raw SQL)
-      await stockEntryRepository.DeductStockAsync(command.SkuId, currentUser.StoreId.Value, command.Qty, ct);
+      if (command.BatchId.HasValue)
+        await stockEntryRepository.DeductStockAsync(command.SkuId, currentUser.StoreId.Value, command.Qty, ct);
+      else
+        await stockEntryRepository.DeductStockWithBatchesAsync(command.SkuId, currentUser.StoreId.Value, command.Qty, ct);
 
       // Ghi ledger entry với UnitCost
       var tx = StockTransaction.CreateDispose(

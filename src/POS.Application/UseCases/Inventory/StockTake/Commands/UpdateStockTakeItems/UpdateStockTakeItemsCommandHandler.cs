@@ -60,7 +60,7 @@ public class UpdateStockTakeItemsCommandHandler(
             var entry = await stockEntryRepository.GetBySkuAndStoreAsync(item.SkuId, stockTake.StoreId, cancellationToken);
             var systemQty = entry?.QtyOnHand ?? 0m;
 
-            var updateResult = stockTake.UpdateItem(item.SkuId, item.ActualQty, systemQty, item.Note);
+            var updateResult = stockTake.UpdateItem(item.SkuId, item.ActualQty, systemQty, item.Note, entry?.Revision ?? 0);
             if (updateResult.IsFailure)
                 return updateResult.Error;
         }

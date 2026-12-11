@@ -39,6 +39,37 @@ namespace POS.Infrastructure.Tests.Orders;
 public class SplitPaymentPersistenceTests
 {
     [PostgresFact]
+    public async Task Chapter45_TwoRegistersCompeteForLastUnit_OnlyOneOrderIsPaid()
+    {
+        await using var fixture = await PaymentDatabase.CreateAsync(confirmed: true);
+        await using (var setup = fixture.Db())
+        {
+            var entry = await setup.StockEntries.SingleAsync();
+            entry.AdjustStock(1);
+            var batch = await setup.StockBatches.SingleAsync();
+            batch.DeductQty(batch.Qty - 1);
+            var second = await setup.Orders.SingleAsync(x => x.Id == fixture.SecondOrderId);
+            var register = new PosRegister(second.StoreId, "Second test terminal", "PAY-02");
+            var shift = Shift.Open(second.StoreId, register.Id, second.CreatedBy, 0);
+            setup.AddRange(register, shift);
+            typeof(Order).GetProperty(nameof(Order.ShiftId))!.SetValue(second, shift.Id);
+            await setup.SaveChangesAsync();
+        }
+        var results = await RunRace(fixture, fixture.OrderId, fixture.SecondOrderId,
+            "last-stock-one", "last-stock-two", amount: 100);
+        await using var verify = fixture.Db();
+        var paid = await verify.Orders.CountAsync(x => x.Status == OrderStatus.Paid);
+        var stock = await verify.StockEntries.Select(x => x.QtyOnHand).SingleAsync();
+        var batches = await verify.StockBatches.SumAsync(x => x.Qty);
+        var folder = Environment.GetEnvironmentVariable("CHAPTER45_OUTPUT");
+        if (folder is not null) File.WriteAllText(Path.Combine(folder, "last-stock-race.json"),
+            System.Text.Json.JsonSerializer.Serialize(new { before = 1, paid, stock, batches,
+                outcomes = results.Select(x => x.IsSuccess ? "Success" : x.Error.Code) }));
+        Assert.Equal(1, results.Count(x => x.IsSuccess));
+        Assert.Equal(1, paid); Assert.Equal(0, stock); Assert.Equal(0, batches);
+    }
+
+    [PostgresFact]
     public async Task PaymentRepository_ReadsPaymentAndOrderWithoutTracking()
     {
         await using var fixture = await PaymentDatabase.CreateAsync();
@@ -577,7 +608,8 @@ public class SplitPaymentPersistenceTests
                 fixture.OrderId = order.Id;
                 fixture.SecondOrderId = second.Id;
                 db.AddRange(store, role, employee, register, shift, category, product, sku, tier, customer,
-                    new LoyaltyAccount(customer.Id, 200), new StockEntry(store.Id, sku.Id, 10), order, second);
+                    new LoyaltyAccount(customer.Id, 200), new StockEntry(store.Id, sku.Id, 10),
+                    new StockBatch(store.Id, sku.Id, "INITIAL", 10), order, second);
                 await db.SaveChangesAsync();
                 return fixture;
             }

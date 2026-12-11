@@ -189,7 +189,7 @@ public class StockTakeTests
 
         var skuId = Guid.NewGuid();
         var stockTake = Domain.Inventory.StockTake.StockTake.Create(_storeId, _cashierId, "Kiểm kê kho");
-        stockTake.UpdateItem(skuId, actualQty: 15m, systemQty: 10m, note: "Thừa 5 món");
+        stockTake.UpdateItem(skuId, actualQty: 15m, systemQty: 10m, note: "Thừa 5 món", systemRevision: 0);
         _stockTakeRepository.GetByIdWithItemsAsync(stockTake.Id, Arg.Any<CancellationToken>()).Returns(stockTake);
 
         var stockEntry = new StockEntry(_storeId, skuId, qtyOnHand: 10m);
@@ -209,7 +209,8 @@ public class StockTakeTests
         result.Value.ApprovedAt.Should().NotBeNull();
 
         // 1. Tồn kho được cân bằng theo số lượng thực tế
-        stockEntry.QtyOnHand.Should().Be(15m);
+        await _stockEntryRepository.Received(1).AdjustStockWithBatchesAsync(
+            skuId, _storeId, 10m, 15m, stockTake.Id, Arg.Any<CancellationToken>(), 0);
 
         // 2. Tạo StockTransaction loại Adjust với Qty là chênh lệch (+5)
         await _stockTransactionRepository.Received(1).AddAsync(Arg.Is<StockTransaction>(tx =>
