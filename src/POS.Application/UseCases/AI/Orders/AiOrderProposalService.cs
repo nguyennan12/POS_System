@@ -245,6 +245,10 @@ public sealed class AiOrderProposalService(
         var matches = codes.Values.Where(s => ValidSku(s, store)).ToArray();
         if (matches.Length > 0) return matches.Select(Candidate).ToArray();
         var catalog = await skus.GetPosCatalogAsync(store, null, query, 1, 20, ct, matchVietnameseWithoutAccents: true);
+        var normalized = Retrieval.AiRetrievalText.Normalize(query);
+        var exactNames = catalog.Items.Where(s => Retrieval.AiRetrievalText.Normalize(s.ProductName) == normalized).ToArray();
+        if (exactNames.Length > 0)
+            return exactNames.Select(s => new AiOrderCandidate(s.SkuId, s.ProductName, s.SkuCode, s.Barcode, s.SellPrice)).ToArray();
         return catalog.Items.Select(s => new AiOrderCandidate(s.SkuId, s.ProductName, s.SkuCode, s.Barcode, s.SellPrice)).ToArray();
     }
     private static AiOrderCandidate Candidate(Sku s) => new(s.Id, s.Product.Name, s.SkuCode, s.Barcode, s.SellPrice);

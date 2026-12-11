@@ -20,6 +20,22 @@ namespace POS.Application.Tests.AI;
 
 public sealed class AiOrderProposalTests
 {
+    [Fact]
+    public async Task ExactProductName_WinsOverAdditionalVariants()
+    {
+        skus.GetBySkuCodesAsync(Arg.Any<IEnumerable<string>>(), store, Arg.Any<CancellationToken>())
+            .Returns(new Dictionary<string, Sku>());
+        var catalog = new List<POS.Application.UseCases.Products.PosCatalogDto>
+        {
+            new(sku.Id, sku.ProductId, "Coca", "COCA", "123", 100, 1, 0, 10, "lon", sku.Product.CategoryId, "Drinks", null),
+            new(Guid.NewGuid(), sku.ProductId, "Coca Zero", "ZERO", "456", 100, 1, 0, 10, "lon", sku.Product.CategoryId, "Drinks", null)
+        };
+        skus.GetPosCatalogAsync(store, null, "Coca", 1, 20, Arg.Any<CancellationToken>(), true).Returns((catalog, 2));
+        var result = await service.PrepareAsync(new([new("Coca", 1)]), default);
+        Assert.True(result.IsSuccess);
+        Assert.Equal(sku.Id, Assert.Single(result.Value!.Proposal.Items).SkuId);
+        await orders.DidNotReceive().AddAsync(Arg.Any<Order>(), Arg.Any<CancellationToken>());
+    }
     private readonly IAiOrderProposalRepository proposals = Substitute.For<IAiOrderProposalRepository>();
     private readonly ISkuRepository skus = Substitute.For<ISkuRepository>();
     private readonly IStockEntryRepository stock = Substitute.For<IStockEntryRepository>();

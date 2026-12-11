@@ -19,7 +19,7 @@ public sealed partial class AiToolRetriever(IAiToolRegistry registry, AiGuideRet
         new(SearchProducts, ["tim san pham", "tra san pham", "tim mat hang", "ma vach", "barcode", "gia ban", "bao nhieu tien", "gia bao nhieu", "co ban", "co hang khong", "con hang"]),
         new(GetProductDetail, ["chi tiet san pham", "thong tin san pham", "thong tin mat hang", "quy doi", "bien the", "don vi goc", "thuong hieu", "quy cach", "thuoc danh muc"], SearchProducts),
         new(GetInventory, ["ton kho", "so ton", "so luong ton", "dinh muc ton", "ton toi thieu", "con lai bao nhieu", "con may", "con trong kho", "trong kho con"], SearchProducts),
-        new(GetStockAlerts, ["canh bao kho", "canh bao ton", "canh bao", "ton thap", "gan het hang", "sap het hang", "duoi muc", "duoi nguong", "sap can hang"]),
+        new(GetStockAlerts, ["canh bao kho", "canh bao ton", "canh bao", "ton thap", "gan het hang", "sap het hang", "sap het ton", "gan het ton", "duoi muc", "duoi nguong", "sap can hang"]),
         new(ListOrders, ["danh sach don", "liet ke don", "cac don", "don nao", "don da thanh toan", "don dang cho", "don nhap", "nhung don", "bao nhieu don"]),
         new(GetOrderDetail, ["chi tiet don", "noi dung don", "trang thai don", "trong don", "don gom", "don co nhung gi", "tong tien don", "giam gia da luu", "giam tren don"], ListOrders),
         new(SearchInvoices, ["tim hoa don", "tra hoa don", "liet ke hoa don", "nhung hoa don", "danh sach hoa don", "tim bill", "bill nao", "bien lai nao"]),
@@ -133,7 +133,8 @@ public sealed partial class AiToolRetriever(IAiToolRegistry registry, AiGuideRet
     {
         // Creation takes precedence over customer-order lookup. In particular,
         // "khách lẻ" describes the new order, not a customer whose old orders to search.
-        var declinedCreation = MatchesAny(clause, "khong tao", "dung tao", "khong can tao", "khong lap", "dung lap", "khong len don");
+        var declinedCreation = MatchesAny(clause, "khong tao", "dung tao", "khong can tao", "khong lap", "dung lap", "khong len don",
+            "khong mua", "dung mua", "khong lay", "dung lay", "khong ban cho", "dung ban cho");
         var promotionPreview = MatchesAny(clause, "tinh thu", "ap thu", "kiem tra dieu kien", "thu xem") ||
             BuyGetPromotion().IsMatch(clause);
         if (!declinedCreation && !promotionPreview &&
@@ -242,7 +243,7 @@ public sealed partial class AiToolRetriever(IAiToolRegistry registry, AiGuideRet
     [GeneratedRegex(@"(?:^| )(?:tao|lap|len|chuan bi)(?: (?:cho|giup|dum|ho|toi|tui|minh|em|anh|chi|ban|mot|cai))* don(?: hang)?(?: |$)", RegexOptions.CultureInvariant, 100)]
     private static partial Regex CreateOrderRequest();
 
-    [GeneratedRegex(@"(?:^| )(?:lay|mua)(?: (?:cho|giup|dum|ho|toi|tui|minh|em|anh|chi|ban))* (?:\d+|mot|hai|ba)(?: |$)", RegexOptions.CultureInvariant, 100)]
+    [GeneratedRegex(@"(?:^| )(?:lay|mua|ban cho)(?: (?:cho|giup|dum|ho|toi|tui|minh|em|anh|chi|ban))* (?:\d+|mot|hai|ba|bon|nam|sau|bay|tam|chin|muoi)(?: |$)", RegexOptions.CultureInvariant, 100)]
     private static partial Regex PurchaseItemsRequest();
 
     [GeneratedRegex(@"(?:^| )mua (?:\d+|mot|hai|ba) tang (?:\d+|mot|hai|ba)(?: |$)", RegexOptions.CultureInvariant, 100)]
