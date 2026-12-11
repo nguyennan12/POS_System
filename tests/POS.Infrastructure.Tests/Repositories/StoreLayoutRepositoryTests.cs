@@ -73,6 +73,26 @@ public class StoreLayoutRepositoryTests
                 Assert.Contains(saved!.Shelves.SelectMany(s => s.Levels).SelectMany(l => l.Placements), p => p.Id == placement.Id && p.Note == "Updated through tracked graph");
             }
         }
+        // Route preview must reuse the loaded graph, regardless of the number of requested SKUs.
+        Guid[] ids;
+        await using (var lookup = fixture.Db())
+            ids = await Microsoft.EntityFrameworkCore.EntityFrameworkQueryableExtensions.ToArrayAsync(
+                lookup.Skus.Select(s => s.Id).Take(50));
+        foreach (var size in new[] { 1, 3, 10, 50 })
+        {
+            var commands = new CaptureCommands();
+            await using var db = fixture.Db(commands);
+            var policy = NSubstitute.Substitute.For<POS.Application.Abstractions.Auth.IStoreAccessPolicy>();
+            NSubstitute.SubstituteExtensions.Returns(policy.EnforceStoreAccess(null),
+                POS.Domain.Common.Result<Guid>.Success(fixture.Store.Id));
+            var handler = new POS.Application.UseCases.StoreLayouts.Queries.PreviewPickingRoute.PreviewPickingRouteQueryHandler(
+                new StoreLayoutRepository(db), new ProductPlacementRepository(db), new SkuRepository(db),
+                new POS.Application.UseCases.StoreLayouts.Services.BreadthFirstPathFindingService(), policy);
+            var result = await handler.Handle(new(ids.Take(size).Select(id =>
+                new POS.Application.UseCases.StoreLayouts.PickingRouteItemDto(id, 1)).ToList()), default);
+            Assert.True(result.IsSuccess);
+            Assert.InRange(commands.Sql.Count, 1, 8);
+        }
     }
 
     private sealed class CaptureCommands : DbCommandInterceptor

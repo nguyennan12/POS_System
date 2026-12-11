@@ -22,6 +22,7 @@ public class ProductPlacementRepository(AppDbContext dbContext) : IProductPlacem
     {
         var activeLayout = await dbContext.StoreLayouts
             .AsNoTracking()
+            .AsSplitQuery()
             .Include(l => l.Zones)
             .Include(l => l.Cells)
             .Include(l => l.Shelves)
@@ -90,6 +91,7 @@ public class ProductPlacementRepository(AppDbContext dbContext) : IProductPlacem
     {
         var targetLayout = await dbContext.StoreLayouts
             .AsNoTracking()
+            .AsSplitQuery()
             .Include(l => l.Zones)
             .Include(l => l.Cells)
             .Include(l => l.Shelves)

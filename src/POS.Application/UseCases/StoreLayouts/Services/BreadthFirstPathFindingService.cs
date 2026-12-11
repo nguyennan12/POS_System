@@ -20,11 +20,13 @@ public class BreadthFirstPathFindingService : IPathFindingService
         LayoutPointDto start,
         LayoutPointDto target)
     {
-        if (start.X == target.X && start.Y == target.Y)
-            return [start];
-
+        if (start.X < 0 || start.Y < 0 || start.X >= gridWidth || start.Y >= gridHeight ||
+            target.X < 0 || target.Y < 0 || target.X >= gridWidth || target.Y >= gridHeight)
+            return null;
         if (unwalkable.Contains((start.X, start.Y)) || unwalkable.Contains((target.X, target.Y)))
             return null;
+        if (start.X == target.X && start.Y == target.Y)
+            return [start];
 
         var visited = new HashSet<(int X, int Y)> { (start.X, start.Y) };
         var parentMap = new Dictionary<(int X, int Y), (int X, int Y)>();
