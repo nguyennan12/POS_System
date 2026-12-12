@@ -25,6 +25,26 @@ namespace POS.Infrastructure.Tests.AI;
 public sealed class AiOrderPersistenceTests
 {
     [PostgresFact]
+    public async Task ExactNameIsResolvedBeforePartialVariants_WithoutCreatingOrderOrChangingStock()
+    {
+        await using var f = await Database.CreateAsync();
+        await using var db = f.Db();
+        var sku = await db.Skus.Include(s => s.Product).SingleAsync();
+        var name = "Nước giải khát Coca Cola chai 1.5lít";
+        sku.Product.Update(sku.Product.CategoryId, name, "chai", null, null, null, sku.Product.Status);
+        var alternative = new Product(sku.StoreId, sku.Product.CategoryId,
+            "Nước giải khát Coca-Cola Zero chai nhựa 1,5lít", "chai");
+        db.AddRange(alternative, new Sku(alternative.Id, sku.StoreId, "ZERO", "ZERO-123", 100));
+        await db.SaveChangesAsync();
+        var result = await f.Service(db).PrepareAsync(new([new(name, 2)]), default);
+        Assert.True(result.IsSuccess);
+        var item = Assert.Single(result.Value!.Proposal.Items);
+        Assert.Equal(sku.Id, item.SkuId);Assert.Equal("Resolved", item.Resolution);Assert.Equal(2, item.Quantity);
+        await using var verify = f.Db();
+        Assert.Empty(await verify.Orders.ToListAsync());
+        Assert.Equal(10, await verify.StockEntries.Select(e => e.QtyOnHand).SingleAsync());
+    }
+    [PostgresFact]
     public async Task ConcurrentConfirmation_AndRetry_CreateExactlyOneDraft_WithUnchangedStock()
     {
         await using var f = await Database.CreateAsync();

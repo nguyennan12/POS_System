@@ -30,6 +30,7 @@ public class StockEntry : BaseEntity
 
     var totalValue = QtyOnHand * AverageCost + qty * unitCost;
     QtyOnHand += qty;
+    Revision++;
     AverageCost = QtyOnHand > 0 ? totalValue / QtyOnHand : unitCost;
     LastUpdated = DateTime.UtcNow;
   }
@@ -41,6 +42,7 @@ public class StockEntry : BaseEntity
   {
     if (newQty < 0) throw new ArgumentOutOfRangeException(nameof(newQty), "Số lượng tồn kho không được âm.");
     QtyOnHand = newQty;
+    Revision++;
     LastUpdated = DateTime.UtcNow;
   }
 
@@ -51,6 +53,7 @@ public class StockEntry : BaseEntity
   public Sku Sku { get; private set; } = default!;
 
   public decimal QtyOnHand { get; private set; }
+  public long Revision { get; private set; }
   public decimal MinStock { get; private set; }
   ///  Giá vốn bình quân gia quyền (Weighted Average Cost).</summary>
   public decimal AverageCost { get; private set; }

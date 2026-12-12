@@ -12,7 +12,7 @@ namespace POS.Application.UseCases.Inventory.StockIn.Commands.CompleteStockInVou
 /// 1. Validate trạng thái phiếu (Draft → Completed).
 /// 2. Thực thi trong Serializable transaction:
 ///    a. Với mỗi item: cộng dồn StockEntry.QtyOnHand + tính AverageCost qua domain method.
-///    b. Tạo/cộng dồn StockBatch nếu item có BatchNo.
+///    b. Tạo/cộng dồn StockBatch; dùng mã nội bộ khi thiếu BatchNo.
 ///    c. Tạo StockTransaction (StockIn) cho từng item.
 ///    d. SaveChangesAsync() một lần duy nhất ở cuối.
 /// </summary>
@@ -83,17 +83,21 @@ public class CompleteStockInVoucherCommandHandler(
         await stockTransactionRepository.AddAsync(tx, ct);
 
         // 6d. Nếu item có BatchNo thì tạo mới hoặc cộng dồn StockBatch
-        if (!string.IsNullOrWhiteSpace(item.BatchNo))
+        var batchNo = string.IsNullOrWhiteSpace(item.BatchNo) ? $"NK-{freshVoucher.Id:N}" : item.BatchNo.Trim();
         {
           var batch = await stockBatchRepository.GetByBatchNoAsync(
-                  freshVoucher.StoreId, item.SkuId, item.BatchNo, ct);
+                  freshVoucher.StoreId, item.SkuId, batchNo, ct);
 
           if (batch is null)
             await stockBatchRepository.AddAsync(
-                    new StockBatch(freshVoucher.StoreId, item.SkuId, item.BatchNo, item.Qty, item.ExpiryDate),
+                    new StockBatch(freshVoucher.StoreId, item.SkuId, batchNo, item.Qty, item.ExpiryDate),
                     ct);
           else
+          {
+            if (batch.ExpiryDate != item.ExpiryDate)
+              throw new InventoryStateException("Inventory.BatchExpiryMismatch", "Mã lô đã tồn tại với hạn sử dụng khác.");
             batch.AddQty(item.Qty);
+          }
         }
       }
 

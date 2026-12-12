@@ -59,21 +59,36 @@ public class PreviewPickingRouteQueryHandler : IQueryHandler<PreviewPickingRoute
             return StoreLayoutErrors.StoreMismatch;
 
         var candidates = new List<(Guid SkuId, decimal Quantity, string SkuCode, string ProductName, IReadOnlyList<ProductLocationDto> Locations)>();
+        var skuMap = (await _skuRepository.GetByIdsWithProductAsync(
+            request.Items.Select(i => i.SkuId), cancellationToken)).ToDictionary(s => s.Id);
 
         foreach (var item in request.Items)
         {
-            var sku = await _skuRepository.GetByIdAsync(item.SkuId, cancellationToken);
+            skuMap.TryGetValue(item.SkuId, out var sku);
             if (sku is null || !sku.IsActive || sku.StoreId != storeId || sku.Product is null ||
                 sku.Product.StoreId != storeId || sku.Product.Status != Domain.Products.Enums.ProductStatus.Active)
                 return StoreLayoutErrors.SkuNotInStore;
             var skuCode = sku?.SkuCode ?? "UNKNOWN";
             var productName = sku?.Product?.Name ?? skuCode;
 
-            var locs = request.LayoutId.HasValue
-                ? await _productPlacementRepository.GetLocationsByLayoutAsync(request.LayoutId.Value, item.SkuId, cancellationToken)
-                : await _productPlacementRepository.GetActiveLocationsAsync(storeId, item.SkuId, cancellationToken);
+            var locations = new List<ProductLocationDto>();
+            foreach (var shelf in targetLayout.Shelves.Where(s => s.Status == Domain.StoreLayouts.Enums.ShelfStatus.Active))
+            {
+                var zone = targetLayout.Zones.FirstOrDefault(z => z.Id == shelf.ZoneId);
+                var pickX = Math.Max(0, shelf.PositionX);
+                var pickY = Math.Max(0, shelf.PositionY + shelf.Height);
+                if (pickY >= targetLayout.GridHeight) pickY = Math.Max(0, shelf.PositionY - 1);
+                foreach (var level in shelf.Levels)
+                {
+                    var placement = level.Placements.FirstOrDefault(p => p.SkuId == item.SkuId);
+                    if (placement is not null)
+                        locations.Add(new ProductLocationDto(zone?.Id ?? Guid.Empty, zone?.Name ?? "Khu vực chung",
+                            shelf.Id, shelf.Code, shelf.Name, level.Id, level.LevelNumber, placement.IsPrimary, pickX, pickY));
+                }
+            }
 
-            candidates.Add((item.SkuId, item.Quantity, skuCode, productName, locs.Locations));
+            candidates.Add((item.SkuId, item.Quantity, skuCode, productName,
+                locations.OrderByDescending(l => l.IsPrimary).ThenBy(l => l.ShelfCode).ThenBy(l => l.LevelNumber).ToList()));
         }
 
         var detailDto = StoreLayoutMapper.ToDetailDto(targetLayout);

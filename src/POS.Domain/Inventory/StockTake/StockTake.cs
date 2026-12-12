@@ -32,7 +32,7 @@ public class StockTake : BaseEntity
         return new StockTake(storeId, createdBy, note);
     }
 
-    public Result UpdateItem(Guid skuId, decimal actualQty, decimal systemQty, string? note = null)
+    public Result UpdateItem(Guid skuId, decimal actualQty, decimal systemQty, string? note = null, long? systemRevision = null)
     {
         if (Status == StockTakeStatus.Approved)
             return new Error(ErrorType.Invalid, "StockTake.AlreadyApproved",
@@ -45,11 +45,11 @@ public class StockTake : BaseEntity
         var existingItem = Items.FirstOrDefault(i => i.SkuId == skuId);
         if (existingItem is not null)
         {
-            existingItem.Update(actualQty, systemQty, note);
+            existingItem.Update(actualQty, systemQty, note, systemRevision);
         }
         else
         {
-            var item = new StockTakeItem(Id, skuId, systemQty, actualQty, note);
+            var item = new StockTakeItem(Id, skuId, systemQty, actualQty, note, systemRevision: systemRevision);
             Items.Add(item);
         }
 

@@ -8,6 +8,16 @@ namespace POS.Application.Tests.StoreLayouts;
 
 public class BreadthFirstPathFindingServiceTests
 {
+    [Theory]
+    [InlineData(-1, 0)]
+    [InlineData(5, 0)]
+    [InlineData(1, 1)]
+    public void SamePointMustStillBeInsideGridAndWalkable(int x, int y)
+    {
+        var service = new BreadthFirstPathFindingService();
+        Assert.Null(service.FindShortestPath(5, 5, new() { (1, 1) },
+            new(x, y), new(x, y)));
+    }
     private readonly BreadthFirstPathFindingService _service = new();
 
     [Fact]

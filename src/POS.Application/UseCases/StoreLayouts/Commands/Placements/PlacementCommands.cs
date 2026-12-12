@@ -41,3 +41,34 @@ public sealed record RemoveProductPlacementCommand(
 {
     public string RequiredPermission => "product_placements:manage";
 }
+
+public sealed record BulkAssignPlacementItem(
+    Guid ShelfLevelId,
+    Guid SkuId,
+    bool IsPrimary,
+    string? Note);
+
+public sealed record BulkAssignProductPlacementsCommand(
+    Guid LayoutId,
+    int ExpectedRevision,
+    IReadOnlyList<BulkAssignPlacementItem> Items) : ICommand<BulkAssignProductPlacementsDto>, IRequirePermission
+{
+    public string RequiredPermission => "product_placements:manage";
+}
+
+public sealed record PreviewPlacementImportCommand(
+    Guid LayoutId,
+    string FileName,
+    byte[] FileContent) : ICommand<PlacementImportPreviewDto>, IRequirePermission
+{
+    public string RequiredPermission => "product_placements:read";
+}
+
+public sealed record ImportProductPlacementsCommand(
+    Guid LayoutId,
+    int ExpectedRevision,
+    string FileName,
+    byte[] FileContent) : ICommand<PlacementImportResultDto>, IRequirePermission
+{
+    public string RequiredPermission => "product_placements:manage";
+}

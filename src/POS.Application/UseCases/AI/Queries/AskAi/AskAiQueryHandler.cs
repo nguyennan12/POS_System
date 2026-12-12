@@ -40,6 +40,11 @@ public sealed class AskAiQueryHandler(
         try
         {
             cancellationToken.ThrowIfCancellationRequested();
+            if (AiRequestPolicy.ImmediateReply(query.Message) is { } policyReply)
+            {
+                outcome = "POLICY_BOUNDARY";
+                return Result<AskAiResult>.Success(new AskAiResult(policyReply, null, 0));
+            }
             var windowStart = AiChatContext.GetWindowStart(query.History, query.HistoryMessageLimit);
             var history = query.History.Skip(windowStart).ToArray();
             // The short window needs no additional model call or legacy rolling summary.
@@ -63,6 +68,15 @@ public sealed class AskAiQueryHandler(
             conversation.Add(AiConversationTurn.User(query.Message.Trim()));
             var instruction = AiSystemPrompt.Build(DateTimeOffset.UtcNow, retrieval.Guide, retrieval.IsGuidance);
             var candidates = retrieval.Tools.ToDictionary(tool => tool.Name, StringComparer.Ordinal);
+            // Human SKU codes/barcodes are not UUIDs. Resolve them before offering UUID-only tools.
+            var deferredSkuTools = new List<string>();
+            if (candidates.ContainsKey(AiToolNames.SearchProducts) &&
+                !System.Text.RegularExpressions.Regex.IsMatch(query.Message,
+                    @"\b[0-9a-fA-F]{8}(?:-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}\b"))
+            {
+                foreach (var name in new[] { AiToolNames.GetInventory, AiToolNames.GetProductDetail })
+                    if (candidates.Remove(name)) deferredSkuTools.Add(name);
+            }
             var customerOrders = retrieval.CustomerOrderLookup ? new CustomerOrderLookup(retrieval) : null;
             var roundLimit = customerOrders is null ? MaxToolCallRounds : customerOrders.RoundLimit;
 
@@ -137,12 +151,31 @@ public sealed class AskAiQueryHandler(
                 foreach (var call in toolCalls)
                 {
                     cancellationToken.ThrowIfCancellationRequested();
+                    if (offeredNames.Contains(call.Name) && call.Name == "prepare_order_draft" &&
+                        AiRequestPolicy.CheckPackaging(query.Message, call.Arguments) is { } clarification)
+                    {
+                        outcome = "PACKAGING_CLARIFICATION";
+                        return Reply(clarification);
+                    }
                     var toolResult = offeredNames.Contains(call.Name) && (customerOrders?.CanExecute(call) ?? true)
                         ? await toolExecutor.ExecuteAsync(call, cancellationToken)
                         : await toolExecutor.RejectAsync(call, cancellationToken);
                     var projected = customerOrders?.Project(toolResult.Result) ?? toolResult.Result;
                     var serializedResult = JsonSerializer.Serialize(projected, ToolResultSerializerOptions);
                     conversation.Add(AiConversationTurn.Tool(toolResult.CallId, call.Name, serializedResult));
+                    if (call.Name == AiToolNames.GetStockAlerts && !toolResult.IsError &&
+                        toolResult.Result.Data is IReadOnlyList<Tools.Inventory.StockAlertToolItemDto> alerts)
+                    {
+                        outcome = "AUTHORITATIVE_STOCK_ALERTS";
+                        var lines = alerts.Select(a => $"- {a.ProductName} ({a.SkuCode}): tồn {a.QtyOnHand:0.###}, " +
+                            $"ngưỡng {a.MinStock:0.###}; " + (a.AlertType == "MinStock"
+                                ? "tồn ≤ ngưỡng tối thiểu" : "cảnh báo hạn sử dụng"));
+                        return Reply(alerts.Count == 0 ? "Không có cảnh báo kho trong phạm vi tra cứu."
+                            : "Các cảnh báo kho trả về từ POS:\n" + string.Join("\n", lines));
+                    }
+                    if (call.Name == AiToolNames.SearchProducts && !toolResult.IsError &&
+                        (toolResult.Result.TotalCount ?? toolResult.Result.ResultCount) == 1)
+                        foreach (var name in deferredSkuTools) Offer(name);
 
                     // Return the authoritative typed card immediately. A subsequent provider failure
                     // must not hide a proposal that was already saved. No model can commit it.

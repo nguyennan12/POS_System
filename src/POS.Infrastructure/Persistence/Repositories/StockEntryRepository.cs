@@ -160,16 +160,30 @@ public class StockEntryRepository(AppDbContext dbContext) : IStockEntryRepositor
         Guid skuId, Guid storeId, decimal qty, CancellationToken cancellationToken = default)
     {
         // Dùng raw SQL để deduct atomic, tránh lost-update trong transaction serializable
-        await dbContext.Database.ExecuteSqlInterpolatedAsync(
-            $"""UPDATE stock_entries SET qty_on_hand = qty_on_hand - {qty}, last_updated = NOW() WHERE sku_id = {skuId} AND store_id = {storeId}""",
+        if (qty <= 0) throw new ArgumentOutOfRangeException(nameof(qty));
+        if (dbContext.Database.CurrentTransaction is null)
+            throw new InvalidOperationException("Stock changes require a transaction.");
+        var totalBefore = await dbContext.StockEntries.Where(e => e.StoreId == storeId && e.SkuId == skuId)
+            .Select(e => (decimal?)e.QtyOnHand).SingleOrDefaultAsync(cancellationToken);
+        var batchBefore = await dbContext.StockBatches.Where(b => b.StoreId == storeId && b.SkuId == skuId)
+            .SumAsync(b => b.Qty, cancellationToken);
+        if (totalBefore is null || totalBefore < qty)
+            throw new InventoryStateException("Inventory.InsufficientStock", "Tồn kho không đủ.");
+        if (batchBefore != totalBefore)
+            throw new InventoryStateException("Inventory.BatchMismatch", "Tồn tổng và tồn theo lô không khớp. Hãy đối chiếu kho.");
+        var affected = await dbContext.Database.ExecuteSqlInterpolatedAsync(
+            $"""UPDATE stock_entries SET qty_on_hand = qty_on_hand - {qty}, revision = revision + 1, last_updated = NOW() WHERE sku_id = {skuId} AND store_id = {storeId} AND qty_on_hand >= {qty}""",
             cancellationToken);
+        if (affected != 1)
+            throw new InventoryStateException("Inventory.InsufficientStock", "Tồn kho đã thay đổi hoặc không đủ.");
     }
 
     public async Task DeductStockWithBatchesAsync(
         Guid skuId, Guid storeId, decimal qty, CancellationToken cancellationToken = default)
     {
-        // 1. Trừ tổng tồn kho atomic trong stock_entries
-        await DeductStockAsync(skuId, storeId, qty, cancellationToken);
+        if (qty <= 0) throw new ArgumentOutOfRangeException(nameof(qty));
+        if (dbContext.Database.CurrentTransaction is null)
+            throw new InvalidOperationException("Batch stock changes require a transaction.");
 
         // 2. Lấy danh sách các Lô còn tồn theo thứ tự ưu tiên FEFO (hạn dùng sớm nhất -> ngày nhập sớm nhất)
         var batches = await dbContext.StockBatches
@@ -179,6 +193,13 @@ public class StockEntryRepository(AppDbContext dbContext) : IStockEntryRepositor
             .ThenBy(b => b.ReceivedAt)
             .ToListAsync(cancellationToken);
 
+        var total = await dbContext.StockEntries.Where(e => e.StoreId == storeId && e.SkuId == skuId)
+            .Select(e => e.QtyOnHand).SingleAsync(cancellationToken);
+        if (batches.Sum(b => b.Qty) != total)
+            throw new InventoryStateException("Inventory.BatchMismatch", "Tồn tổng và tồn theo lô không khớp. Hãy đối chiếu kho.");
+        if (total < qty)
+            throw new InventoryStateException("Inventory.InsufficientStock", "Tồn kho không đủ.");
+        await DeductStockAsync(skuId, storeId, qty, cancellationToken);
         var remaining = qty;
         foreach (var batch in batches)
         {
@@ -189,12 +210,46 @@ public class StockEntryRepository(AppDbContext dbContext) : IStockEntryRepositor
         }
     }
 
+    public async Task AdjustStockWithBatchesAsync(Guid skuId, Guid storeId, decimal expectedQty,
+        decimal actualQty, Guid stockTakeId, CancellationToken cancellationToken = default, long? expectedRevision = null)
+    {
+        if (actualQty < 0) throw new ArgumentOutOfRangeException(nameof(actualQty));
+        if (dbContext.Database.CurrentTransaction is null)
+            throw new InvalidOperationException("Stock reconciliation requires a transaction.");
+        var entry = dbContext.StockEntries.Local.FirstOrDefault(e => e.SkuId == skuId && e.StoreId == storeId)
+            ?? await dbContext.StockEntries.SingleAsync(e => e.SkuId == skuId && e.StoreId == storeId, cancellationToken);
+        // Read the database snapshot rather than relying on an entity loaded before this transaction.
+        if (dbContext.Entry(entry).State != EntityState.Added)
+            await dbContext.Entry(entry).ReloadAsync(cancellationToken);
+        if (entry.QtyOnHand != expectedQty || (expectedRevision.HasValue && entry.Revision != expectedRevision.Value))
+            throw new InventoryStateException("Inventory.StockTakeStale", "Tồn kho đã thay đổi từ lúc kiểm đếm. Hãy đối chiếu lại phiếu.");
+        var batches = await dbContext.StockBatches.Where(b => b.StoreId == storeId && b.SkuId == skuId && b.Qty > 0)
+            .OrderBy(b => b.ExpiryDate == null ? 1 : 0).ThenBy(b => b.ExpiryDate).ThenBy(b => b.ReceivedAt)
+            .ThenBy(b => b.Id).ToListAsync(cancellationToken);
+        if (batches.Sum(b => b.Qty) != entry.QtyOnHand)
+            throw new InventoryStateException("Inventory.BatchMismatch", "Đối chiếu dữ liệu lô trước khi duyệt kiểm kê.");
+        var delta = actualQty - entry.QtyOnHand;
+        if (delta > 0)
+            dbContext.StockBatches.Add(new StockBatch(storeId, skuId, $"KK-{stockTakeId:N}", delta));
+        else
+        {
+            var remaining = -delta;
+            foreach (var batch in batches)
+            {
+                if (remaining <= 0) break;
+                var amount = Math.Min(batch.Qty, remaining);
+                batch.DeductQty(amount); remaining -= amount;
+            }
+        }
+        entry.AdjustStock(actualQty);
+    }
+
     public async Task IncrementStockAsync(
         Guid skuId, Guid storeId, decimal qty, decimal newAverageCost, CancellationToken cancellationToken = default)
     {
         // Cộng tồn kho và cập nhật giá vốn bình quân atomic, tránh lost-update
         await dbContext.Database.ExecuteSqlInterpolatedAsync(
-            $"""UPDATE stock_entries SET qty_on_hand = qty_on_hand + {qty}, average_cost = {newAverageCost}, last_updated = NOW() WHERE sku_id = {skuId} AND store_id = {storeId}""",
+            $"""UPDATE stock_entries SET qty_on_hand = qty_on_hand + {qty}, revision = revision + 1, average_cost = {newAverageCost}, last_updated = NOW() WHERE sku_id = {skuId} AND store_id = {storeId}""",
             cancellationToken);
     }
 }

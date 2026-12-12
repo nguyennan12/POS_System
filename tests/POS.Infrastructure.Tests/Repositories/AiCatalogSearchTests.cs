@@ -7,6 +7,26 @@ namespace POS.Infrastructure.Tests.Repositories;
 public sealed class AiCatalogSearchTests
 {
     [PostgresFact]
+    public async Task DecimalSizes_SearchNamesWithoutDroppingOrConfusingVolume()
+    {
+        await using var fixture = await PostgresRepositoryFixture.CreateAsync();
+        await using var db = fixture.Db();
+        var target = fixture.AddSku(db, "C15", "Nước giải khát Coca Cola chai 1.5lít", 15900);
+        fixture.AddSku(db, "C115", "Coca Cola chai 11.5lít", 100);
+        fixture.AddSku(db, "C5", "Coca Cola chai 5lít", 100);
+        fixture.AddSku(db, "FOREIGN15", target.Product.Name, 100, otherStore: true);
+        await db.SaveChangesAsync();
+        var repository = new SkuRepository(db);
+        foreach (var text in new[] { target.Product.Name, "Coca 1.5lít", "coca 1,5 lit", "Coca 1.5 l" })
+        {
+            var found = await repository.GetPosCatalogAsync(fixture.Store.Id, null, text, 1, 20,
+                matchVietnameseWithoutAccents: true);
+            Assert.Equal(target.Id, Assert.Single(found.Items).SkuId);
+        }
+        Assert.Empty((await repository.GetPosCatalogAsync(fixture.Store.Id, null, "Coca 330ml", 1, 20,
+            matchVietnameseWithoutAccents: true)).Items);
+    }
+    [PostgresFact]
     public async Task AiSearch_MatchesAllWordsAcrossNameAndBrand_WithoutChangingSizeOrStore()
     {
         await using var fixture = await PostgresRepositoryFixture.CreateAsync();

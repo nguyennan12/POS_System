@@ -21,7 +21,8 @@ public sealed class RouteScopeTests
         layouts.GetByIdAsync(layout.Id, true, Arg.Any<CancellationToken>()).Returns(layout);
         var skus = Substitute.For<ISkuRepository>();
         var product = new Product(foreign, Guid.NewGuid(), "Private product", "piece");
-        skus.GetByIdAsync(skuId, Arg.Any<CancellationToken>()).Returns(new Sku(product.Id, foreign, "PRIVATE", "PRIVATE", 10, id: skuId) { Product = product });
+        skus.GetByIdsWithProductAsync(Arg.Any<IEnumerable<Guid>>(), Arg.Any<CancellationToken>())
+            .Returns(new[] { new Sku(product.Id, foreign, "PRIVATE", "PRIVATE", 10, id: skuId) { Product = product } });
         var placements = Substitute.For<IProductPlacementRepository>();
         var path = Substitute.For<IPathFindingService>(); var stores = Substitute.For<IStoreAccessPolicy>();
         stores.EnforceStoreAccess(null).Returns(Result<Guid>.Success(store));

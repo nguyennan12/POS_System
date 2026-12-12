@@ -177,4 +177,60 @@ public class StoreLayoutDomainTests
         layout.Status.Should().Be(StoreLayoutStatus.Archived);
         layout.Revision.Should().Be(2);
     }
+
+    [Fact]
+    public void RecordPlacementChange_on_Active_layout_should_succeed_and_increment_revision()
+    {
+        var layout = CreateTestLayout();
+        layout.UpdateCells([(0, 0, LayoutCellType.Entrance, 1)], expectedRevision: 1, _now);
+        layout.Publish(_userId, expectedRevision: 2, _now);
+
+        var result = layout.RecordPlacementChange(expectedRevision: 3, _now.AddMinutes(1));
+
+        result.IsSuccess.Should().BeTrue();
+        layout.Status.Should().Be(StoreLayoutStatus.Active);
+        layout.Revision.Should().Be(4);
+    }
+
+    [Fact]
+    public void RecordPlacementChange_on_Archived_layout_should_fail_with_LayoutArchived()
+    {
+        var layout = CreateTestLayout();
+        layout.Archive(_userId, _now);
+
+        var result = layout.RecordPlacementChange(expectedRevision: 2, _now.AddMinutes(1));
+
+        result.IsFailure.Should().BeTrue();
+        result.Error.Code.Should().Be(StoreLayoutErrors.LayoutArchived.Code);
+    }
+
+    [Fact]
+    public void AddZone_and_UpdateZone_should_validate_dimensions_and_bounds()
+    {
+        var layout = CreateTestLayout(width: 10, height: 10);
+
+        var badSize = new StoreZone(layout.Id, "Z1", "Khu 1", "#3B82F6", 0, 0, 0, 2, _now);
+        layout.AddZone(badSize, 1, _now).Error.Code.Should().Be(StoreLayoutErrors.InvalidDimensions.Code);
+
+        var outOfBounds = new StoreZone(layout.Id, "Z2", "Khu 2", "#3B82F6", 8, 8, 4, 4, _now);
+        layout.AddZone(outOfBounds, 1, _now).Error.Code.Should().Be(StoreLayoutErrors.ZoneOutOfBounds.Code);
+
+        var validZone = new StoreZone(layout.Id, "Z1", "Khu 1", "#3B82F6", 1, 1, 4, 4, _now);
+        layout.AddZone(validZone, 1, _now).IsSuccess.Should().BeTrue();
+
+        layout.UpdateZone(validZone.Id, "Z1", "Khu 1", "#3B82F6", 1, 1, 12, 4, 2, _now)
+            .Error.Code.Should().Be(StoreLayoutErrors.ZoneOutOfBounds.Code);
+    }
+
+    [Fact]
+    public void AddShelf_with_non_positive_dimensions_should_fail_with_InvalidDimensions()
+    {
+        var layout = CreateTestLayout(width: 10, height: 10);
+        var shelf = new Shelf(layout.Id, null, "S01", "Kệ lỗi", 1, 1, 0, 2, ShelfOrientation.North, _now);
+
+        var result = layout.AddShelf(shelf, 1, _now);
+
+        result.IsFailure.Should().BeTrue();
+        result.Error.Code.Should().Be(StoreLayoutErrors.InvalidDimensions.Code);
+    }
 }

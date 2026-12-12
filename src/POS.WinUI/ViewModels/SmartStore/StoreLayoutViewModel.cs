@@ -2,6 +2,7 @@ using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using POS.Contracts.V1.StoreLayouts;
+using POS.Contracts.V1.Stores;
 using POS.WinUI.Core.ApiClients;
 using POS.WinUI.Core.Services;
 using POS.WinUI.ViewModels.Common;
@@ -18,6 +19,7 @@ public sealed partial class StoreLayoutViewModel : ManagementTabViewModelBase
 {
     private readonly StoreLayoutApiClient _layoutClient;
     private readonly ProductPlacementApiClient _placementClient;
+    private readonly StoreApiClient? _storeClient;
 
     public override string TabId => "SmartStore";
     public override string Title => Loc["nav.smart_store"];
@@ -30,8 +32,14 @@ public sealed partial class StoreLayoutViewModel : ManagementTabViewModelBase
     public ProductPlacementViewModel PlacementVm { get; }
     public PickingRouteViewModel PickingVm { get; }
 
-    // Layout List & Selected
+    // Layout List, Filter, Pagination & Selected
     public ObservableCollection<StoreLayoutSummaryItem> Layouts { get; } = [];
+    public IReadOnlyList<string> LayoutStatusFilterOptions { get; } = ["Tất cả", "Active", "Draft", "Archived"];
+
+    [ObservableProperty] private string _selectedLayoutStatusFilter = "Tất cả";
+    [ObservableProperty] private int _currentLayoutsPage = 1;
+    [ObservableProperty] private int _totalLayoutsCount;
+    [ObservableProperty] private bool _hasMoreLayouts;
 
     [ObservableProperty]
     private StoreLayoutSummaryItem? _selectedLayoutSummary;
@@ -59,18 +67,28 @@ public sealed partial class StoreLayoutViewModel : ManagementTabViewModelBase
     [ObservableProperty] private int _newLayoutHeight = 15;
     [ObservableProperty] private bool _newLayoutCopyFromActive;
 
+    // Dialog state - Rename Draft
+    [ObservableProperty] private bool _isRenameDialogOpen;
+    [ObservableProperty] private string _renameLayoutName = string.Empty;
+
     // Dialog state - Clone
     [ObservableProperty] private bool _isCloneDialogOpen;
     [ObservableProperty] private string _cloneLayoutName = string.Empty;
     [ObservableProperty] private Guid? _cloneTargetStoreId;
     [ObservableProperty] private bool _cloneCopyPlacements;
+    public ObservableCollection<StoreResponse> AvailableTargetStores { get; } = [];
+    [ObservableProperty] private StoreResponse? _selectedCloneTargetStore;
+    public bool ShowTargetStoreSelector => IsOwner && AvailableTargetStores.Count > 1;
+    public ObservableCollection<UnmappedPlacementDetailResponse> CloneUnmappedDetails { get; } = [];
+    [ObservableProperty] private bool _isCloneUnmappedModalOpen;
+    [ObservableProperty] private string _cloneUnmappedSummary = string.Empty;
 
     // Dialog state - Confirmations
     [ObservableProperty] private bool _isPublishConfirmOpen;
     [ObservableProperty] private bool _isArchiveConfirmOpen;
 
-    public bool CanWrite => HasPermission("store_layouts:write") || IsOwner || IsStoreManager;
-    public bool CanPublish => HasPermission("store_layouts:publish") || IsOwner || IsStoreManager;
+    public bool CanWrite => HasPermission("store_layouts:manage") || HasPermission("store_layouts:write") || IsOwner || IsStoreManager;
+    public bool CanPublish => HasPermission("store_layouts:approve") || HasPermission("store_layouts:publish") || IsOwner || IsStoreManager;
     public bool CanEditCurrentLayout => CanWrite && CurrentLayout?.IsDraft == true;
     public bool CanPublishCurrentLayout => CanPublish && CurrentLayout?.IsDraft == true;
 
@@ -81,10 +99,12 @@ public sealed partial class StoreLayoutViewModel : ManagementTabViewModelBase
         StoreMapViewModel mapVm,
         LayoutEditorViewModel editorVm,
         ProductPlacementViewModel placementVm,
-        PickingRouteViewModel pickingVm) : base(sessionService)
+        PickingRouteViewModel pickingVm,
+        StoreApiClient? storeClient = null) : base(sessionService)
     {
         _layoutClient = layoutClient;
         _placementClient = placementClient;
+        _storeClient = storeClient;
         MapVm = mapVm;
         EditorVm = editorVm;
         PlacementVm = placementVm;

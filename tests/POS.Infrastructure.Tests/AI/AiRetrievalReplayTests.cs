@@ -78,14 +78,16 @@ public sealed class AiRetrievalReplayTests(ITestOutputHelper output)
                 var handler = new AskAiQueryHandler(model, retriever, executor,
                     NullLogger<AskAiQueryHandler>.Instance);
                 var result = await handler.Handle(new AskAiQuery(scenario.Question, scenario.History ?? []), CancellationToken.None);
-                var covered = scenario.Required.All(wire.Offered[0].Contains);
+                var initialRequired = scenario.Required.Where(name =>
+                    !scenario.Required.Contains(SearchProducts) || name is not (GetInventory or GetProductDetail)).ToArray();
+                var covered = initialRequired.All(wire.Offered[0].Contains);
                 var correct = result.IsSuccess && result.Value!.Reply == scenario.Expected &&
                     executor.Executed.SequenceEqual(scenario.Steps.SelectMany(step => step));
                 Assert.True(covered, $"{scenario.Question}: offered {string.Join(", ", wire.Offered[0])}");
                 Assert.True(correct, scenario.Question);
                 Assert.Equal(scenario.Steps.Length + 1, wire.Offered.Count);
                 if (!fullCatalog)
-                    Assert.True(scenario.Required.Order().SequenceEqual(wire.Offered[0].Order()),
+                    Assert.True(initialRequired.Order().SequenceEqual(wire.Offered[0].Order()),
                         $"{scenario.Question}: expected {string.Join(", ", scenario.Required)}, offered {string.Join(", ", wire.Offered[0])}");
                 var totals = fullCatalog ? baseline : retrieval;
                 totals.Add(wire, covered, correct);

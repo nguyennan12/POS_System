@@ -47,6 +47,10 @@ public class UnitOfWork : IUnitOfWork
             }
             return result;
         }
+        catch (POS.Domain.Inventory.Stock.InventoryStateException ex)
+        {
+            return new Error(ErrorType.Invalid, ex.Code, ex.Message);
+        }
         catch (Exception ex) when (ex is DbUpdateConcurrencyException || IsRetryableTransactionConflict(ex))
         {
             // Never replay a decision made using stale authorization/source-store data.

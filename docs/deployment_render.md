@@ -79,6 +79,19 @@ For `redis://`, use the TLS setting required by that provider (normally `ssl=fal
 
 External databases must be reachable from Render, with the appropriate firewall/network access. A private-only endpoint from another hosting provider may need that provider's public endpoint or private connectivity.
 
+Redis cache reads/writes have a one-second application wait budget. Connection,
+timeout or Redis command errors are logged and treated as a cache miss/skipped
+write for that request; authorization still queries PostgreSQL and enforces the
+stored permissions. Cache invalidation errors remain visible to mutation handlers.
+Configure the Redis application's ACL to permit its cache commands, including
+`GET`, `SETEX` and `DEL`; persist ACL changes using the provider's supported method.
+
+Store-layout graph queries use split queries for cells, zones, shelves, levels
+and placements to avoid multiplying collection rows. After deploying a fix for
+layout timeouts, reopen the layout screen; no SQL reseed or desktop reinstall is
+required. PostgreSQL regression coverage can be run against a dedicated local
+test database via `POS_TEST_POSTGRES` and the `StoreLayoutRepositoryTests` filter.
+
 Optional AI:
 
 ```text

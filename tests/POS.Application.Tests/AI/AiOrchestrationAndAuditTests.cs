@@ -172,8 +172,8 @@ public sealed class AiOrchestrationAndAuditTests
         result.Value!.Reply.Should().Be("Coca 330ml hiện còn 36 lon tại cửa hàng.");
 
         capturedRequests.Should().HaveCount(3);
-        capturedRequests[0].Tools!.Select(tool => tool.Name).Should().BeEquivalentTo(
-            [AiToolNames.SearchProducts, AiToolNames.GetInventory]);
+        capturedRequests[0].Tools!.Select(tool => tool.Name).Should().Equal(AiToolNames.SearchProducts);
+        capturedRequests[1].Tools!.Select(tool => tool.Name).Should().Contain(AiToolNames.GetInventory);
 
         var finalTurnList = capturedRequests[2].Messages;
         finalTurnList.Should().HaveCount(5);
@@ -250,6 +250,9 @@ public sealed class AiOrchestrationAndAuditTests
     [InlineData("Lên giúp em đơn 1 sữa Vinamilk")]
     [InlineData("Cho tui mua 1 gói mì Samyang")]
     [InlineData("Lấy cho tôi 10 gói mì Samyang")]
+    [InlineData("Bán cho mình 1 chai nước suối")]
+    [InlineData("Cho lấy một chai Coca 1.5 lít")]
+    [InlineData("Mình mua bốn hộp sữa")]
     public async Task PrepareOrder_SendsOnlyItsSchema_AndReturnsCardWithoutAnExtraModelCall(string message)
     {
         var definition = POS.Application.UseCases.AI.Tools.Orders.PrepareOrderDraftToolHandler.Definition;
@@ -281,6 +284,7 @@ public sealed class AiOrchestrationAndAuditTests
     [Theory]
     [InlineData("Không tạo đơn khách lẻ, chỉ tìm mì Samyang")]
     [InlineData("Đừng tạo cho tui đơn hàng, chỉ xem thông tin khách")]
+    [InlineData("Không mua 2 chai, chỉ tìm sản phẩm Coca")]
     public async Task DeclinedCreation_DoesNotOfferTheProposalTool(string message)
     {
         var definition = POS.Application.UseCases.AI.Tools.Orders.PrepareOrderDraftToolHandler.Definition;

@@ -274,6 +274,8 @@ public class ImportStockInVoucherCommandHandler : ICommandHandler<ImportStockInV
                     }
                     else
                     {
+                        if (existingBatch.ExpiryDate != item.ExpiryDate)
+                            throw new InventoryStateException("Inventory.BatchExpiryMismatch", "Mã lô đã tồn tại với hạn sử dụng khác.");
                         existingBatch.AddQty(item.Qty);
                     }
                 }

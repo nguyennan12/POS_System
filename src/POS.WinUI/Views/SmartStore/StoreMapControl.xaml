@@ -121,11 +121,24 @@
                                         <TextBlock Text="{Binding Code}" FontSize="10.5" FontWeight="Bold" Foreground="{Binding ColorHex}"/>
                                         <Border Margin="5,0,0,0" Padding="3,1" CornerRadius="3" Background="#FEF3C7" BorderBrush="#F59E0B" BorderThickness="1"
                                                 Visibility="{Binding IsSelected, Converter={StaticResource BoolToVis}}">
-                                            <TextBlock Text="Kéo để di chuyển" FontSize="8" FontWeight="Bold" Foreground="#D97706"/>
+                                            <TextBlock Text="Kéo / Resize góc" FontSize="8" FontWeight="Bold" Foreground="#D97706"/>
                                         </Border>
                                     </StackPanel>
                                     <TextBlock Text="{Binding Name}" FontSize="9" Foreground="#64748B" FontWeight="Medium"/>
                                 </StackPanel>
+
+                                <!-- Resize Handle (Bottom-Right) -->
+                                <Border Width="11" Height="11"
+                                        HorizontalAlignment="Right" VerticalAlignment="Bottom"
+                                        Margin="0,0,-5,-5"
+                                        CornerRadius="2"
+                                        Background="#F59E0B" BorderBrush="#FFFFFF" BorderThickness="1.5"
+                                        Cursor="SizeNWSE"
+                                        Visibility="{Binding IsSelected, Converter={StaticResource BoolToVis}}"
+                                        PreviewMouseLeftButtonDown="OnZoneResizeMouseDown"
+                                        PreviewMouseMove="OnZoneResizeMouseMove"
+                                        PreviewMouseLeftButtonUp="OnZoneResizeMouseUp"
+                                        ToolTip="Kéo góc để thay đổi kích thước khu vực"/>
                             </Grid>
                         </Border>
                     </DataTemplate>
@@ -182,6 +195,19 @@
                                         Background="#334155" CornerRadius="3" Padding="3,1">
                                     <TextBlock Text="{Binding Orientation}" FontSize="7" Foreground="#CBD5E1"/>
                                 </Border>
+
+                                <!-- Resize Handle (Bottom-Right) -->
+                                <Border Width="11" Height="11"
+                                        HorizontalAlignment="Right" VerticalAlignment="Bottom"
+                                        Margin="0,0,-5,-5"
+                                        CornerRadius="2"
+                                        Background="#F59E0B" BorderBrush="#FFFFFF" BorderThickness="1.5"
+                                        Cursor="SizeNWSE"
+                                        Visibility="{Binding IsSelected, Converter={StaticResource BoolToVis}}"
+                                        PreviewMouseLeftButtonDown="OnShelfResizeMouseDown"
+                                        PreviewMouseMove="OnShelfResizeMouseMove"
+                                        PreviewMouseLeftButtonUp="OnShelfResizeMouseUp"
+                                        ToolTip="Kéo góc để thay đổi kích thước kệ"/>
                             </Grid>
                         </Border>
                     </DataTemplate>

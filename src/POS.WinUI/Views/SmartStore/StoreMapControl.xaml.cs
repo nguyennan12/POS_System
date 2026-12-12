@@ -441,11 +441,156 @@ public partial class StoreMapControl : UserControl
         }
     }
 
+    private CanvasShelfVisual? _resizingShelf;
+    private Point _shelfResizeStartPos;
+    private double _shelfOrigWidth;
+    private double _shelfOrigHeight;
+
+    private void OnShelfResizeMouseDown(object sender, MouseButtonEventArgs e)
+    {
+        if (sender is FrameworkElement fe && fe.DataContext is CanvasShelfVisual shelfVisual)
+        {
+            var layoutVm = FindParentStoreLayoutViewModel();
+            if (layoutVm is not { IsDesignMode: true } || !layoutVm.EditorVm.CanEdit) return;
+
+            _resizingShelf = shelfVisual;
+            _shelfResizeStartPos = e.GetPosition(ViewportGrid);
+            _shelfOrigWidth = shelfVisual.CanvasWidth;
+            _shelfOrigHeight = shelfVisual.CanvasHeight;
+
+            fe.CaptureMouse();
+            e.Handled = true;
+        }
+    }
+
+    private void OnShelfResizeMouseMove(object sender, MouseEventArgs e)
+    {
+        if (_resizingShelf != null && sender is FrameworkElement fe && fe.IsMouseCaptured && DataContext is StoreMapViewModel mapVm)
+        {
+            var currentPos = e.GetPosition(ViewportGrid);
+            double zoom = mapVm.Zoom > 0 ? mapVm.Zoom : 1.0;
+            double deltaX = (currentPos.X - _shelfResizeStartPos.X) / zoom;
+            double deltaY = (currentPos.Y - _shelfResizeStartPos.Y) / zoom;
+
+            double cellSize = StoreMapViewModel.CellSize;
+            double maxWidth = mapVm.CanvasWidth - _resizingShelf.CanvasLeft;
+            double maxHeight = mapVm.CanvasHeight - _resizingShelf.CanvasTop;
+
+            _resizingShelf.CanvasWidth = Math.Max(cellSize, Math.Min(maxWidth, _shelfOrigWidth + deltaX));
+            _resizingShelf.CanvasHeight = Math.Max(cellSize, Math.Min(maxHeight, _shelfOrigHeight + deltaY));
+            e.Handled = true;
+        }
+    }
+
+    private async void OnShelfResizeMouseUp(object sender, MouseButtonEventArgs e)
+    {
+        if (_resizingShelf != null && sender is FrameworkElement fe)
+        {
+            fe.ReleaseMouseCapture();
+            var shelf = _resizingShelf;
+            _resizingShelf = null;
+
+            double cellSize = StoreMapViewModel.CellSize;
+            int newGridW = Math.Max(1, (int)Math.Round(shelf.CanvasWidth / cellSize));
+            int newGridH = Math.Max(1, (int)Math.Round(shelf.CanvasHeight / cellSize));
+
+            var layoutVm = FindParentStoreLayoutViewModel();
+            if (layoutVm != null)
+            {
+                int maxW = Math.Max(1, (layoutVm.CurrentLayout?.GridWidth ?? 20) - shelf.GridX);
+                int maxH = Math.Max(1, (layoutVm.CurrentLayout?.GridHeight ?? 15) - shelf.GridY);
+                newGridW = Math.Min(maxW, newGridW);
+                newGridH = Math.Min(maxH, newGridH);
+
+                shelf.GridWidth = newGridW;
+                shelf.GridHeight = newGridH;
+                shelf.CanvasWidth = newGridW * cellSize;
+                shelf.CanvasHeight = newGridH * cellSize;
+
+                await layoutVm.EditorVm.ResizeShelfAsync(shelf.Id, newGridW, newGridH);
+            }
+            e.Handled = true;
+        }
+    }
+
+    private CanvasZoneVisual? _resizingZone;
+    private Point _zoneResizeStartPos;
+    private double _zoneOrigWidth;
+    private double _zoneOrigHeight;
+
+    private void OnZoneResizeMouseDown(object sender, MouseButtonEventArgs e)
+    {
+        if (sender is FrameworkElement fe && fe.DataContext is CanvasZoneVisual zoneVisual)
+        {
+            var layoutVm = FindParentStoreLayoutViewModel();
+            if (layoutVm is not { IsDesignMode: true } || !layoutVm.EditorVm.CanEdit) return;
+
+            _resizingZone = zoneVisual;
+            _zoneResizeStartPos = e.GetPosition(ViewportGrid);
+            _zoneOrigWidth = zoneVisual.CanvasWidth;
+            _zoneOrigHeight = zoneVisual.CanvasHeight;
+
+            fe.CaptureMouse();
+            e.Handled = true;
+        }
+    }
+
+    private void OnZoneResizeMouseMove(object sender, MouseEventArgs e)
+    {
+        if (_resizingZone != null && sender is FrameworkElement fe && fe.IsMouseCaptured && DataContext is StoreMapViewModel mapVm)
+        {
+            var currentPos = e.GetPosition(ViewportGrid);
+            double zoom = mapVm.Zoom > 0 ? mapVm.Zoom : 1.0;
+            double deltaX = (currentPos.X - _zoneResizeStartPos.X) / zoom;
+            double deltaY = (currentPos.Y - _zoneResizeStartPos.Y) / zoom;
+
+            double cellSize = StoreMapViewModel.CellSize;
+            double maxWidth = mapVm.CanvasWidth - _resizingZone.CanvasLeft;
+            double maxHeight = mapVm.CanvasHeight - _resizingZone.CanvasTop;
+
+            _resizingZone.CanvasWidth = Math.Max(cellSize, Math.Min(maxWidth, _zoneOrigWidth + deltaX));
+            _resizingZone.CanvasHeight = Math.Max(cellSize, Math.Min(maxHeight, _zoneOrigHeight + deltaY));
+            e.Handled = true;
+        }
+    }
+
+    private async void OnZoneResizeMouseUp(object sender, MouseButtonEventArgs e)
+    {
+        if (_resizingZone != null && sender is FrameworkElement fe)
+        {
+            fe.ReleaseMouseCapture();
+            var zone = _resizingZone;
+            _resizingZone = null;
+
+            double cellSize = StoreMapViewModel.CellSize;
+            int newGridW = Math.Max(1, (int)Math.Round(zone.CanvasWidth / cellSize));
+            int newGridH = Math.Max(1, (int)Math.Round(zone.CanvasHeight / cellSize));
+
+            var layoutVm = FindParentStoreLayoutViewModel();
+            if (layoutVm != null)
+            {
+                int maxW = Math.Max(1, (layoutVm.CurrentLayout?.GridWidth ?? 20) - zone.GridX);
+                int maxH = Math.Max(1, (layoutVm.CurrentLayout?.GridHeight ?? 15) - zone.GridY);
+                newGridW = Math.Min(maxW, newGridW);
+                newGridH = Math.Min(maxH, newGridH);
+
+                zone.GridWidth = newGridW;
+                zone.GridHeight = newGridH;
+                zone.CanvasWidth = newGridW * cellSize;
+                zone.CanvasHeight = newGridH * cellSize;
+
+                await layoutVm.EditorVm.ResizeZoneAsync(zone.Id, newGridW, newGridH);
+            }
+            e.Handled = true;
+        }
+    }
+
     private void OnCellClicked(object sender, MouseButtonEventArgs e)
     {
         if (sender is FrameworkElement { DataContext: CanvasCellVisual cellVisual })
         {
-            if (FindParentStoreLayoutViewModel() is { IsDesignMode: true } layoutVm)
+            var layoutVm = FindParentStoreLayoutViewModel();
+            if (layoutVm is { IsDesignMode: true })
             {
                 if (!layoutVm.EditorVm.CanEdit)
                 {
@@ -463,6 +608,11 @@ public partial class StoreMapControl : UserControl
                 {
                     layoutVm.EditorVm.StatusMessage = $"Ô ({cellVisual.X}, {cellVisual.Y}) - Loại: {cellVisual.CellType}. Chọn một loại bút vẽ (Lối đi, Vật cản, Cửa ra vào, Thu ngân) để tô màu.";
                 }
+            }
+            else if (layoutVm is { IsPickingMode: true } && layoutVm.PickingVm.SelectStartCellFromMapCommand.CanExecute(cellVisual))
+            {
+                layoutVm.PickingVm.SelectStartCellFromMapCommand.Execute(cellVisual);
+                e.Handled = true;
             }
         }
     }

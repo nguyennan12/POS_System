@@ -34,6 +34,8 @@ public interface IStockEntryRepository
       CancellationToken cancellationToken = default);
 
   Task AddAsync(StockEntry entry, CancellationToken cancellationToken = default);
+  Task AdjustStockWithBatchesAsync(Guid skuId, Guid storeId, decimal expectedQty, decimal actualQty,
+      Guid stockTakeId, CancellationToken cancellationToken = default, long? expectedRevision = null);
 
   ///  Deduct (trừ) tồn kho bằng raw SQL atomic để tránh lost-update.</summary>
   Task DeductStockAsync(Guid skuId, Guid storeId, decimal qty, CancellationToken cancellationToken = default);

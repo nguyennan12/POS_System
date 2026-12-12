@@ -44,6 +44,38 @@ public sealed partial class StoreLayoutViewModel
         try
         {
             var storeGuid = Guid.TryParse(CurrentStoreId, out var g) ? g : (Guid?)null;
+
+            if (NewLayoutCopyFromActive)
+            {
+                var activeRes = await _layoutClient.GetActiveAsync(storeGuid);
+                if (activeRes?.Success == true && activeRes.Data != null)
+                {
+                    var cloneReq = new CloneStoreLayoutRequest(
+                        storeGuid,
+                        NewLayoutName.Trim(),
+                        CopyPlacements: false,
+                        activeRes.Data.Revision);
+                    var cloneRes = await _layoutClient.CloneAsync(activeRes.Data.Id, cloneReq);
+                    if (cloneRes?.Success == true && cloneRes.Data != null)
+                    {
+                        ShowSuccess($"Đã tạo bản thảo '{NewLayoutName.Trim()}' từ mặt bằng đang hoạt động.");
+                        IsCreateDialogOpen = false;
+                        await LoadLayoutsAsync();
+                        var cloned = Layouts.FirstOrDefault(l => l.Id == cloneRes.Data.NewLayoutId);
+                        if (cloned != null)
+                        {
+                            await SelectLayoutAsync(cloned);
+                            SwitchMode("Design");
+                        }
+                    }
+                    else
+                    {
+                        ShowError(cloneRes?.Error?.Message ?? cloneRes?.Message ?? "Không thể sao chép từ mặt bằng đang hoạt động.");
+                    }
+                    return;
+                }
+            }
+
             var req = new CreateStoreLayoutRequest(
                 NewLayoutName.Trim(),
                 NewLayoutWidth,
@@ -65,7 +97,7 @@ public sealed partial class StoreLayoutViewModel
             }
             else
             {
-                ShowError(res?.Message ?? "Tạo mặt bằng thất bại.");
+                ShowError(res?.Error?.Message ?? res?.Message ?? "Tạo mặt bằng thất bại.");
             }
         }
         catch (Exception ex)
@@ -174,19 +206,98 @@ public sealed partial class StoreLayoutViewModel
         }
     }
 
+    // ── Rename Draft Layout ──
+    [RelayCommand]
+    public void OpenRenameDialog()
+    {
+        if (CurrentLayout == null || !CurrentLayout.IsDraft)
+        {
+            ShowWarning("Chỉ có thể đổi tên mặt bằng ở trạng thái Bản thảo (Draft).");
+            return;
+        }
+        RenameLayoutName = CurrentLayout.Name;
+        IsRenameDialogOpen = true;
+    }
+
+    [RelayCommand]
+    public void CloseRenameDialog() => IsRenameDialogOpen = false;
+
+    [RelayCommand]
+    public async Task RenameLayoutAsync()
+    {
+        if (CurrentLayout == null) return;
+        if (string.IsNullOrWhiteSpace(RenameLayoutName))
+        {
+            ShowError("Tên mặt bằng không được để trống.");
+            return;
+        }
+
+        IsLoading = true;
+        try
+        {
+            var req = new UpdateStoreLayoutRequest(RenameLayoutName.Trim(), CurrentLayout.Revision);
+            var res = await _layoutClient.UpdateAsync(CurrentLayout.Id, req);
+            if (res?.Success == true && res.Data != null)
+            {
+                IsRenameDialogOpen = false;
+                ApplyLayoutDetail(res.Data);
+                ShowSuccess($"Đã đổi tên mặt bằng thành '{res.Data.Name}'.");
+            }
+            else
+            {
+                ShowError(res?.Error?.Message ?? res?.Message ?? "Không thể đổi tên mặt bằng.");
+            }
+        }
+        catch (Exception ex)
+        {
+            ShowError($"Lỗi khi đổi tên mặt bằng: {ex.Message}");
+        }
+        finally
+        {
+            IsLoading = false;
+        }
+    }
+
     // ── Clone Layout ──
     [RelayCommand]
-    public void OpenCloneDialog()
+    public async Task OpenCloneDialog()
     {
         if (CurrentLayout == null) return;
         CloneLayoutName = $"{CurrentLayout.Name} (Bản sao)";
         CloneTargetStoreId = CurrentLayout.StoreId;
         CloneCopyPlacements = false;
+
+        AvailableTargetStores.Clear();
+        if (IsOwner && _storeClient != null)
+        {
+            try
+            {
+                var storesRes = await _storeClient.GetAllAsync();
+                if (storesRes?.Success == true && storesRes.Data != null)
+                {
+                    foreach (var s in storesRes.Data)
+                    {
+                        AvailableTargetStores.Add(s);
+                    }
+                }
+            }
+            catch
+            {
+                // Keep empty -> fallback to current store
+            }
+        }
+
+        SelectedCloneTargetStore = AvailableTargetStores.FirstOrDefault(s => s.Id == CurrentLayout.StoreId)
+                                   ?? AvailableTargetStores.FirstOrDefault();
+        OnPropertyChanged(nameof(ShowTargetStoreSelector));
         IsCloneDialogOpen = true;
     }
 
     [RelayCommand]
     public void CloseCloneDialog() => IsCloneDialogOpen = false;
+
+    [RelayCommand]
+    public void CloseCloneUnmappedModal() => IsCloneUnmappedModalOpen = false;
 
     [RelayCommand]
     public async Task CloneLayoutAsync()
@@ -201,24 +312,51 @@ public sealed partial class StoreLayoutViewModel
         IsLoading = true;
         try
         {
-            var targetStore = CloneTargetStoreId ?? CurrentLayout.StoreId;
+            var targetStore = SelectedCloneTargetStore?.Id ?? CloneTargetStoreId ?? CurrentLayout.StoreId;
             var req = new CloneStoreLayoutRequest(targetStore, CloneLayoutName.Trim(), CloneCopyPlacements, CurrentLayout.Revision);
             var res = await _layoutClient.CloneAsync(CurrentLayout.Id, req);
             if (res?.Success == true && res.Data != null)
             {
-                ShowSuccess($"Nhân bản mặt bằng thành công: {CloneLayoutName}");
                 IsCloneDialogOpen = false;
-                await LoadLayoutsAsync();
-                var cloned = Layouts.FirstOrDefault(l => l.Id == res.Data.NewLayoutId);
-                if (cloned != null)
+
+                CloneUnmappedDetails.Clear();
+                if (res.Data.UnmappedPlacements > 0)
                 {
-                    await SelectLayoutAsync(cloned);
-                    SwitchMode("Design");
+                    foreach (var u in res.Data.UnmappedDetails)
+                    {
+                        CloneUnmappedDetails.Add(u);
+                    }
+                    CloneUnmappedSummary = $"Đã sao chép {res.Data.MappedPlacements} vị trí SKU; có {res.Data.UnmappedPlacements} SKU không ánh xạ được sang cửa hàng đích:";
+                    IsCloneUnmappedModalOpen = true;
+                    ShowWarning($"Nhân bản xong nhưng có {res.Data.UnmappedPlacements} SKU chưa ánh xạ được.");
+                }
+                else
+                {
+                    ShowSuccess($"Nhân bản mặt bằng thành công: {CloneLayoutName}");
+                }
+
+                if (targetStore == CurrentLayout.StoreId)
+                {
+                    _suppressStatusFilterReload = true;
+                    if (!string.Equals(SelectedLayoutStatusFilter, "Tất cả", StringComparison.OrdinalIgnoreCase) &&
+                        !string.Equals(SelectedLayoutStatusFilter, "Draft", StringComparison.OrdinalIgnoreCase))
+                    {
+                        SelectedLayoutStatusFilter = "Tất cả";
+                    }
+                    _suppressStatusFilterReload = false;
+
+                    await LoadLayoutsAsync();
+                    var cloned = Layouts.FirstOrDefault(l => l.Id == res.Data.NewLayoutId);
+                    if (cloned != null)
+                    {
+                        await SelectLayoutAsync(cloned);
+                        SwitchMode("Design");
+                    }
                 }
             }
             else
             {
-                ShowError(res?.Message ?? "Nhân bản mặt bằng thất bại.");
+                ShowError(res?.Error?.Message ?? res?.Message ?? "Nhân bản mặt bằng thất bại.");
             }
         }
         catch (Exception ex)

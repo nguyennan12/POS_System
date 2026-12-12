@@ -201,6 +201,7 @@ public class SkuRepository(AppDbContext dbContext) : ISkuRepository
                 var normalized = new string(s.Normalize(NormalizationForm.FormD)
                     .Where(c => CharUnicodeInfo.GetUnicodeCategory(c) != UnicodeCategory.NonSpacingMark)
                     .Select(c => c == 'đ' ? 'd' : c).ToArray());
+                normalized = Regex.Replace(normalized, @"(?<=\d),(?=\d)", ".");
                 normalized = Regex.Replace(normalized, @"(?<=\p{L})(?=\p{N})|(?<=\p{N})(?=\p{L})", " ");
                 var terms = Regex.Split(normalized, @"[\s\p{Pd}]+")
                     .Where(term => term.Length > 0).Distinct().ToArray();
@@ -210,15 +211,14 @@ public class SkuRepository(AppDbContext dbContext) : ISkuRepository
                     // Prefix words support partial names; size numbers remain exact.
                     // Only sanitized lexemes become tsquery syntax; input is parameterized.
                     fullTextQuery = string.Join(" & ", terms.Select(term => term.All(char.IsDigit) ? term : term + ":*"));
-                    query = query.Where(x => x.SearchVector.Matches(EF.Functions.ToTsQuery("simple", fullTextQuery)) ||
-                        x.SkuCode.ToLower().Contains(s) || x.Barcode.ToLower().Contains(s));
+                    // Full-text is a ranking hint, not a mandatory filter: PostgreSQL tokenization
+                    // differs for decimal sizes and punctuation. Literal terms remain authoritative.
                 }
-                else
-                    query = query.Where(x => x.SkuCode.ToLower().Contains(s) || x.Barcode.ToLower().Contains(s));
                 foreach (var term in terms)
                 {
                     var pattern = VietnameseLiteralPattern(term);
-                    if (term.All(char.IsDigit)) pattern = @"(^|[^0-9])" + pattern + @"([^0-9]|$)";
+                    if (Regex.IsMatch(term, @"^\d+(?:\.\d+)?$"))
+                        pattern = @"(^|[^0-9.,])" + pattern.Replace(@"\.", "[.,]") + @"([^0-9.,]|$)";
                     query = query.Where(x =>
                         Regex.IsMatch(x.SkuCode.ToLower(), pattern) || Regex.IsMatch(x.Barcode.ToLower(), pattern) ||
                         Regex.IsMatch(x.Name.ToLower(), pattern) ||

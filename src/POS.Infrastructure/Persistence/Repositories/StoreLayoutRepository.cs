@@ -18,6 +18,9 @@ public class StoreLayoutRepository(AppDbContext dbContext) : IStoreLayoutReposit
         if (includeGraph)
         {
             query = query
+                // Load sibling collections separately; joining cells x zones x placements
+                // duplicates hundreds of thousands of rows for a normal store map.
+                .AsSplitQuery()
                 .Include(l => l.Zones)
                 .Include(l => l.Cells)
                 .Include(l => l.Shelves)
@@ -33,6 +36,7 @@ public class StoreLayoutRepository(AppDbContext dbContext) : IStoreLayoutReposit
         CancellationToken cancellationToken = default)
     {
         return await dbContext.StoreLayouts
+            .AsSplitQuery()
             .Include(l => l.Zones)
             .Include(l => l.Cells)
             .Include(l => l.Shelves)
@@ -51,6 +55,7 @@ public class StoreLayoutRepository(AppDbContext dbContext) : IStoreLayoutReposit
         if (includeGraph)
         {
             query = query
+                .AsSplitQuery()
                 .Include(l => l.Zones)
                 .Include(l => l.Cells)
                 .Include(l => l.Shelves)

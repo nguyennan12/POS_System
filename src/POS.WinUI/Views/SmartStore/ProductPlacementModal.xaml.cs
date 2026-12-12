@@ -21,4 +21,15 @@ public partial class ProductPlacementModal : UserControl
             }
         }
     }
+
+    private void OnBatchScanInputKeyDown(object sender, KeyEventArgs e)
+    {
+        if (e.Key == Key.Enter && DataContext is ProductPlacementViewModel vm)
+        {
+            if (vm.AddToBatchQueueCommand.CanExecute(null))
+            {
+                vm.AddToBatchQueueCommand.Execute(null);
+            }
+        }
+    }
 }
