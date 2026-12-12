@@ -69,7 +69,7 @@
                 </Border>
 
                 <!-- B. Design Mode -->
-                <Border Grid.Column="1" Width="320" 
+                <Border Grid.Column="1" Width="345" 
                         Background="{StaticResource CardBackgroundBrush}" 
                         CornerRadius="12" 
                         BorderBrush="{StaticResource InputBorderBrush}" 
@@ -79,7 +79,7 @@
                 </Border>
 
                 <!-- C. Placement Mode -->
-                <Border Grid.Column="1" Width="380" 
+                <Border Grid.Column="1" Width="420" 
                         Background="{StaticResource CardBackgroundBrush}" 
                         CornerRadius="12" 
                         BorderBrush="{StaticResource InputBorderBrush}" 
@@ -112,6 +112,48 @@
 
         <!-- 4. Archive Confirmation Modal -->
         <components:ArchiveConfirmModal/>
+
+        <!-- 4b. Rename Draft Layout Modal -->
+        <Grid Background="#75000000" Visibility="{Binding IsRenameDialogOpen, Converter={StaticResource BoolToVis}}">
+            <Border Width="420" Background="{StaticResource CardBackgroundBrush}" CornerRadius="16" BorderBrush="{StaticResource InputBorderBrush}" BorderThickness="1" Padding="24" HorizontalAlignment="Center" VerticalAlignment="Center">
+                <StackPanel>
+                    <TextBlock Text="Đổi Tên Bản Thảo Mặt Bằng" FontSize="16" FontWeight="Bold" Foreground="{StaticResource TextPrimaryBrush}" Margin="0,0,0,12"/>
+                    <TextBlock Text="Tên mặt bằng mới *" FontSize="12" FontWeight="SemiBold" Foreground="{StaticResource TextSecondaryBrush}" Margin="0,0,0,4"/>
+                    <TextBox Text="{Binding RenameLayoutName, UpdateSourceTrigger=PropertyChanged}" Height="42" VerticalContentAlignment="Center" FontSize="13" Padding="12,0" Margin="0,0,0,16"/>
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="12"/>
+                            <ColumnDefinition Width="*"/>
+                        </Grid.ColumnDefinitions>
+                        <Button Grid.Column="0" Command="{Binding CloseRenameDialogCommand}" Style="{StaticResource OutlineButtonStyle}" Height="40" Content="Hủy" FontSize="13" FontWeight="SemiBold"/>
+                        <Button Grid.Column="2" Command="{Binding RenameLayoutCommand}" Style="{StaticResource PrimaryButtonStyle}" Height="40" Content="Lưu tên mới" FontSize="13" FontWeight="Bold"/>
+                    </Grid>
+                </StackPanel>
+            </Border>
+        </Grid>
+
+        <!-- 4c. Clone Unmapped Placements Modal -->
+        <Grid Background="#75000000" Visibility="{Binding IsCloneUnmappedModalOpen, Converter={StaticResource BoolToVis}}">
+            <Border Width="480" MaxHeight="460" Background="{StaticResource CardBackgroundBrush}" CornerRadius="16" BorderBrush="{StaticResource InputBorderBrush}" BorderThickness="1" Padding="24" HorizontalAlignment="Center" VerticalAlignment="Center">
+                <StackPanel>
+                    <TextBlock Text="Báo Cáo SKU Chưa Ánh Xạ Khi Nhân Bản" FontSize="15.5" FontWeight="Bold" Foreground="{StaticResource TextPrimaryBrush}" Margin="0,0,0,6"/>
+                    <TextBlock Text="{Binding CloneUnmappedSummary}" FontSize="12" Foreground="{StaticResource TextSecondaryBrush}" TextWrapping="Wrap" Margin="0,0,0,10"/>
+                    <ListBox ItemsSource="{Binding CloneUnmappedDetails}" MaxHeight="240" BorderThickness="1" BorderBrush="{StaticResource InputBorderBrush}" Margin="0,0,0,14">
+                        <ListBox.ItemTemplate>
+                            <DataTemplate>
+                                <StackPanel Margin="4">
+                                    <TextBlock Text="{Binding SkuCode, StringFormat='SKU: {0}'}" FontSize="11.5" FontWeight="Bold" Foreground="{StaticResource TextPrimaryBrush}"/>
+                                    <TextBlock Text="{Binding Barcode, StringFormat='Barcode: {0}'}" FontSize="10.5" Foreground="{StaticResource TextMutedBrush}"/>
+                                    <TextBlock Text="{Binding Reason}" FontSize="10.5" Foreground="{StaticResource DangerTextBrush}" TextWrapping="Wrap"/>
+                                </StackPanel>
+                            </DataTemplate>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
+                    <Button Command="{Binding CloseCloneUnmappedModalCommand}" Style="{StaticResource PrimaryButtonStyle}" Height="38" Content="Đã hiểu"/>
+                </StackPanel>
+            </Border>
+        </Grid>
 
         <!-- 5. Global Loading Overlay -->
         <Grid Background="#40000000" Visibility="{Binding IsLoading, Converter={StaticResource BoolToVis}}" IsHitTestVisible="True">

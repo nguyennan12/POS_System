@@ -82,11 +82,16 @@ public static class ApiRoutes
   {
     public const string Base = "api/v1/product-placements";
     public static string BySku(Guid skuId) => $"api/v1/product-placements/by-sku/{skuId}";
+    public static string ByLayout(Guid layoutId) => $"api/v1/product-placements/layouts/{layoutId}";
     public static string ShelfContents(Guid shelfId) => $"api/v1/product-placements/shelves/{shelfId}/contents";
     public static string History(Guid skuId) => $"api/v1/product-placements/history/{skuId}";
     public static string Move(Guid id) => $"api/v1/product-placements/{id}/move";
     public static string Primary(Guid id) => $"api/v1/product-placements/{id}/primary";
     public static string Delete(Guid id) => $"api/v1/product-placements/{id}";
+    public const string BulkAssign = "api/v1/product-placements/bulk-assign";
+    public const string ImportPreview = "api/v1/product-placements/import/preview";
+    public const string Import = "api/v1/product-placements/import";
+    public const string ImportTemplate = "api/v1/product-placements/import/template";
   }
 
   public static class Suppliers

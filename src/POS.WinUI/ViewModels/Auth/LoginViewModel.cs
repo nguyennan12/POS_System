@@ -1,5 +1,6 @@
 using System.Collections.ObjectModel;
 using System.Threading.Tasks;
+using System.Windows;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using POS.WinUI.Core.ApiClients;
@@ -68,17 +69,29 @@ public partial class LoginViewModel : ObservableObject
 
     _networkStatusService.StatusChanged += OnNetworkStatusChanged;
 
-    if (_networkStatusService.IsOnline)
-      _ = LoadStoresAsync();
+    _ = CheckConnectionAndLoadStoresAsync();
   }
 
   private void OnNetworkStatusChanged(bool isOnline)
   {
-    IsServerConnected = isOnline;
-    ServerStatusText = _networkStatusService.StatusText;
+    void Apply()
+    {
+      IsServerConnected = isOnline;
+      ServerStatusText = _networkStatusService.StatusText;
 
-    if (isOnline && Stores.Count == 0)
-      _ = LoadStoresAsync();
+      if (isOnline && Stores.Count == 0 && !IsLoadingStores)
+        _ = LoadStoresAsync();
+    }
+
+    var dispatcher = Application.Current?.Dispatcher;
+    if (dispatcher != null && !dispatcher.CheckAccess())
+    {
+      _ = dispatcher.InvokeAsync(Apply);
+    }
+    else
+    {
+      Apply();
+    }
   }
 
   [RelayCommand]
@@ -95,6 +108,7 @@ public partial class LoginViewModel : ObservableObject
 
   private async Task LoadStoresAsync()
   {
+    if (IsLoadingStores) return;
     IsLoadingStores = true;
     try
     {

@@ -8,26 +8,61 @@
              mc:Ignorable="d" 
              d:DesignWidth="1000">
 
+    <UserControl.Resources>
+        <Style x:Key="ToolbarModeButtonStyle" TargetType="Button">
+            <Setter Property="Height" Value="34"/>
+            <Setter Property="Padding" Value="12,0"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="Foreground" Value="{StaticResource TextSecondaryBrush}"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="HorizontalContentAlignment" Value="Center"/>
+            <Setter Property="VerticalContentAlignment" Value="Center"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="pillBorder"
+                                CornerRadius="6"
+                                Background="{TemplateBinding Background}"
+                                Padding="{TemplateBinding Padding}">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="pillBorder" Property="Opacity" Value="0.92"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+    </UserControl.Resources>
+
     <Border Background="{StaticResource CardBackgroundBrush}" 
             CornerRadius="10" 
             BorderBrush="{StaticResource InputBorderBrush}" 
             BorderThickness="1" 
-            Padding="12,6" 
+            Padding="12,10" 
             Margin="0,0,0,12">
         <Grid>
-            <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="Auto"/>
-                <ColumnDefinition Width="*"/>
-                <ColumnDefinition Width="Auto"/>
-            </Grid.ColumnDefinitions>
+            <Grid.RowDefinitions>
+                <RowDefinition Height="36"/>
+                <RowDefinition Height="8"/>
+                <RowDefinition Height="42"/>
+            </Grid.RowDefinitions>
 
-            <!-- Left: Layout Dropdown Selector & Revision -->
-            <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
-                <TextBlock Text="Mặt bằng:" FontSize="12.5" FontWeight="SemiBold" Foreground="{StaticResource TextSecondaryBrush}" VerticalAlignment="Center" Margin="0,0,8,0"/>
-                
+            <!-- Row 1: Status Filter, Layout Selector & Rename/LoadMore (Unified 36px Height) -->
+            <StackPanel Grid.Row="0" Orientation="Horizontal" VerticalAlignment="Center">
+                <ComboBox ItemsSource="{Binding LayoutStatusFilterOptions}"
+                          SelectedItem="{Binding SelectedLayoutStatusFilter}"
+                          Width="112" Height="36"
+                          VerticalContentAlignment="Center" FontSize="12"
+                          Margin="0,0,8,0"
+                          ToolTip="Lọc mặt bằng theo trạng thái"/>
+
                 <ComboBox ItemsSource="{Binding Layouts}" 
                           SelectedItem="{Binding SelectedLayoutSummary}"
-                          Width="250" Height="36" 
+                          Width="260" Height="36" 
                           VerticalContentAlignment="Center" FontSize="12"
                           ToolTip="Chọn sơ đồ mặt bằng để hiển thị và thao tác">
                     <ComboBox.ItemTemplate>
@@ -38,7 +73,7 @@
                                     <ColumnDefinition Width="Auto"/>
                                 </Grid.ColumnDefinitions>
                                 <TextBlock Grid.Column="0" Text="{Binding Name}" FontWeight="Medium" FontSize="12" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
-                                <Border Grid.Column="1" CornerRadius="4" Padding="5,2" Margin="6,0,0,0">
+                                <Border Grid.Column="1" CornerRadius="4" Padding="6,2" Margin="8,0,0,0">
                                     <Border.Style>
                                         <Style TargetType="Border">
                                             <Setter Property="Background" Value="#F1F5F9"/>
@@ -73,231 +108,128 @@
                     </ComboBox.ItemTemplate>
                 </ComboBox>
 
-                <!-- Revision Tag -->
-                <Border Margin="10,0,0,0" CornerRadius="6" Padding="8,4" 
-                        Background="{StaticResource InputBackgroundBrush}" 
-                        BorderBrush="{StaticResource InputBorderBrush}" BorderThickness="1"
-                        VerticalAlignment="Center"
-                        ToolTip="Mã số phiên bản sửa đổi của mặt bằng">
-                    <TextBlock Text="{Binding CurrentLayout.Revision, StringFormat='Revision #{0}'}" 
-                               FontSize="11" FontWeight="SemiBold" Foreground="{StaticResource TextSecondaryBrush}"/>
-                </Border>
+                <!-- Rename Draft Button -->
+                <Button Command="{Binding OpenRenameDialogCommand}"
+                        Style="{StaticResource SmallOutlineButtonStyle}"
+                        Height="36" Padding="12,0" Margin="8,0,0,0"
+                        Visibility="{Binding CanEditCurrentLayout, Converter={StaticResource BoolToVis}}"
+                        ToolTip="Đổi tên mặt bằng bản thảo hiện tại">
+                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                        <ui:SymbolIcon Symbol="Edit24" FontSize="13" Foreground="{StaticResource TextSecondaryBrush}" Margin="0,0,5,0"/>
+                        <TextBlock Text="Đổi tên" FontSize="12" FontWeight="SemiBold" Foreground="{StaticResource TextSecondaryBrush}"/>
+                    </StackPanel>
+                </Button>
+
+                <!-- Load More Layouts -->
+                <Button Command="{Binding LoadMoreLayoutsCommand}"
+                        Style="{StaticResource SmallOutlineButtonStyle}"
+                        Height="36" Padding="12,0" Margin="8,0,0,0"
+                        Visibility="{Binding HasMoreLayouts, Converter={StaticResource BoolToVis}}"
+                        ToolTip="Tải thêm mặt bằng từ máy chủ">
+                    <TextBlock Text="Tải thêm..." FontSize="12" FontWeight="SemiBold" Foreground="{StaticResource PrimaryBrush}"/>
+                </Button>
             </StackPanel>
 
-            <!-- Right: Segmented Mode Switcher (Unified 36px Height) -->
-            <Border Grid.Column="2" 
+            <!-- Row 2: Equal-width Segmented Mode Switcher (Full width, never clipped) -->
+            <Border Grid.Row="2" 
                     Background="{StaticResource SegmentedBackgroundBrush}" 
-                    CornerRadius="8" Padding="3"
-                    VerticalAlignment="Center">
-                <StackPanel Orientation="Horizontal">
+                    CornerRadius="8" Padding="4"
+                    VerticalAlignment="Stretch">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="4"/>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="4"/>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="4"/>
+                        <ColumnDefinition Width="*"/>
+                    </Grid.ColumnDefinitions>
+
                     <!-- Mode 1: View Map -->
-                    <Button Command="{Binding SwitchModeCommand}" CommandParameter="Map"
-                            Height="32" Padding="12,0" Cursor="Hand"
+                    <Button Grid.Column="0" Command="{Binding SwitchModeCommand}" CommandParameter="Map"
                             ToolTip="Xem bản đồ tổng quan, các khu vực và kệ hàng">
                         <Button.Style>
-                            <Style TargetType="Button">
-                                <Setter Property="Background" Value="Transparent"/>
-                                <Setter Property="BorderThickness" Value="0"/>
-                                <Setter Property="Template">
-                                    <Setter.Value>
-                                        <ControlTemplate TargetType="Button">
-                                            <Border CornerRadius="6" Background="{TemplateBinding Background}" Padding="{TemplateBinding Padding}">
-                                                <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                                            </Border>
-                                        </ControlTemplate>
-                                    </Setter.Value>
-                                </Setter>
+                            <Style TargetType="Button" BasedOn="{StaticResource ToolbarModeButtonStyle}">
                                 <Style.Triggers>
                                     <DataTrigger Binding="{Binding IsMapMode}" Value="True">
                                         <Setter Property="Background" Value="{StaticResource PrimaryBrush}"/>
+                                        <Setter Property="Foreground" Value="{StaticResource TextWhiteBrush}"/>
                                     </DataTrigger>
                                 </Style.Triggers>
                             </Style>
                         </Button.Style>
                         <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                            <ui:SymbolIcon Symbol="Eye24" FontSize="13" Margin="0,0,6,0">
-                                <ui:SymbolIcon.Style>
-                                    <Style TargetType="ui:SymbolIcon">
-                                        <Setter Property="Foreground" Value="{StaticResource TextMutedBrush}"/>
-                                        <Style.Triggers>
-                                            <DataTrigger Binding="{Binding IsMapMode}" Value="True">
-                                                <Setter Property="Foreground" Value="{StaticResource TextWhiteBrush}"/>
-                                            </DataTrigger>
-                                        </Style.Triggers>
-                                    </Style>
-                                </ui:SymbolIcon.Style>
-                            </ui:SymbolIcon>
-                            <TextBlock Text="Xem Sơ Đồ" FontSize="12" FontWeight="SemiBold">
-                                <TextBlock.Style>
-                                    <Style TargetType="TextBlock">
-                                        <Setter Property="Foreground" Value="{StaticResource TextSecondaryBrush}"/>
-                                        <Style.Triggers>
-                                            <DataTrigger Binding="{Binding IsMapMode}" Value="True">
-                                                <Setter Property="Foreground" Value="{StaticResource TextWhiteBrush}"/>
-                                            </DataTrigger>
-                                        </Style.Triggers>
-                                    </Style>
-                                </TextBlock.Style>
-                            </TextBlock>
+                            <ui:SymbolIcon Symbol="Eye24" FontSize="14" Margin="0,0,6,0"
+                                           Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"/>
+                            <TextBlock Text="Xem Sơ Đồ" FontSize="12" FontWeight="SemiBold"
+                                       Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"/>
                         </StackPanel>
                     </Button>
 
                     <!-- Mode 2: Grid & Shelves Designer -->
-                    <Button Command="{Binding SwitchModeCommand}" CommandParameter="Design"
-                            Height="32" Padding="12,0" Cursor="Hand" Margin="2,0,0,0"
+                    <Button Grid.Column="2" Command="{Binding SwitchModeCommand}" CommandParameter="Design"
                             ToolTip="Thiết kế lưới ô, lối đi và vị trí kệ hàng (Chỉ ở trạng thái Bản thảo)">
                         <Button.Style>
-                            <Style TargetType="Button">
-                                <Setter Property="Background" Value="Transparent"/>
-                                <Setter Property="BorderThickness" Value="0"/>
-                                <Setter Property="Template">
-                                    <Setter.Value>
-                                        <ControlTemplate TargetType="Button">
-                                            <Border CornerRadius="6" Background="{TemplateBinding Background}" Padding="{TemplateBinding Padding}">
-                                                <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                                            </Border>
-                                        </ControlTemplate>
-                                    </Setter.Value>
-                                </Setter>
+                            <Style TargetType="Button" BasedOn="{StaticResource ToolbarModeButtonStyle}">
                                 <Style.Triggers>
                                     <DataTrigger Binding="{Binding IsDesignMode}" Value="True">
                                         <Setter Property="Background" Value="{StaticResource PrimaryBrush}"/>
+                                        <Setter Property="Foreground" Value="{StaticResource TextWhiteBrush}"/>
                                     </DataTrigger>
                                 </Style.Triggers>
                             </Style>
                         </Button.Style>
                         <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                            <ui:SymbolIcon Symbol="Grid24" FontSize="13" Margin="0,0,6,0">
-                                <ui:SymbolIcon.Style>
-                                    <Style TargetType="ui:SymbolIcon">
-                                        <Setter Property="Foreground" Value="{StaticResource TextMutedBrush}"/>
-                                        <Style.Triggers>
-                                            <DataTrigger Binding="{Binding IsDesignMode}" Value="True">
-                                                <Setter Property="Foreground" Value="{StaticResource TextWhiteBrush}"/>
-                                            </DataTrigger>
-                                        </Style.Triggers>
-                                    </Style>
-                                </ui:SymbolIcon.Style>
-                            </ui:SymbolIcon>
-                            <TextBlock Text="Thiết Kế Lưới" FontSize="12" FontWeight="SemiBold">
-                                <TextBlock.Style>
-                                    <Style TargetType="TextBlock">
-                                        <Setter Property="Foreground" Value="{StaticResource TextSecondaryBrush}"/>
-                                        <Style.Triggers>
-                                            <DataTrigger Binding="{Binding IsDesignMode}" Value="True">
-                                                <Setter Property="Foreground" Value="{StaticResource TextWhiteBrush}"/>
-                                            </DataTrigger>
-                                        </Style.Triggers>
-                                    </Style>
-                                </TextBlock.Style>
-                            </TextBlock>
+                            <ui:SymbolIcon Symbol="Grid24" FontSize="14" Margin="0,0,6,0"
+                                           Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"/>
+                            <TextBlock Text="Thiết Kế Lưới" FontSize="12" FontWeight="SemiBold"
+                                       Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"/>
                         </StackPanel>
                     </Button>
 
                     <!-- Mode 3: SKU Placement -->
-                    <Button Command="{Binding SwitchModeCommand}" CommandParameter="Placement"
-                            Height="32" Padding="12,0" Cursor="Hand" Margin="2,0,0,0"
+                    <Button Grid.Column="4" Command="{Binding SwitchModeCommand}" CommandParameter="Placement"
                             ToolTip="Gán sản phẩm SKU lên từng tầng kệ hoặc quét mã vạch">
                         <Button.Style>
-                            <Style TargetType="Button">
-                                <Setter Property="Background" Value="Transparent"/>
-                                <Setter Property="BorderThickness" Value="0"/>
-                                <Setter Property="Template">
-                                    <Setter.Value>
-                                        <ControlTemplate TargetType="Button">
-                                            <Border CornerRadius="6" Background="{TemplateBinding Background}" Padding="{TemplateBinding Padding}">
-                                                <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                                            </Border>
-                                        </ControlTemplate>
-                                    </Setter.Value>
-                                </Setter>
+                            <Style TargetType="Button" BasedOn="{StaticResource ToolbarModeButtonStyle}">
                                 <Style.Triggers>
                                     <DataTrigger Binding="{Binding IsPlacementMode}" Value="True">
                                         <Setter Property="Background" Value="{StaticResource PrimaryBrush}"/>
+                                        <Setter Property="Foreground" Value="{StaticResource TextWhiteBrush}"/>
                                     </DataTrigger>
                                 </Style.Triggers>
                             </Style>
                         </Button.Style>
                         <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                            <ui:SymbolIcon Symbol="BarcodeScanner24" FontSize="13" Margin="0,0,6,0">
-                                <ui:SymbolIcon.Style>
-                                    <Style TargetType="ui:SymbolIcon">
-                                        <Setter Property="Foreground" Value="{StaticResource TextMutedBrush}"/>
-                                        <Style.Triggers>
-                                            <DataTrigger Binding="{Binding IsPlacementMode}" Value="True">
-                                                <Setter Property="Foreground" Value="{StaticResource TextWhiteBrush}"/>
-                                            </DataTrigger>
-                                        </Style.Triggers>
-                                    </Style>
-                                </ui:SymbolIcon.Style>
-                            </ui:SymbolIcon>
-                            <TextBlock Text="Gán Vị Trí SKU" FontSize="12" FontWeight="SemiBold">
-                                <TextBlock.Style>
-                                    <Style TargetType="TextBlock">
-                                        <Setter Property="Foreground" Value="{StaticResource TextSecondaryBrush}"/>
-                                        <Style.Triggers>
-                                            <DataTrigger Binding="{Binding IsPlacementMode}" Value="True">
-                                                <Setter Property="Foreground" Value="{StaticResource TextWhiteBrush}"/>
-                                            </DataTrigger>
-                                        </Style.Triggers>
-                                    </Style>
-                                </TextBlock.Style>
-                            </TextBlock>
+                            <ui:SymbolIcon Symbol="BarcodeScanner24" FontSize="14" Margin="0,0,6,0"
+                                           Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"/>
+                            <TextBlock Text="Gán Vị Trí SKU" FontSize="12" FontWeight="SemiBold"
+                                       Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"/>
                         </StackPanel>
                     </Button>
 
                     <!-- Mode 4: Smart Picking -->
-                    <Button Command="{Binding SwitchModeCommand}" CommandParameter="Picking"
-                            Height="32" Padding="12,0" Cursor="Hand" Margin="2,0,0,0"
+                    <Button Grid.Column="6" Command="{Binding SwitchModeCommand}" CommandParameter="Picking"
                             ToolTip="Tính toán và xem trước lộ trình nhặt hàng tối ưu cho đơn hàng">
                         <Button.Style>
-                            <Style TargetType="Button">
-                                <Setter Property="Background" Value="Transparent"/>
-                                <Setter Property="BorderThickness" Value="0"/>
-                                <Setter Property="Template">
-                                    <Setter.Value>
-                                        <ControlTemplate TargetType="Button">
-                                            <Border CornerRadius="6" Background="{TemplateBinding Background}" Padding="{TemplateBinding Padding}">
-                                                <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                                            </Border>
-                                        </ControlTemplate>
-                                    </Setter.Value>
-                                </Setter>
+                            <Style TargetType="Button" BasedOn="{StaticResource ToolbarModeButtonStyle}">
                                 <Style.Triggers>
                                     <DataTrigger Binding="{Binding IsPickingMode}" Value="True">
                                         <Setter Property="Background" Value="{StaticResource PrimaryBrush}"/>
+                                        <Setter Property="Foreground" Value="{StaticResource TextWhiteBrush}"/>
                                     </DataTrigger>
                                 </Style.Triggers>
                             </Style>
                         </Button.Style>
                         <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                            <ui:SymbolIcon Symbol="Navigation24" FontSize="13" Margin="0,0,6,0">
-                                <ui:SymbolIcon.Style>
-                                    <Style TargetType="ui:SymbolIcon">
-                                        <Setter Property="Foreground" Value="{StaticResource TextMutedBrush}"/>
-                                        <Style.Triggers>
-                                            <DataTrigger Binding="{Binding IsPickingMode}" Value="True">
-                                                <Setter Property="Foreground" Value="{StaticResource TextWhiteBrush}"/>
-                                            </DataTrigger>
-                                        </Style.Triggers>
-                                    </Style>
-                                </ui:SymbolIcon.Style>
-                            </ui:SymbolIcon>
-                            <TextBlock Text="Smart Picking" FontSize="12" FontWeight="SemiBold">
-                                <TextBlock.Style>
-                                    <Style TargetType="TextBlock">
-                                        <Setter Property="Foreground" Value="{StaticResource TextSecondaryBrush}"/>
-                                        <Style.Triggers>
-                                            <DataTrigger Binding="{Binding IsPickingMode}" Value="True">
-                                                <Setter Property="Foreground" Value="{StaticResource TextWhiteBrush}"/>
-                                            </DataTrigger>
-                                        </Style.Triggers>
-                                    </Style>
-                                </TextBlock.Style>
-                            </TextBlock>
+                            <ui:SymbolIcon Symbol="Navigation24" FontSize="14" Margin="0,0,6,0"
+                                           Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"/>
+                            <TextBlock Text="Smart Picking" FontSize="12" FontWeight="SemiBold"
+                                       Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"/>
                         </StackPanel>
                     </Button>
-                </StackPanel>
+                </Grid>
             </Border>
         </Grid>
     </Border>

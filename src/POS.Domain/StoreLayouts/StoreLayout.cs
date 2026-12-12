@@ -85,6 +85,23 @@ public class StoreLayout : BaseEntity
         return Result.Success();
     }
 
+    /// <summary>
+    /// Cho phép thay đổi vị trí SKU trên cả bản thảo (Draft) và mặt bằng đang hoạt động (Active),
+    /// nhưng chặn mặt bằng đã lưu trữ (Archived) và kiểm tra optimistic concurrency qua Revision.
+    /// </summary>
+    public Result RecordPlacementChange(int expectedRevision, DateTime now)
+    {
+        if (Status == StoreLayoutStatus.Archived)
+            return Result.Failure(StoreLayoutErrors.LayoutArchived);
+
+        if (Revision != expectedRevision)
+            return Result.Failure(StoreLayoutErrors.RevisionConflict);
+
+        Revision++;
+        UpdatedAt = now;
+        return Result.Success();
+    }
+
     public Result Rename(string name, int expectedRevision, DateTime now)
     {
         var check = VerifyDraftAndRevision(expectedRevision);
@@ -100,6 +117,14 @@ public class StoreLayout : BaseEntity
     {
         var check = VerifyDraftAndRevision(expectedRevision);
         if (check.IsFailure) return check;
+
+        if (zone.Width < 1 || zone.Height < 1)
+            return Result.Failure(StoreLayoutErrors.InvalidDimensions);
+
+        if (zone.PositionX < 0 || zone.PositionY < 0 ||
+            zone.PositionX + zone.Width > GridWidth ||
+            zone.PositionY + zone.Height > GridHeight)
+            return Result.Failure(StoreLayoutErrors.ZoneOutOfBounds);
 
         if (_zones.Any(z => z.Code.Equals(zone.Code, StringComparison.OrdinalIgnoreCase)))
             return Result.Failure(new Error(ErrorType.AlreadyExists, "ZONE_CODE_DUPLICATE", $"Mã khu vực '{zone.Code}' đã tồn tại."));
@@ -124,6 +149,12 @@ public class StoreLayout : BaseEntity
     {
         var check = VerifyDraftAndRevision(expectedRevision);
         if (check.IsFailure) return check;
+
+        if (width < 1 || height < 1)
+            return Result.Failure(StoreLayoutErrors.InvalidDimensions);
+
+        if (x < 0 || y < 0 || x + width > GridWidth || y + height > GridHeight)
+            return Result.Failure(StoreLayoutErrors.ZoneOutOfBounds);
 
         var zone = _zones.FirstOrDefault(z => z.Id == zoneId);
         if (zone == null) return Result.Failure(StoreLayoutErrors.ZoneNotFound);
@@ -191,6 +222,9 @@ public class StoreLayout : BaseEntity
         var check = VerifyDraftAndRevision(expectedRevision);
         if (check.IsFailure) return check;
 
+        if (shelf.Width < 1 || shelf.Height < 1)
+            return Result.Failure(StoreLayoutErrors.InvalidDimensions);
+
         if (shelf.PositionX < 0 || shelf.PositionY < 0 ||
             shelf.PositionX + shelf.Width > GridWidth ||
             shelf.PositionY + shelf.Height > GridHeight)
@@ -231,6 +265,9 @@ public class StoreLayout : BaseEntity
     {
         var check = VerifyDraftAndRevision(expectedRevision);
         if (check.IsFailure) return check;
+
+        if (width < 1 || height < 1)
+            return Result.Failure(StoreLayoutErrors.InvalidDimensions);
 
         var shelf = _shelves.FirstOrDefault(s => s.Id == shelfId);
         if (shelf == null) return Result.Failure(StoreLayoutErrors.ShelfNotFound);

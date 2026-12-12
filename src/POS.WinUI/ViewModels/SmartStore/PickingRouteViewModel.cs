@@ -44,6 +44,22 @@ public partial class PickingRouteViewModel : ObservableObject
     [ObservableProperty] private bool _hasMissingItems;
     [ObservableProperty] private PlacedProductOption? _selectedPlacedProduct;
 
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(StartCellSummary))]
+    private bool _useCustomStartCell;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(StartCellSummary))]
+    private int _customStartX;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(StartCellSummary))]
+    private int _customStartY;
+
+    public string StartCellSummary => UseCustomStartCell
+        ? $"Xuất phát từ ô ({CustomStartX}, {CustomStartY})"
+        : "Mặc định: Cửa vào (Entrance)";
+
     public ObservableCollection<PlacedProductOption> AvailablePlacedProducts { get; } = [];
     public ObservableCollection<PickingRouteItemModel> SelectedItems { get; } = [];
     public ObservableCollection<PickingRouteStopResponse> OrderedStops { get; } = [];
@@ -67,6 +83,12 @@ public partial class PickingRouteViewModel : ObservableObject
 
     public void Initialize(StoreLayoutDetailModel layout)
     {
+        var entrance = layout.Cells.FirstOrDefault(c => c.IsEntrance);
+        if (!UseCustomStartCell && entrance != null)
+        {
+            CustomStartX = entrance.X;
+            CustomStartY = entrance.Y;
+        }
         _ = LoadPlacedProductsAsync(layout);
     }
 
@@ -78,16 +100,62 @@ public partial class PickingRouteViewModel : ObservableObject
 
         try
         {
-            foreach (var shelf in layout.Shelves)
+            var seen = new HashSet<(Guid SkuId, string ShelfCode, int LevelNumber)>();
+
+            // Prefer single aggregated layout endpoint (avoids N per-shelf requests on large layouts)
+            try
             {
-                var res = await _placementClient.GetShelfContentsAsync(shelf.Id);
+                var summaryRes = await _placementClient.GetByLayoutAsync(layout.Id);
+                if (summaryRes?.Success == true && summaryRes.Data != null)
+                {
+                    foreach (var item in summaryRes.Data.Items)
+                    {
+                        if (seen.Add((item.SkuId, item.ShelfCode, item.LevelNumber)))
+                        {
+                            AvailablePlacedProducts.Add(new PlacedProductOption(
+                                item.SkuId,
+                                item.SkuCode,
+                                item.ProductName,
+                                item.Barcode,
+                                item.ShelfCode,
+                                item.ShelfName,
+                                item.LevelNumber));
+                        }
+                    }
+                    return;
+                }
+            }
+            catch
+            {
+                // Fall back to bounded per-shelf requests if endpoint is unavailable
+            }
+
+            using var gate = new SemaphoreSlim(6);
+            var tasks = layout.Shelves.Select(async shelf =>
+            {
+                await gate.WaitAsync();
+                try
+                {
+                    var res = await _placementClient.GetShelfContentsAsync(shelf.Id);
+                    return (shelf, res);
+                }
+                finally
+                {
+                    gate.Release();
+                }
+            });
+
+            var results = await Task.WhenAll(tasks);
+
+            foreach (var (shelf, res) in results)
+            {
                 if (res?.Success == true && res.Data != null)
                 {
                     foreach (var lvl in res.Data.Levels)
                     {
                         foreach (var p in lvl.SkuPlacements)
                         {
-                            if (!AvailablePlacedProducts.Any(x => x.SkuId == p.SkuId && x.ShelfCode == shelf.Code && x.LevelNumber == lvl.LevelNumber))
+                            if (seen.Add((p.SkuId, shelf.Code, lvl.LevelNumber)))
                             {
                                 AvailablePlacedProducts.Add(new PlacedProductOption(
                                     p.SkuId,
@@ -107,6 +175,27 @@ public partial class PickingRouteViewModel : ObservableObject
         {
             // Ignore background fetch errors
         }
+    }
+
+    [RelayCommand]
+    public void SelectStartCellFromMap(CanvasCellVisual? cell)
+    {
+        if (cell == null) return;
+        if (cell.CellType.Equals("Blocked", StringComparison.OrdinalIgnoreCase))
+        {
+            ErrorMessage = $"Ô ({cell.X}, {cell.Y}) là vật cản, không thể chọn làm điểm xuất phát.";
+            return;
+        }
+        CustomStartX = cell.X;
+        CustomStartY = cell.Y;
+        UseCustomStartCell = true;
+        ErrorMessage = null;
+    }
+
+    [RelayCommand]
+    public void ResetStartCell()
+    {
+        UseCustomStartCell = false;
     }
 
     partial void OnSelectedPlacedProductChanged(PlacedProductOption? value)
@@ -240,7 +329,11 @@ public partial class PickingRouteViewModel : ObservableObject
                 .Select(i => new PickingRouteItemRequest(i.SkuId, i.Quantity))
                 .ToList();
 
-            var req = new PreviewPickingRouteRequest(itemsReq);
+            var startPoint = UseCustomStartCell
+                ? new LayoutPointRequest(CustomStartX, CustomStartY)
+                : null;
+
+            var req = new PreviewPickingRouteRequest(itemsReq, StartCell: startPoint);
             var res = await _layoutClient.PreviewRouteAsync(req, CurrentLayoutId);
 
             if (res?.Success == true && res.Data != null)

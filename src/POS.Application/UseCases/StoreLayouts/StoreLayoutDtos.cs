@@ -91,7 +91,8 @@ public sealed record ProductLocationDto(
     int LevelNumber,
     bool IsPrimary,
     int PickCellX,
-    int PickCellY);
+    int PickCellY,
+    Guid? PlacementId = null);
 
 public sealed record ProductLocationsDto(
     Guid SkuId,
@@ -120,6 +121,24 @@ public sealed record ShelfContentsDto(
     string ShelfCode,
     string ShelfName,
     IReadOnlyList<ShelfLevelContentsDto> Levels);
+
+public sealed record LayoutPlacementSummaryItemDto(
+    Guid PlacementId,
+    Guid SkuId,
+    string SkuCode,
+    string ProductName,
+    string? Barcode,
+    Guid ShelfId,
+    string ShelfCode,
+    string ShelfName,
+    Guid ShelfLevelId,
+    int LevelNumber,
+    bool IsPrimary);
+
+public sealed record LayoutPlacementsSummaryDto(
+    Guid LayoutId,
+    int TotalCount,
+    IReadOnlyList<LayoutPlacementSummaryItemDto> Items);
 
 public sealed record PlacementHistoryDto(
     Guid Id,
@@ -189,3 +208,51 @@ public sealed record LayoutCellChangeDto(
     int Y,
     LayoutCellType CellType,
     int TraversalCost = 1);
+
+public sealed record BulkAssignPlacementItemResultDto(
+    int Index,
+    Guid SkuId,
+    Guid ShelfLevelId,
+    bool Success,
+    Guid? PlacementId,
+    string? ErrorMessage);
+
+public sealed record BulkAssignProductPlacementsDto(
+    Guid LayoutId,
+    int NewRevision,
+    int TotalCount,
+    int SuccessCount,
+    int FailureCount,
+    IReadOnlyList<BulkAssignPlacementItemResultDto> Results);
+
+public sealed record PlacementImportPreviewRowDto(
+    int RowNumber,
+    string? LookupCode,
+    string? ShelfCode,
+    int? LevelNumber,
+    bool IsPrimary,
+    string? Note,
+    Guid? ResolvedSkuId,
+    string? ResolvedSkuCode,
+    string? ResolvedProductName,
+    Guid? ResolvedShelfLevelId,
+    bool IsValid,
+    string? ErrorMessage);
+
+public sealed record PlacementImportPreviewDto(
+    string FileName,
+    long FileSizeBytes,
+    int TotalRows,
+    int ValidRowsCount,
+    int ErrorRowsCount,
+    IReadOnlyList<PlacementImportPreviewRowDto> PreviewRows,
+    IReadOnlyList<string> Errors);
+
+public sealed record PlacementImportResultDto(
+    Guid LayoutId,
+    int NewRevision,
+    int TotalRows,
+    int SuccessCount,
+    int FailureCount,
+    IReadOnlyList<PlacementImportPreviewRowDto> RowResults,
+    IReadOnlyList<string> Errors);
