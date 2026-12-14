@@ -4,6 +4,7 @@ using System.Windows;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Http.Resilience;
 using Microsoft.Extensions.Logging;
 using POS.WinUI.Core.ApiClients;
 using POS.WinUI.Core.Extensions;
@@ -78,7 +79,7 @@ public partial class App : Application
                   client.DefaultRequestHeaders.TryAddWithoutValidation("X-Device-Id", Environment.MachineName);
                 })
                   .AddHttpMessageHandler<NetworkStatusHandler>()
-                  .AddStandardResilienceHandler();
+                  .AddStandardResilienceHandler(options => options.Retry.DisableForUnsafeHttpMethods());
 
                 // HttpClient mặc định resolve cho tất cả ApiClients
               services.AddTransient(sp =>

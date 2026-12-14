@@ -1,0 +1,260 @@
+<UserControl xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
+             x:Class="POS.WinUI.Views.Operations.StockHistoryWorkspaceView">
+    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Padding="0,0,4,0">
+        <StackPanel Margin="0,0,0,16">
+            <ProgressBar Height="3" IsIndeterminate="True" Margin="0,0,0,12" Visibility="{Binding IsLoading, Converter={StaticResource BoolToVis}}"/>
+
+            <Border Background="{StaticResource DangerBgBrush}" BorderBrush="{StaticResource DangerBorderBrush}" BorderThickness="1" CornerRadius="10" Padding="14,10" Margin="0,0,0,12" Visibility="{Binding Error, Converter={StaticResource NullOrEmptyToVis}}">
+                <StackPanel Orientation="Horizontal">
+                    <ui:SymbolIcon Symbol="ErrorCircle24" FontSize="16" Foreground="{StaticResource DangerTextBrush}" Margin="0,0,8,0" VerticalAlignment="Center"/>
+                    <TextBlock Text="{Binding Error}" Foreground="{StaticResource DangerTextBrush}" FontSize="13" TextWrapping="Wrap" VerticalAlignment="Center"/>
+                </StackPanel>
+            </Border>
+
+            <Border Background="#ECFDF5" BorderBrush="#A7F3D0" BorderThickness="1" CornerRadius="10" Padding="14,10" Margin="0,0,0,12" Visibility="{Binding ToastMessage, Converter={StaticResource NullOrEmptyToVis}}">
+                <StackPanel Orientation="Horizontal">
+                    <ui:SymbolIcon Symbol="CheckmarkCircle24" FontSize="16" Foreground="#059669" Margin="0,0,8,0" VerticalAlignment="Center"/>
+                    <TextBlock Text="{Binding ToastMessage}" Foreground="#065F46" FontSize="13" FontWeight="SemiBold" TextWrapping="Wrap" VerticalAlignment="Center"/>
+                </StackPanel>
+            </Border>
+
+            <StackPanel IsEnabled="{Binding CanInteract}">
+                <!-- 1. FILTER BAR -->
+                <Border Style="{StaticResource WorkspaceCard}" IsEnabled="{Binding CanChangeContext}">
+                    <StackPanel>
+                        <DockPanel Margin="0,0,0,12">
+                            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                                <Button Content="&lt; SP trước" Command="{Binding PreviousProductsCommand}" Style="{StaticResource WorkspaceOutlineButton}" Height="32" Padding="10,0" FontSize="12"/>
+                                <TextBlock Text="{Binding ProductPageText}" FontSize="12" Foreground="{StaticResource TextMutedBrush}" VerticalAlignment="Center" Margin="10,0"/>
+                                <Button Content="SP sau &gt;" Command="{Binding NextProductsCommand}" Style="{StaticResource WorkspaceOutlineButton}" Height="32" Padding="10,0" FontSize="12"/>
+                            </StackPanel>
+                            <StackPanel>
+                                <TextBlock Text="Bộ lọc Lô hàng &amp; Biến động kho" Style="{StaticResource WorkspaceHeading}"/>
+                                <TextBlock Text="Mặc định hiển thị toàn bộ cửa hàng. Chọn sản phẩm/SKU hoặc ngày hết hạn để lọc chi tiết." Style="{StaticResource WorkspaceSubheading}" Margin="0"/>
+                            </StackPanel>
+                        </DockPanel>
+
+                        <Grid>
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="12"/>
+                                <RowDefinition Height="Auto"/>
+                            </Grid.RowDefinitions>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="1.2*"/>
+                                <ColumnDefinition Width="8"/>
+                                <ColumnDefinition Width="Auto"/>
+                                <ColumnDefinition Width="12"/>
+                                <ColumnDefinition Width="1.5*"/>
+                                <ColumnDefinition Width="12"/>
+                                <ColumnDefinition Width="1*"/>
+                                <ColumnDefinition Width="8"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+
+                            <!-- Row 0: Product / SKU -->
+                            <StackPanel Grid.Row="0" Grid.Column="0">
+                                <TextBlock Text="Tìm sản phẩm" Style="{StaticResource WorkspaceLabel}"/>
+                                <TextBox Text="{Binding Search, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource WorkspaceInput}">
+                                    <TextBox.InputBindings>
+                                        <KeyBinding Key="Enter" Command="{Binding FindProductsCommand}"/>
+                                    </TextBox.InputBindings>
+                                </TextBox>
+                            </StackPanel>
+                            <Button Grid.Row="0" Grid.Column="2" Command="{Binding FindProductsCommand}" Style="{StaticResource WorkspaceOutlineButton}" VerticalAlignment="Bottom">
+                                <StackPanel Orientation="Horizontal">
+                                    <ui:SymbolIcon Symbol="Search24" FontSize="15" Margin="0,0,6,0"/>
+                                    <TextBlock Text="Tìm SP"/>
+                                </StackPanel>
+                            </Button>
+                            <StackPanel Grid.Row="0" Grid.Column="4">
+                                <TextBlock Text="Lọc theo sản phẩm" Style="{StaticResource WorkspaceLabel}"/>
+                                <ComboBox ItemsSource="{Binding Products}" SelectedItem="{Binding SelectedProduct, Mode=TwoWay}" DisplayMemberPath="Name" Style="{StaticResource WorkspaceCombo}"/>
+                            </StackPanel>
+                            <StackPanel Grid.Row="0" Grid.Column="6">
+                                <TextBlock Text="Lọc theo SKU" Style="{StaticResource WorkspaceLabel}"/>
+                                <ComboBox ItemsSource="{Binding Skus}" SelectedItem="{Binding SelectedSku, Mode=TwoWay}" DisplayMemberPath="SkuCode" Style="{StaticResource WorkspaceCombo}"/>
+                            </StackPanel>
+                            <Button Grid.Row="0" Grid.Column="8" Content="Tất cả SKU" Command="{Binding AllSkusCommand}" Style="{StaticResource WorkspaceOutlineButton}" VerticalAlignment="Bottom"/>
+
+                            <!-- Row 2: Expiry, Type, Action & Paging -->
+                            <StackPanel Grid.Row="2" Grid.Column="0" Grid.ColumnSpan="3">
+                                <TextBlock Text="Lô hết hạn trước ngày" Style="{StaticResource WorkspaceLabel}"/>
+                                <DatePicker SelectedDate="{Binding ExpiryBefore, Mode=TwoWay}" Style="{StaticResource WorkspaceDatePicker}"/>
+                            </StackPanel>
+                            <StackPanel Grid.Row="2" Grid.Column="4">
+                                <TextBlock Text="Loại biến động" Style="{StaticResource WorkspaceLabel}"/>
+                                <ComboBox ItemsSource="{Binding Types}" SelectedValue="{Binding Type, Mode=TwoWay}" SelectedValuePath="Code" DisplayMemberPath="Name" Style="{StaticResource WorkspaceCombo}"/>
+                            </StackPanel>
+                            <Button Grid.Row="2" Grid.Column="6" Command="{Binding ViewCommand}" Style="{StaticResource WorkspacePrimaryButton}" VerticalAlignment="Bottom" HorizontalAlignment="Left">
+                                <StackPanel Orientation="Horizontal">
+                                    <ui:SymbolIcon Symbol="Filter24" FontSize="15" Margin="0,0,6,0"/>
+                                    <TextBlock Text="Xem lô &amp; Lịch sử"/>
+                                </StackPanel>
+                            </Button>
+                            <StackPanel Grid.Row="2" Grid.Column="8" Orientation="Horizontal" VerticalAlignment="Bottom" HorizontalAlignment="Right">
+                                <Button Content="&lt; Trước" Command="{Binding PreviousCommand}" Style="{StaticResource WorkspaceOutlineButton}" Height="38" Padding="12,0" Margin="0,0,6,0"/>
+                                <Button Content="Sau &gt;" Command="{Binding NextCommand}" Style="{StaticResource WorkspaceOutlineButton}" Height="38" Padding="12,0"/>
+                            </StackPanel>
+                        </Grid>
+
+                        <TextBlock Text="{Binding PageText}" FontSize="12" Foreground="{StaticResource TextMutedBrush}" Margin="0,10,0,0" HorizontalAlignment="Right"/>
+                    </StackPanel>
+                </Border>
+
+                <!-- 2. STOCK BATCHES TABLE -->
+                <Border Style="{StaticResource WorkspaceCard}">
+                    <StackPanel>
+                        <DockPanel Margin="0,0,0,10">
+                            <Border DockPanel.Dock="Right" Background="#FFF7ED" BorderBrush="{StaticResource PrimaryBorderBrush}" BorderThickness="1" CornerRadius="8" Padding="10,4" VerticalAlignment="Center">
+                                <TextBlock Text="{Binding BatchCount, StringFormat='{}{0:N0} lô hàng'}" FontSize="12" FontWeight="Bold" Foreground="{StaticResource PrimaryBrush}"/>
+                            </Border>
+                            <StackPanel>
+                                <TextBlock Text="Danh sách Lô hàng &amp; Hạn dùng" Style="{StaticResource WorkspaceHeading}"/>
+                                <TextBlock Text="Theo dõi số lượng tồn theo từng lô nhập và ngày hết hạn." Style="{StaticResource WorkspaceSubheading}" Margin="0"/>
+                            </StackPanel>
+                        </DockPanel>
+
+                        <Grid>
+                            <DataGrid ItemsSource="{Binding Batches}" Style="{StaticResource WorkspaceTable}" MinHeight="190" MaxHeight="320">
+                                <DataGrid.Columns>
+                                    <DataGridTextColumn Header="Mã SKU" Binding="{Binding SkuCode}" Width="120" FontWeight="Bold"/>
+                                    <DataGridTextColumn Header="Tên sản phẩm" Binding="{Binding ProductName}" Width="2*"/>
+                                    <DataGridTextColumn Header="Mã lô" Binding="{Binding BatchNo}" Width="130" FontWeight="SemiBold"/>
+                                    <DataGridTextColumn Header="Số lượng" Binding="{Binding Qty, StringFormat='{}{0:0.##}'}" Width="100" FontWeight="Bold"/>
+                                    <DataGridTextColumn Header="Hạn sử dụng" Binding="{Binding ExpiryDate, Converter={StaticResource WorkspaceDate}}" Width="140"/>
+                                    <DataGridTextColumn Header="Ngày nhận" Binding="{Binding ReceivedAt, Converter={StaticResource WorkspaceDate}}" Width="150"/>
+                                </DataGrid.Columns>
+                            </DataGrid>
+                            <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Margin="0,36,0,0" IsHitTestVisible="False">
+                                <StackPanel.Style>
+                                    <Style TargetType="StackPanel">
+                                        <Setter Property="Visibility" Value="Collapsed"/>
+                                        <Style.Triggers>
+                                            <MultiDataTrigger>
+                                                <MultiDataTrigger.Conditions>
+                                                    <Condition Binding="{Binding Batches.Count}" Value="0"/>
+                                                    <Condition Binding="{Binding IsLoading}" Value="False"/>
+                                                </MultiDataTrigger.Conditions>
+                                                <Setter Property="Visibility" Value="Visible"/>
+                                            </MultiDataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </StackPanel.Style>
+                                <Border Width="38" Height="38" CornerRadius="19" Background="#F1F5F9" Margin="0,0,0,6" HorizontalAlignment="Center">
+                                    <ui:SymbolIcon Symbol="Box24" FontSize="18" Foreground="#94A3B8" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                </Border>
+                                <TextBlock Text="Không có lô hàng phù hợp" FontSize="12.5" FontWeight="SemiBold" Foreground="#475569" HorizontalAlignment="Center"/>
+                                <TextBlock Text="Thử bỏ lọc ngày hết hạn hoặc chuyển sang Tất cả SKU." FontSize="11.5" Foreground="#94A3B8" Margin="0,2,0,0" HorizontalAlignment="Center"/>
+                            </StackPanel>
+                        </Grid>
+                    </StackPanel>
+                </Border>
+
+                <!-- 3. STOCK TRANSACTIONS HISTORY TABLE -->
+                <Border Style="{StaticResource WorkspaceCard}">
+                    <StackPanel>
+                        <DockPanel Margin="0,0,0,10">
+                            <Border DockPanel.Dock="Right" Background="#F1F5F9" CornerRadius="8" Padding="10,4" VerticalAlignment="Center">
+                                <TextBlock Text="{Binding TransactionCount, StringFormat='{}{0:N0} giao dịch'}" FontSize="12" FontWeight="Bold" Foreground="#475569"/>
+                            </Border>
+                            <StackPanel>
+                                <TextBlock Text="Lịch sử biến động tồn kho" Style="{StaticResource WorkspaceHeading}"/>
+                                <TextBlock Text="Nhật ký nhập kho, bán hàng, xuất hủy và điều chỉnh kiểm kê." Style="{StaticResource WorkspaceSubheading}" Margin="0"/>
+                            </StackPanel>
+                        </DockPanel>
+
+                        <Grid>
+                            <DataGrid ItemsSource="{Binding Transactions}" Style="{StaticResource WorkspaceTable}" MinHeight="210" MaxHeight="360">
+                                <DataGrid.Columns>
+                                    <DataGridTextColumn Header="Ngày giờ" Binding="{Binding CreatedAt, Converter={StaticResource WorkspaceDate}}" Width="150"/>
+                                    <DataGridTextColumn Header="Mã SKU" Binding="{Binding SkuCode}" Width="120" FontWeight="Bold"/>
+                                    <DataGridTemplateColumn Header="Loại biến động" Width="135">
+                                        <DataGridTemplateColumn.CellTemplate>
+                                            <DataTemplate>
+                                                <Border CornerRadius="6" Padding="8,3" HorizontalAlignment="Left">
+                                                    <Border.Style>
+                                                        <Style TargetType="Border">
+                                                            <Setter Property="Background" Value="#F1F5F9"/>
+                                                            <Style.Triggers>
+                                                                <DataTrigger Binding="{Binding Type}" Value="StockIn">
+                                                                    <Setter Property="Background" Value="#ECFDF5"/>
+                                                                </DataTrigger>
+                                                                <DataTrigger Binding="{Binding Type}" Value="SaleOut">
+                                                                    <Setter Property="Background" Value="#EFF6FF"/>
+                                                                </DataTrigger>
+                                                                <DataTrigger Binding="{Binding Type}" Value="Dispose">
+                                                                    <Setter Property="Background" Value="#FEF2F2"/>
+                                                                </DataTrigger>
+                                                                <DataTrigger Binding="{Binding Type}" Value="Adjust">
+                                                                    <Setter Property="Background" Value="#FFFBEB"/>
+                                                                </DataTrigger>
+                                                            </Style.Triggers>
+                                                        </Style>
+                                                    </Border.Style>
+                                                    <TextBlock FontSize="11.5" FontWeight="Bold">
+                                                        <TextBlock.Style>
+                                                            <Style TargetType="TextBlock">
+                                                                <Setter Property="Text" Value="{Binding Type}"/>
+                                                                <Setter Property="Foreground" Value="#334155"/>
+                                                                <Style.Triggers>
+                                                                    <DataTrigger Binding="{Binding Type}" Value="StockIn">
+                                                                        <Setter Property="Text" Value="Nhập kho"/>
+                                                                        <Setter Property="Foreground" Value="#059669"/>
+                                                                    </DataTrigger>
+                                                                    <DataTrigger Binding="{Binding Type}" Value="SaleOut">
+                                                                        <Setter Property="Text" Value="Bán hàng"/>
+                                                                        <Setter Property="Foreground" Value="#2563EB"/>
+                                                                    </DataTrigger>
+                                                                    <DataTrigger Binding="{Binding Type}" Value="Dispose">
+                                                                        <Setter Property="Text" Value="Xuất hủy"/>
+                                                                        <Setter Property="Foreground" Value="#DC2626"/>
+                                                                    </DataTrigger>
+                                                                    <DataTrigger Binding="{Binding Type}" Value="Adjust">
+                                                                        <Setter Property="Text" Value="Điều chỉnh"/>
+                                                                        <Setter Property="Foreground" Value="#D97706"/>
+                                                                    </DataTrigger>
+                                                                </Style.Triggers>
+                                                            </Style>
+                                                        </TextBlock.Style>
+                                                    </TextBlock>
+                                                </Border>
+                                            </DataTemplate>
+                                        </DataGridTemplateColumn.CellTemplate>
+                                    </DataGridTemplateColumn>
+                                    <DataGridTextColumn Header="Biến động" Binding="{Binding Qty, StringFormat='{}{0:0.##}'}" Width="100" FontWeight="Bold"/>
+                                    <DataGridTextColumn Header="Đơn hàng" Binding="{Binding OrderId}" Width="*"/>
+                                    <DataGridTextColumn Header="Phiếu nhập" Binding="{Binding StockInVoucherId}" Width="*"/>
+                                    <DataGridTextColumn Header="Ghi chú" Binding="{Binding Note}" Width="1.5*"/>
+                                </DataGrid.Columns>
+                            </DataGrid>
+                            <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Margin="0,36,0,0" IsHitTestVisible="False">
+                                <StackPanel.Style>
+                                    <Style TargetType="StackPanel">
+                                        <Setter Property="Visibility" Value="Collapsed"/>
+                                        <Style.Triggers>
+                                            <MultiDataTrigger>
+                                                <MultiDataTrigger.Conditions>
+                                                    <Condition Binding="{Binding Transactions.Count}" Value="0"/>
+                                                    <Condition Binding="{Binding IsLoading}" Value="False"/>
+                                                </MultiDataTrigger.Conditions>
+                                                <Setter Property="Visibility" Value="Visible"/>
+                                            </MultiDataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </StackPanel.Style>
+                                <Border Width="38" Height="38" CornerRadius="19" Background="#F1F5F9" Margin="0,0,0,6" HorizontalAlignment="Center">
+                                    <ui:SymbolIcon Symbol="History24" FontSize="18" Foreground="#94A3B8" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                </Border>
+                                <TextBlock Text="Chưa có lịch sử biến động phù hợp" FontSize="12.5" FontWeight="SemiBold" Foreground="#475569" HorizontalAlignment="Center"/>
+                                <TextBlock Text="Thử chọn Mọi giao dịch hoặc Tất cả SKU để xem đầy đủ." FontSize="11.5" Foreground="#94A3B8" Margin="0,2,0,0" HorizontalAlignment="Center"/>
+                            </StackPanel>
+                        </Grid>
+                    </StackPanel>
+                </Border>
+            </StackPanel>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

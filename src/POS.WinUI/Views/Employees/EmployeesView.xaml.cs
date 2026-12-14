@@ -42,7 +42,7 @@ public partial class EmployeesView : UserControl
         DetailColumn.Width = stacked ? new GridLength(0) : new GridLength(1, GridUnitType.Star);
         Grid.SetRow(DetailCard, stacked ? 1 : 0);
         Grid.SetColumn(DetailCard, stacked ? 0 : 1);
-        Body.Height = stacked ? double.NaN : Math.Max(580, ActualHeight - Header.ActualHeight - 64);
+        Body.Height = stacked ? double.NaN : Math.Max(480, ActualHeight - Header.ActualHeight - ModuleTabs.ActualHeight - 64);
         ListCard.Height = stacked ? 440 : double.NaN;
         DetailCard.Height = stacked ? 680 : double.NaN;
         ListCard.Margin = stacked ? new Thickness(0, 0, 0, 16) : new Thickness(0, 0, 16, 0);

@@ -89,6 +89,7 @@ public sealed partial class CustomersViewModel
                 var activeCount = Customers.Count(c => c.IsActive);
                 ActiveCustomersRate = Customers.Count > 0 ? $"{Math.Round((double)activeCount / Customers.Count * 100, 1)}%" : "100%";
                 NewCustomersThisMonth = Customers.Count(c => c.CreatedAt >= new DateTimeOffset(DateTime.UtcNow.Year, DateTime.UtcNow.Month, 1, 0, 0, 0, TimeSpan.Zero));
+                SyncHistoryCustomerOptions();
             }
             else
             {

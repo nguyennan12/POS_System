@@ -44,7 +44,7 @@ public class AuthorizationBehaviorTests
         var handlerCalled = false;
 
         var result = await behavior.Handle(
-            new AuthorizedRequest("stores:update"),
+            new AuthorizedRequest("config:manage_store"),
             () =>
             {
                 handlerCalled = true;
@@ -64,10 +64,10 @@ public class AuthorizationBehaviorTests
         cache.GetAsync<string[]>($"perm:{employee.Id}", Arg.Any<CancellationToken>())
             .Returns((string[]?)null);
         permissions.GetPermissionCodesAsync(employee.RoleId, Arg.Any<CancellationToken>())
-            .Returns(["stores:update"]);
+            .Returns(["config:manage_store"]);
 
         var result = await behavior.Handle(
-            new AuthorizedRequest("stores:update"),
+            new AuthorizedRequest("config:manage_store"),
             () => Task.FromResult(Result<string>.Success("ok")),
             default);
 
@@ -75,7 +75,7 @@ public class AuthorizationBehaviorTests
         await permissions.Received(1).GetPermissionCodesAsync(employee.RoleId, Arg.Any<CancellationToken>());
         await cache.Received(1).SetAsync(
             $"perm:{employee.Id}",
-            Arg.Is<string[]>(codes => codes.Length == 1 && codes[0] == "stores:update"),
+            Arg.Is<string[]>(codes => codes.Length == 1 && codes[0] == "config:manage_store"),
             TimeSpan.FromMinutes(5),
             Arg.Any<CancellationToken>());
     }
@@ -86,7 +86,7 @@ public class AuthorizationBehaviorTests
         currentUser.IsAuthenticated.Returns(false);
 
         var result = await behavior.Handle(
-            new AuthorizedRequest("stores:update"),
+            new AuthorizedRequest("config:manage_store"),
             () => Task.FromResult(Result<string>.Success("ok")),
             default);
 

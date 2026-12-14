@@ -7,5 +7,5 @@ namespace POS.Application.UseCases.Config.Commands.UpdateStoreConfig;
 public record UpdateStoreConfigCommand(Guid? StoreId, Dictionary<string, string> Configs)
     : ICommand<StoreConfigResponse>, IRequirePermission
 {
-    public string RequiredPermission => "stores:update";
+    public string RequiredPermission => "config:manage_store";
 }

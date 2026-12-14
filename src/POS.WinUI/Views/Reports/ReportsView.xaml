@@ -1,38 +1,29 @@
-<UserControl x:Class="POS.WinUI.Views.Reports.ReportsView"
-             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+<UserControl xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:operations="clr-namespace:POS.WinUI.Views.Shared"
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
              xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
-             mc:Ignorable="d" 
-             d:DesignHeight="850" d:DesignWidth="1200">
+             x:Class="POS.WinUI.Views.Reports.ReportsView"
+             mc:Ignorable="d" d:DesignHeight="950" d:DesignWidth="1280">
 
     <UserControl.Resources>
         <BooleanToVisibilityConverter x:Key="BoolToVis"/>
     </UserControl.Resources>
 
     <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-        <Grid Margin="28,16,28,24">
+        <Grid Margin="28,16,28,28">
             <Grid.RowDefinitions>
-                <!-- Row 0: Top Header & Tabs -->
                 <RowDefinition Height="Auto"/>
-                <!-- Row 1: Filter Bar & Export Actions -->
                 <RowDefinition Height="Auto"/>
-                <!-- Row 2: KPI Metrics Summary Cards -->
                 <RowDefinition Height="Auto"/>
-                <!-- Row 3: Data Table Content -->
+                <RowDefinition Height="Auto"/>
                 <RowDefinition Height="*"/>
             </Grid.RowDefinitions>
 
-            <!-- ════════════════════ ROW 0: TOP HEADER & TABS ════════════════════ -->
-            <Grid Grid.Row="0" Margin="0,0,0,16">
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="*"/>
-                    <ColumnDefinition Width="Auto"/>
-                </Grid.ColumnDefinitions>
-
-                <!-- Title & Icon -->
-                <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
+            <!-- ════════════════════ ROW 0: HEADER & TABS ════════════════════ -->
+            <StackPanel Grid.Row="0" Margin="0,0,0,14">
+                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                     <Border Width="42" Height="42" CornerRadius="12" Background="#FFF7ED" BorderBrush="{StaticResource PrimaryBorderBrush}" BorderThickness="1" Margin="0,0,14,0">
                         <ui:SymbolIcon Symbol="DataPie24" FontSize="22" Foreground="{StaticResource PrimaryBrush}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                     </Border>
@@ -42,274 +33,499 @@
                     </StackPanel>
                 </StackPanel>
 
-                <!-- Tab Switcher -->
-                <Border Grid.Column="1" Background="#F1F5F9" CornerRadius="10" Padding="4" VerticalAlignment="Center">
-                    <StackPanel Orientation="Horizontal">
-                        <RadioButton Content="Báo cáo Doanh thu" 
-                                     GroupName="ReportViewTabs"
-                                     IsChecked="{Binding IsRevenueTab, Mode=TwoWay}"
-                                     Padding="16,8" FontSize="13" FontWeight="SemiBold" Cursor="Hand">
-                            <RadioButton.Template>
-                                <ControlTemplate TargetType="RadioButton">
-                                    <Border x:Name="tabBorder" CornerRadius="8" Background="Transparent" Padding="{TemplateBinding Padding}">
-                                        <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                                    </Border>
-                                    <ControlTemplate.Triggers>
-                                        <Trigger Property="IsChecked" Value="True">
-                                            <Setter TargetName="tabBorder" Property="Background" Value="#FFFFFF"/>
-                                            <Setter Property="Foreground" Value="{StaticResource PrimaryBrush}"/>
-                                            <Setter TargetName="tabBorder" Property="Effect">
-                                                <Setter.Value>
-                                                    <DropShadowEffect BlurRadius="6" Color="#000000" Opacity="0.08" ShadowDepth="1"/>
-                                                </Setter.Value>
-                                            </Setter>
-                                        </Trigger>
-                                        <Trigger Property="IsChecked" Value="False">
-                                            <Setter Property="Foreground" Value="{StaticResource TextMutedBrush}"/>
-                                        </Trigger>
-                                    </ControlTemplate.Triggers>
-                                </ControlTemplate>
-                            </RadioButton.Template>
-                        </RadioButton>
+                <operations:SectionTabs DataContext="{Binding Sections}" Margin="0,14,0,0"/>
+            </StackPanel>
 
-                        <RadioButton Content="Báo cáo Tồn kho" 
-                                     GroupName="ReportViewTabs"
-                                     IsChecked="{Binding IsInventoryTab, Mode=TwoWay}"
-                                     Padding="16,8" FontSize="13" FontWeight="SemiBold" Cursor="Hand" Margin="4,0,0,0">
-                            <RadioButton.Template>
-                                <ControlTemplate TargetType="RadioButton">
-                                    <Border x:Name="tabBorder" CornerRadius="8" Background="Transparent" Padding="{TemplateBinding Padding}">
-                                        <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                                    </Border>
-                                    <ControlTemplate.Triggers>
-                                        <Trigger Property="IsChecked" Value="True">
-                                            <Setter TargetName="tabBorder" Property="Background" Value="#FFFFFF"/>
-                                            <Setter Property="Foreground" Value="{StaticResource PrimaryBrush}"/>
-                                            <Setter TargetName="tabBorder" Property="Effect">
-                                                <Setter.Value>
-                                                    <DropShadowEffect BlurRadius="6" Color="#000000" Opacity="0.08" ShadowDepth="1"/>
-                                                </Setter.Value>
-                                            </Setter>
-                                        </Trigger>
-                                        <Trigger Property="IsChecked" Value="False">
-                                            <Setter Property="Foreground" Value="{StaticResource TextMutedBrush}"/>
-                                        </Trigger>
-                                    </ControlTemplate.Triggers>
-                                </ControlTemplate>
-                            </RadioButton.Template>
-                        </RadioButton>
+            <!-- ════════════════════ ROW 1: FILTER BAR ════════════════════ -->
+            <Grid Grid.Row="1" Visibility="{Binding Sections.IsNative, FallbackValue=Visible, Converter={StaticResource BoolToVis}}">
+                <Border Background="{StaticResource CardBackgroundBrush}" BorderBrush="{StaticResource InputBorderBrush}" BorderThickness="1" CornerRadius="14" Padding="16,12" Margin="0,0,0,16">
+                    <StackPanel>
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+
+                            <!-- Left Filters -->
+                            <WrapPanel Grid.Column="0" VerticalAlignment="Center">
+                                <StackPanel Orientation="Horizontal" Visibility="{Binding IsRevenueTab, Converter={StaticResource BoolToVis}}" Margin="0,2,14,2">
+                                    <TextBlock Text="Từ:" VerticalAlignment="Center" Foreground="{StaticResource TextSecondaryBrush}" Margin="0,0,6,0" FontSize="12.5" FontWeight="SemiBold"/>
+                                    <DatePicker SelectedDate="{Binding FromDate, Mode=TwoWay}" Style="{StaticResource WorkspaceDatePicker}" Width="140" Height="36" Margin="0,0,10,0"/>
+
+                                    <TextBlock Text="Đến:" VerticalAlignment="Center" Foreground="{StaticResource TextSecondaryBrush}" Margin="0,0,6,0" FontSize="12.5" FontWeight="SemiBold"/>
+                                    <DatePicker SelectedDate="{Binding ToDate, Mode=TwoWay}" Style="{StaticResource WorkspaceDatePicker}" Width="140" Height="36" Margin="0,0,10,0"/>
+
+                                    <Button Content="Hôm nay" Command="{Binding SetPresetPeriodCommand}" CommandParameter="today" Height="34" Padding="10,0" Margin="0,0,5,0" Style="{StaticResource OutlineButtonStyle}" FontSize="12"/>
+                                    <Button Content="7 ngày" Command="{Binding SetPresetPeriodCommand}" CommandParameter="7days" Height="34" Padding="10,0" Margin="0,0,5,0" Style="{StaticResource OutlineButtonStyle}" FontSize="12"/>
+                                    <Button Content="Tháng này" Command="{Binding SetPresetPeriodCommand}" CommandParameter="thisMonth" Height="34" Padding="10,0" Margin="0,0,5,0" Style="{StaticResource OutlineButtonStyle}" FontSize="12"/>
+                                    <Button Content="30 ngày" Command="{Binding SetPresetPeriodCommand}" CommandParameter="30days" Height="34" Padding="10,0" Style="{StaticResource OutlineButtonStyle}" FontSize="12"/>
+                                </StackPanel>
+
+                                <StackPanel Orientation="Horizontal" Margin="0,2,10,2">
+                                    <ComboBox ItemsSource="{Binding Stores}" SelectedItem="{Binding SelectedStore, Mode=TwoWay}" DisplayMemberPath="DisplayText"
+                                              Visibility="{Binding IsOwner, Converter={StaticResource BoolToVis}}"
+                                              Style="{StaticResource WorkspaceCombo}" Height="36" Width="175" Margin="0,0,10,0"/>
+
+                                    <ComboBox ItemsSource="{Binding ReportEmployees}" SelectedItem="{Binding ReportEmployee, Mode=TwoWay}" DisplayMemberPath="Name"
+                                              Visibility="{Binding IsRevenueTab, Converter={StaticResource BoolToVis}}"
+                                              Style="{StaticResource WorkspaceCombo}" Height="36" Width="210"/>
+
+                                    <ComboBox ItemsSource="{Binding ReportCategories}" SelectedItem="{Binding ReportCategory, Mode=TwoWay}" DisplayMemberPath="Name"
+                                              Visibility="{Binding IsInventoryTab, Converter={StaticResource BoolToVis}}"
+                                              Style="{StaticResource WorkspaceCombo}" Height="36" Width="220"/>
+                                </StackPanel>
+                            </WrapPanel>
+
+                            <!-- Right Actions -->
+                            <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center" Margin="10,0,0,0">
+                                <Button Command="{Binding LoadCurrentReportCommand}" Height="36" Padding="14,0" Margin="0,0,8,0" Style="{StaticResource OutlineButtonStyle}" ToolTip="Áp dụng bộ lọc">
+                                    <StackPanel Orientation="Horizontal">
+                                        <ui:SymbolIcon Symbol="Filter24" FontSize="15" Margin="0,0,6,0" VerticalAlignment="Center"/>
+                                        <TextBlock Text="Xem báo cáo" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                                    </StackPanel>
+                                </Button>
+
+                                <Button Command="{Binding ExportExcelCommand}" Height="36" Padding="16,0" Cursor="Hand" BorderThickness="0" Background="#059669" ToolTip="Xuất dữ liệu báo cáo ra file Excel (.xlsx)">
+                                    <Button.Template>
+                                        <ControlTemplate TargetType="Button">
+                                            <Border Background="{TemplateBinding Background}" CornerRadius="8" Padding="{TemplateBinding Padding}">
+                                                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                                    <ui:SymbolIcon Symbol="ArrowDownload24" FontSize="16" Foreground="White" Margin="0,0,6,0" VerticalAlignment="Center"/>
+                                                    <TextBlock Text="Xuất Excel" FontWeight="Bold" Foreground="White" FontSize="13" VerticalAlignment="Center"/>
+                                                </StackPanel>
+                                            </Border>
+                                        </ControlTemplate>
+                                    </Button.Template>
+                                </Button>
+                            </StackPanel>
+                        </Grid>
+
+                        <TextBlock Text="{Binding FilterOptionsError}" TextWrapping="Wrap" Foreground="{StaticResource DangerTextBrush}" FontSize="12" Margin="0,6,0,0"
+                                   Visibility="{Binding FilterOptionsError, Converter={StaticResource NullOrEmptyToVis}}"/>
                     </StackPanel>
                 </Border>
             </Grid>
 
-            <!-- ════════════════════ ROW 1: FILTER BAR & EXCEL EXPORT ════════════════════ -->
-            <Border Grid.Row="1" Background="{StaticResource CardBackgroundBrush}" 
-                    BorderBrush="{StaticResource InputBorderBrush}" BorderThickness="1" 
-                    CornerRadius="14" Padding="16,12" Margin="0,0,0,20">
-                <Grid>
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="*"/>
-                        <ColumnDefinition Width="Auto"/>
-                    </Grid.ColumnDefinitions>
+            <!-- ════════════════════ ROW 2: KPI SUMMARY CARDS ════════════════════ -->
+            <Grid Grid.Row="2" Visibility="{Binding Sections.IsNative, FallbackValue=Visible, Converter={StaticResource BoolToVis}}">
+                <Grid Margin="0,0,0,16">
+                    <!-- REVENUE KPI CARDS -->
+                    <Grid Visibility="{Binding IsRevenueTab, Converter={StaticResource BoolToVis}}">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="12"/>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="12"/>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="12"/>
+                            <ColumnDefinition Width="*"/>
+                        </Grid.ColumnDefinitions>
 
-                    <!-- Left: Date Filters & Presets -->
-                    <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
-                        <!-- Date range picker (Revenue Tab only) -->
-                        <StackPanel Orientation="Horizontal" Visibility="{Binding IsRevenueTab, Converter={StaticResource BoolToVis}}" Margin="0,0,16,0">
-                            <TextBlock Text="Từ:" VerticalAlignment="Center" Foreground="{StaticResource TextSecondaryBrush}" Margin="0,0,6,0" FontSize="12.5"/>
-                            <DatePicker SelectedDate="{Binding FromDate, Mode=TwoWay}" Width="130" Height="34" Margin="0,0,12,0"/>
+                        <Border Grid.Column="0" Background="{StaticResource CardBackgroundBrush}" BorderBrush="{StaticResource InputBorderBrush}" BorderThickness="1" CornerRadius="12" Padding="16,14">
+                            <DockPanel>
+                                <Border DockPanel.Dock="Right" Width="38" Height="38" CornerRadius="10" Background="#EFF6FF" VerticalAlignment="Center">
+                                    <ui:SymbolIcon Symbol="Money24" FontSize="18" Foreground="#2563EB" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                </Border>
+                                <StackPanel>
+                                    <TextBlock Text="Tổng doanh thu" FontSize="12" Foreground="{StaticResource TextMutedBrush}"/>
+                                    <TextBlock Text="{Binding TotalRevenueFormatted}" FontSize="18" FontWeight="Bold" Foreground="{StaticResource TextPrimaryBrush}" Margin="0,4,0,0"/>
+                                </StackPanel>
+                            </DockPanel>
+                        </Border>
 
-                            <TextBlock Text="Đến:" VerticalAlignment="Center" Foreground="{StaticResource TextSecondaryBrush}" Margin="0,0,6,0" FontSize="12.5"/>
-                            <DatePicker SelectedDate="{Binding ToDate, Mode=TwoWay}" Width="130" Height="34" Margin="0,0,12,0"/>
+                        <Border Grid.Column="2" Background="{StaticResource CardBackgroundBrush}" BorderBrush="{StaticResource InputBorderBrush}" BorderThickness="1" CornerRadius="12" Padding="16,14">
+                            <DockPanel>
+                                <Border DockPanel.Dock="Right" Width="38" Height="38" CornerRadius="10" Background="#FEF2F2" VerticalAlignment="Center">
+                                    <ui:SymbolIcon Symbol="Tag24" FontSize="18" Foreground="#DC2626" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                </Border>
+                                <StackPanel>
+                                    <TextBlock Text="Tổng chiết khấu" FontSize="12" Foreground="{StaticResource TextMutedBrush}"/>
+                                    <TextBlock Text="{Binding TotalDiscountFormatted}" FontSize="18" FontWeight="Bold" Foreground="#DC2626" Margin="0,4,0,0"/>
+                                </StackPanel>
+                            </DockPanel>
+                        </Border>
 
-                            <!-- Presets -->
-                            <Button Content="Hôm nay" Command="{Binding SetPresetPeriodCommand}" CommandParameter="today" Height="32" Padding="8,0" Margin="0,0,6,0" Style="{StaticResource OutlineButtonStyle}" FontSize="12"/>
-                            <Button Content="7 ngày" Command="{Binding SetPresetPeriodCommand}" CommandParameter="7days" Height="32" Padding="8,0" Margin="0,0,6,0" Style="{StaticResource OutlineButtonStyle}" FontSize="12"/>
-                            <Button Content="Tháng này" Command="{Binding SetPresetPeriodCommand}" CommandParameter="thisMonth" Height="32" Padding="8,0" Margin="0,0,6,0" Style="{StaticResource OutlineButtonStyle}" FontSize="12"/>
-                            <Button Content="30 ngày" Command="{Binding SetPresetPeriodCommand}" CommandParameter="30days" Height="32" Padding="8,0" Style="{StaticResource OutlineButtonStyle}" FontSize="12"/>
-                        </StackPanel>
+                        <Border Grid.Column="4" Background="{StaticResource CardBackgroundBrush}" BorderBrush="{StaticResource InputBorderBrush}" BorderThickness="1" CornerRadius="12" Padding="16,14">
+                            <DockPanel>
+                                <Border DockPanel.Dock="Right" Width="38" Height="38" CornerRadius="10" Background="#F1F5F9" VerticalAlignment="Center">
+                                    <ui:SymbolIcon Symbol="Receipt24" FontSize="18" Foreground="#475569" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                </Border>
+                                <StackPanel>
+                                    <TextBlock Text="Thuế GTGT (VAT)" FontSize="12" Foreground="{StaticResource TextMutedBrush}"/>
+                                    <TextBlock Text="{Binding TotalTaxFormatted}" FontSize="18" FontWeight="Bold" Foreground="{StaticResource TextSecondaryBrush}" Margin="0,4,0,0"/>
+                                </StackPanel>
+                            </DockPanel>
+                        </Border>
 
-                        <!-- Store Selector for Owner -->
-                        <ComboBox ItemsSource="{Binding Stores}"
-                                  SelectedItem="{Binding SelectedStore, Mode=TwoWay}"
-                                  DisplayMemberPath="DisplayText"
-                                  Visibility="{Binding IsOwner, Converter={StaticResource BoolToVis}}"
-                                  Height="34" Width="170" Margin="10,0,0,0"
-                                  VerticalContentAlignment="Center"/>
-                    </StackPanel>
+                        <Border Grid.Column="6" Background="#FFFBF7" BorderBrush="{StaticResource PrimaryBorderBrush}" BorderThickness="1" CornerRadius="12" Padding="16,14">
+                            <DockPanel>
+                                <Border DockPanel.Dock="Right" Width="38" Height="38" CornerRadius="10" Background="#FFF7ED" VerticalAlignment="Center">
+                                    <ui:SymbolIcon Symbol="DataTrending24" FontSize="18" Foreground="{StaticResource PrimaryBrush}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                </Border>
+                                <StackPanel>
+                                    <TextBlock Text="Doanh thu thực thu" FontSize="12" Foreground="{StaticResource PrimaryBrush}" FontWeight="SemiBold"/>
+                                    <TextBlock Text="{Binding NetRevenueFormatted}" FontSize="18" FontWeight="Bold" Foreground="{StaticResource PrimaryBrush}" Margin="0,4,0,0"/>
+                                    <TextBlock Text="{Binding TotalOrders, StringFormat='{}{0:N0} đơn hoàn tất'}" FontSize="11" Foreground="#94A3B8" Margin="0,2,0,0"/>
+                                </StackPanel>
+                            </DockPanel>
+                        </Border>
+                    </Grid>
 
-                    <!-- Right: Apply & Export Buttons -->
-                    <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
-                        <Button Command="{Binding LoadCurrentReportCommand}" 
-                                Height="36" Padding="14,0" Margin="0,0,10,0"
-                                Style="{StaticResource OutlineButtonStyle}"
-                                ToolTip="Áp dụng bộ lọc">
-                            <StackPanel Orientation="Horizontal">
-                                <ui:SymbolIcon Symbol="Filter24" FontSize="15" Margin="0,0,6,0" VerticalAlignment="Center"/>
-                                <TextBlock Text="Xem báo cáo" FontWeight="SemiBold" VerticalAlignment="Center"/>
-                            </StackPanel>
-                        </Button>
+                    <!-- INVENTORY KPI CARDS -->
+                    <Grid Visibility="{Binding IsInventoryTab, Converter={StaticResource BoolToVis}}">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="12"/>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="12"/>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="12"/>
+                            <ColumnDefinition Width="*"/>
+                        </Grid.ColumnDefinitions>
 
-                        <!-- Export Excel Button -->
-                        <Button Command="{Binding ExportExcelCommand}" 
-                                Height="36" Padding="16,0" 
-                                Cursor="Hand" BorderThickness="0" Background="#059669"
-                                ToolTip="Xuất dữ liệu báo cáo ra file Excel (.xlsx)">
-                            <Button.Template>
-                                <ControlTemplate TargetType="Button">
-                                    <Border Background="{TemplateBinding Background}" CornerRadius="8" Padding="{TemplateBinding Padding}">
-                                        <Border.Effect>
-                                            <DropShadowEffect BlurRadius="8" Color="#059669" Opacity="0.25" ShadowDepth="2" Direction="270"/>
-                                        </Border.Effect>
-                                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                                            <ui:SymbolIcon Symbol="ArrowDownload24" FontSize="16" Foreground="White" Margin="0,0,6,0" VerticalAlignment="Center"/>
-                                            <TextBlock Text="Xuất Excel" FontWeight="Bold" Foreground="White" FontSize="13" VerticalAlignment="Center"/>
-                                        </StackPanel>
-                                    </Border>
-                                </ControlTemplate>
-                            </Button.Template>
-                        </Button>
-                    </StackPanel>
+                        <Border Grid.Column="0" Background="{StaticResource CardBackgroundBrush}" BorderBrush="{StaticResource InputBorderBrush}" BorderThickness="1" CornerRadius="12" Padding="16,14">
+                            <DockPanel>
+                                <Border DockPanel.Dock="Right" Width="38" Height="38" CornerRadius="10" Background="#EFF6FF" VerticalAlignment="Center">
+                                    <ui:SymbolIcon Symbol="Box24" FontSize="18" Foreground="#2563EB" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                </Border>
+                                <StackPanel>
+                                    <TextBlock Text="Tổng mặt hàng (SKU)" FontSize="12" Foreground="{StaticResource TextMutedBrush}"/>
+                                    <TextBlock Text="{Binding TotalSkus}" FontSize="18" FontWeight="Bold" Foreground="{StaticResource TextPrimaryBrush}" Margin="0,4,0,0"/>
+                                </StackPanel>
+                            </DockPanel>
+                        </Border>
+
+                        <Border Grid.Column="2" Background="#FFFBF7" BorderBrush="{StaticResource PrimaryBorderBrush}" BorderThickness="1" CornerRadius="12" Padding="16,14">
+                            <DockPanel>
+                                <Border DockPanel.Dock="Right" Width="38" Height="38" CornerRadius="10" Background="#FFF7ED" VerticalAlignment="Center">
+                                    <ui:SymbolIcon Symbol="Money24" FontSize="18" Foreground="{StaticResource PrimaryBrush}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                </Border>
+                                <StackPanel>
+                                    <TextBlock Text="Tổng giá trị tồn kho" FontSize="12" Foreground="{StaticResource PrimaryBrush}" FontWeight="SemiBold"/>
+                                    <TextBlock Text="{Binding TotalStockValueFormatted}" FontSize="18" FontWeight="Bold" Foreground="{StaticResource PrimaryBrush}" Margin="0,4,0,0"/>
+                                </StackPanel>
+                            </DockPanel>
+                        </Border>
+
+                        <Border Grid.Column="4" Background="{StaticResource CardBackgroundBrush}" BorderBrush="{StaticResource InputBorderBrush}" BorderThickness="1" CornerRadius="12" Padding="16,14">
+                            <DockPanel>
+                                <Border DockPanel.Dock="Right" Width="38" Height="38" CornerRadius="10" Background="#FEF2F2" VerticalAlignment="Center">
+                                    <ui:SymbolIcon Symbol="DismissCircle24" FontSize="18" Foreground="#DC2626" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                </Border>
+                                <StackPanel>
+                                    <TextBlock Text="Hết hàng (Hết tồn)" FontSize="12" Foreground="{StaticResource TextMutedBrush}"/>
+                                    <TextBlock Text="{Binding OutOfStockCount}" FontSize="18" FontWeight="Bold" Foreground="#DC2626" Margin="0,4,0,0"/>
+                                </StackPanel>
+                            </DockPanel>
+                        </Border>
+
+                        <Border Grid.Column="6" Background="{StaticResource CardBackgroundBrush}" BorderBrush="{StaticResource InputBorderBrush}" BorderThickness="1" CornerRadius="12" Padding="16,14">
+                            <DockPanel>
+                                <Border DockPanel.Dock="Right" Width="38" Height="38" CornerRadius="10" Background="#FFFBEB" VerticalAlignment="Center">
+                                    <ui:SymbolIcon Symbol="Warning24" FontSize="18" Foreground="#D97706" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                </Border>
+                                <StackPanel>
+                                    <TextBlock Text="Sắp hết hàng" FontSize="12" Foreground="{StaticResource TextMutedBrush}"/>
+                                    <TextBlock Text="{Binding LowStockCount}" FontSize="18" FontWeight="Bold" Foreground="#D97706" Margin="0,4,0,0"/>
+                                </StackPanel>
+                            </DockPanel>
+                        </Border>
+                    </Grid>
                 </Grid>
-            </Border>
+            </Grid>
 
-            <!-- ════════════════════ ROW 2: KPI SUMMARY METRICS ════════════════════ -->
-            <Grid Grid.Row="2" Margin="0,0,0,20">
-                <!-- REVENUE TAB KPI CARDS -->
-                <Grid Visibility="{Binding IsRevenueTab, Converter={StaticResource BoolToVis}}">
+            <!-- ════════════════════ ROW 3: CHARTS & ANALYTICS INSIGHTS ════════════════════ -->
+            <Grid Grid.Row="3" Visibility="{Binding Sections.IsNative, FallbackValue=Visible, Converter={StaticResource BoolToVis}}">
+                <!-- REVENUE CHARTS ROW -->
+                <Grid Visibility="{Binding IsRevenueTab, Converter={StaticResource BoolToVis}}" Margin="0,0,0,16">
                     <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="1.65*"/>
                         <ColumnDefinition Width="14"/>
-                        <ColumnDefinition Width="*"/>
-                        <ColumnDefinition Width="14"/>
-                        <ColumnDefinition Width="*"/>
-                        <ColumnDefinition Width="14"/>
-                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="1*"/>
                     </Grid.ColumnDefinitions>
 
-                    <Border Grid.Column="0" Background="{StaticResource CardBackgroundBrush}" BorderBrush="{StaticResource InputBorderBrush}" BorderThickness="1" CornerRadius="12" Padding="16,14">
-                        <StackPanel>
-                            <TextBlock Text="Tổng doanh thu" FontSize="12" Foreground="{StaticResource TextMutedBrush}"/>
-                            <TextBlock Text="{Binding TotalRevenueFormatted}" FontSize="18" FontWeight="Bold" Foreground="{StaticResource TextPrimaryBrush}" Margin="0,6,0,0"/>
-                        </StackPanel>
+                    <!-- Left: Daily Revenue Bar Chart -->
+                    <Border Grid.Column="0" Background="{StaticResource CardBackgroundBrush}" BorderBrush="{StaticResource InputBorderBrush}" BorderThickness="1" CornerRadius="14" Padding="18,16">
+                        <Grid>
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="*"/>
+                            </Grid.RowDefinitions>
+
+                            <DockPanel Grid.Row="0" Margin="0,0,0,12">
+                                <Border DockPanel.Dock="Right" Background="#FFF7ED" BorderBrush="#FED7AA" BorderThickness="1" CornerRadius="8" Padding="10,4" VerticalAlignment="Center">
+                                    <TextBlock Text="{Binding PeakDayAmountFormatted, StringFormat='Đỉnh: {0}'}" FontSize="11.5" FontWeight="Bold" Foreground="#C2410C"/>
+                                </Border>
+                                <StackPanel>
+                                    <TextBlock Text="Biểu đồ doanh thu thực thu theo ngày" FontSize="15" FontWeight="Bold" Foreground="{StaticResource TextPrimaryBrush}"/>
+                                    <TextBlock Text="Di chuột vào từng cột để xem tổng thu, giảm giá, VAT và số đơn hoàn tất" FontSize="12" Foreground="{StaticResource TextMutedBrush}" Margin="0,2,0,0"/>
+                                </StackPanel>
+                            </DockPanel>
+
+                            <Border Grid.Row="1" Background="#FAFBFD" BorderBrush="#F1F5F9" BorderThickness="1" CornerRadius="12" Padding="12,14,12,8" MinHeight="215">
+                                <Grid>
+                                    <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled"
+                                                  Visibility="{Binding HasRevenueChartBars, Converter={StaticResource BoolToVis}}">
+                                        <ItemsControl ItemsSource="{Binding RevenueChartBars}" VerticalAlignment="Bottom">
+                                            <ItemsControl.ItemsPanel>
+                                                <ItemsPanelTemplate>
+                                                    <StackPanel Orientation="Horizontal"/>
+                                                </ItemsPanelTemplate>
+                                            </ItemsControl.ItemsPanel>
+                                            <ItemsControl.ItemTemplate>
+                                                <DataTemplate>
+                                                    <Grid Width="48" Margin="3,0" VerticalAlignment="Bottom" ToolTip="{Binding TooltipText}" Cursor="Hand">
+                                                        <Grid.RowDefinitions>
+                                                            <RowDefinition Height="Auto"/>
+                                                            <RowDefinition Height="*"/>
+                                                            <RowDefinition Height="Auto"/>
+                                                        </Grid.RowDefinitions>
+
+                                                        <TextBlock Grid.Row="0" Text="{Binding ShortAmount}" FontSize="10" FontWeight="SemiBold" Foreground="#64748B" HorizontalAlignment="Center" Margin="0,0,0,4"/>
+
+                                                        <Border Grid.Row="1" Width="26" Height="{Binding BarHeight}" CornerRadius="6,6,2,2" VerticalAlignment="Bottom" HorizontalAlignment="Center">
+                                                            <Border.Style>
+                                                                <Style TargetType="Border">
+                                                                    <Setter Property="Background">
+                                                                        <Setter.Value>
+                                                                            <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
+                                                                                <GradientStop Color="#FB923C" Offset="0"/>
+                                                                                <GradientStop Color="#ED7A1C" Offset="1"/>
+                                                                            </LinearGradientBrush>
+                                                                        </Setter.Value>
+                                                                    </Setter>
+                                                                    <Style.Triggers>
+                                                                        <DataTrigger Binding="{Binding IsPeak}" Value="True">
+                                                                            <Setter Property="Background">
+                                                                                <Setter.Value>
+                                                                                    <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
+                                                                                        <GradientStop Color="#EA580C" Offset="0"/>
+                                                                                        <GradientStop Color="#C2410C" Offset="1"/>
+                                                                                    </LinearGradientBrush>
+                                                                                </Setter.Value>
+                                                                            </Setter>
+                                                                        </DataTrigger>
+                                                                    </Style.Triggers>
+                                                                </Style>
+                                                            </Border.Style>
+                                                        </Border>
+
+                                                        <TextBlock Grid.Row="2" Text="{Binding DateLabel}" FontSize="10.5" FontWeight="SemiBold" Foreground="#475569" HorizontalAlignment="Center" Margin="0,6,0,0"/>
+                                                    </Grid>
+                                                </DataTemplate>
+                                            </ItemsControl.ItemTemplate>
+                                        </ItemsControl>
+                                    </ScrollViewer>
+
+                                    <TextBlock Text="Chưa có dữ liệu biểu đồ trong kỳ đã chọn" FontSize="12.5" Foreground="#94A3B8" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                               Visibility="{Binding HasNoPeriods, Converter={StaticResource BoolToVis}}"/>
+                                </Grid>
+                            </Border>
+                        </Grid>
                     </Border>
 
-                    <Border Grid.Column="2" Background="{StaticResource CardBackgroundBrush}" BorderBrush="{StaticResource InputBorderBrush}" BorderThickness="1" CornerRadius="12" Padding="16,14">
+                    <!-- Right: Performance Insights & Ratio Breakdown -->
+                    <Border Grid.Column="2" Background="{StaticResource CardBackgroundBrush}" BorderBrush="{StaticResource InputBorderBrush}" BorderThickness="1" CornerRadius="14" Padding="18,16">
                         <StackPanel>
-                            <TextBlock Text="Tổng chiết khấu" FontSize="12" Foreground="{StaticResource TextMutedBrush}"/>
-                            <TextBlock Text="{Binding TotalDiscountFormatted}" FontSize="18" FontWeight="Bold" Foreground="#DC2626" Margin="0,6,0,0"/>
-                        </StackPanel>
-                    </Border>
+                            <TextBlock Text="Phân tích hiệu suất trong kỳ" FontSize="15" FontWeight="Bold" Foreground="{StaticResource TextPrimaryBrush}" Margin="0,0,0,12"/>
 
-                    <Border Grid.Column="4" Background="{StaticResource CardBackgroundBrush}" BorderBrush="{StaticResource InputBorderBrush}" BorderThickness="1" CornerRadius="12" Padding="16,14">
-                        <StackPanel>
-                            <TextBlock Text="Thuế GTGT (VAT)" FontSize="12" Foreground="{StaticResource TextMutedBrush}"/>
-                            <TextBlock Text="{Binding TotalTaxFormatted}" FontSize="18" FontWeight="Bold" Foreground="{StaticResource TextSecondaryBrush}" Margin="0,6,0,0"/>
-                        </StackPanel>
-                    </Border>
+                            <Border Background="#F8FAFC" BorderBrush="#E2E8F0" BorderThickness="1" CornerRadius="10" Padding="12,9" Margin="0,0,0,8">
+                                <DockPanel>
+                                    <TextBlock DockPanel.Dock="Right" Text="{Binding AverageDailyNetFormatted}" FontSize="13.5" FontWeight="Bold" Foreground="#0F172A" VerticalAlignment="Center"/>
+                                    <TextBlock Text="TB thực thu / ngày" FontSize="12" Foreground="#64748B" VerticalAlignment="Center"/>
+                                </DockPanel>
+                            </Border>
 
-                    <Border Grid.Column="6" Background="{StaticResource CardBackgroundBrush}" BorderBrush="{StaticResource PrimaryBorderBrush}" BorderThickness="1" CornerRadius="12" Padding="16,14">
-                        <StackPanel>
-                            <TextBlock Text="Doanh thu thực thu" FontSize="12" Foreground="{StaticResource PrimaryBrush}" FontWeight="SemiBold"/>
-                            <TextBlock Text="{Binding NetRevenueFormatted}" FontSize="18" FontWeight="Bold" Foreground="{StaticResource PrimaryBrush}" Margin="0,6,0,0"/>
+                            <Border Background="#F8FAFC" BorderBrush="#E2E8F0" BorderThickness="1" CornerRadius="10" Padding="12,9" Margin="0,0,0,8">
+                                <DockPanel>
+                                    <TextBlock DockPanel.Dock="Right" Text="{Binding AverageOrderValueFormatted}" FontSize="13.5" FontWeight="Bold" Foreground="#2563EB" VerticalAlignment="Center"/>
+                                    <TextBlock Text="Giá trị đơn TB (AOV)" FontSize="12" Foreground="#64748B" VerticalAlignment="Center"/>
+                                </DockPanel>
+                            </Border>
+
+                            <Border Background="#FFF7ED" BorderBrush="#FED7AA" BorderThickness="1" CornerRadius="10" Padding="12,9" Margin="0,0,0,14">
+                                <StackPanel>
+                                    <DockPanel>
+                                        <TextBlock DockPanel.Dock="Right" Text="{Binding PeakDayAmountFormatted}" FontSize="13.5" FontWeight="Bold" Foreground="#C2410C"/>
+                                        <TextBlock Text="Ngày cao điểm nhất" FontSize="12" FontWeight="SemiBold" Foreground="#9A3412"/>
+                                    </DockPanel>
+                                    <TextBlock Text="{Binding PeakDayTitle}" FontSize="11.5" Foreground="#C2410C" Margin="0,2,0,0"/>
+                                </StackPanel>
+                            </Border>
+
+                            <TextBlock Text="Cơ cấu nguồn thu" FontSize="12.5" FontWeight="Bold" Foreground="#334155" Margin="0,0,0,8"/>
+
+                            <DockPanel Margin="0,0,0,3">
+                                <TextBlock DockPanel.Dock="Right" Text="{Binding NetSharePercent, StringFormat='{}{0:0.#}%'}" FontSize="11.5" FontWeight="Bold" Foreground="#EA580C"/>
+                                <TextBlock Text="Thực thu" FontSize="11.5" Foreground="#475569"/>
+                            </DockPanel>
+                            <ProgressBar Value="{Binding NetSharePercent}" Maximum="100" Height="7" Foreground="#ED7A1C" Background="#F1F5F9" BorderThickness="0" Margin="0,0,0,8"/>
+
+                            <DockPanel Margin="0,0,0,3">
+                                <TextBlock DockPanel.Dock="Right" Text="{Binding TaxSharePercent, StringFormat='{}{0:0.#}%'}" FontSize="11.5" FontWeight="Bold" Foreground="#2563EB"/>
+                                <TextBlock Text="Thuế VAT" FontSize="11.5" Foreground="#475569"/>
+                            </DockPanel>
+                            <ProgressBar Value="{Binding TaxSharePercent}" Maximum="100" Height="7" Foreground="#3B82F6" Background="#F1F5F9" BorderThickness="0" Margin="0,0,0,8"/>
+
+                            <DockPanel Margin="0,0,0,3">
+                                <TextBlock DockPanel.Dock="Right" Text="{Binding DiscountSharePercent, StringFormat='{}{0:0.#}%'}" FontSize="11.5" FontWeight="Bold" Foreground="#DC2626"/>
+                                <TextBlock Text="Chiết khấu" FontSize="11.5" Foreground="#475569"/>
+                            </DockPanel>
+                            <ProgressBar Value="{Binding DiscountSharePercent}" Maximum="100" Height="7" Foreground="#EF4444" Background="#F1F5F9" BorderThickness="0"/>
                         </StackPanel>
                     </Border>
                 </Grid>
 
-                <!-- INVENTORY TAB KPI CARDS -->
-                <Grid Visibility="{Binding IsInventoryTab, Converter={StaticResource BoolToVis}}">
+                <!-- INVENTORY CHARTS ROW -->
+                <Grid Visibility="{Binding IsInventoryTab, Converter={StaticResource BoolToVis}}" Margin="0,0,0,16">
                     <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="1*"/>
                         <ColumnDefinition Width="14"/>
-                        <ColumnDefinition Width="*"/>
-                        <ColumnDefinition Width="14"/>
-                        <ColumnDefinition Width="*"/>
-                        <ColumnDefinition Width="14"/>
-                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="1.35*"/>
                     </Grid.ColumnDefinitions>
 
-                    <Border Grid.Column="0" Background="{StaticResource CardBackgroundBrush}" BorderBrush="{StaticResource InputBorderBrush}" BorderThickness="1" CornerRadius="12" Padding="16,14">
+                    <!-- Left: Stock Health Ratios -->
+                    <Border Grid.Column="0" Background="{StaticResource CardBackgroundBrush}" BorderBrush="{StaticResource InputBorderBrush}" BorderThickness="1" CornerRadius="14" Padding="18,16">
                         <StackPanel>
-                            <TextBlock Text="Tổng mặt hàng (SKU)" FontSize="12" Foreground="{StaticResource TextMutedBrush}"/>
-                            <TextBlock Text="{Binding TotalSkus}" FontSize="18" FontWeight="Bold" Foreground="{StaticResource TextPrimaryBrush}" Margin="0,6,0,0"/>
+                            <TextBlock Text="Cơ cấu sức khỏe kho hàng" FontSize="15" FontWeight="Bold" Foreground="{StaticResource TextPrimaryBrush}"/>
+                            <TextBlock Text="Tỉ lệ mặt hàng còn đủ, sắp hết và hết tồn" FontSize="12" Foreground="{StaticResource TextMutedBrush}" Margin="0,2,0,14"/>
+
+                            <DockPanel Margin="0,0,0,4">
+                                <TextBlock DockPanel.Dock="Right" FontSize="12" FontWeight="Bold" Foreground="#059669">
+                                    <Run Text="{Binding HealthySkuCount}"/><Run Text=" ("/><Run Text="{Binding HealthySharePercent, StringFormat='{}{0:0.#}%'}"/><Run Text=")"/>
+                                </TextBlock>
+                                <TextBlock Text="Đủ tồn kho ổn định" FontSize="12" FontWeight="SemiBold" Foreground="#334155"/>
+                            </DockPanel>
+                            <ProgressBar Value="{Binding HealthySharePercent}" Maximum="100" Height="9" Foreground="#10B981" Background="#F1F5F9" BorderThickness="0" Margin="0,0,0,12"/>
+
+                            <DockPanel Margin="0,0,0,4">
+                                <TextBlock DockPanel.Dock="Right" FontSize="12" FontWeight="Bold" Foreground="#D97706">
+                                    <Run Text="{Binding LowStockCount}"/><Run Text=" ("/><Run Text="{Binding LowStockSharePercent, StringFormat='{}{0:0.#}%'}"/><Run Text=")"/>
+                                </TextBlock>
+                                <TextBlock Text="Sắp hết hàng (cần nhập)" FontSize="12" FontWeight="SemiBold" Foreground="#334155"/>
+                            </DockPanel>
+                            <ProgressBar Value="{Binding LowStockSharePercent}" Maximum="100" Height="9" Foreground="#F59E0B" Background="#F1F5F9" BorderThickness="0" Margin="0,0,0,12"/>
+
+                            <DockPanel Margin="0,0,0,4">
+                                <TextBlock DockPanel.Dock="Right" FontSize="12" FontWeight="Bold" Foreground="#DC2626">
+                                    <Run Text="{Binding OutOfStockCount}"/><Run Text=" ("/><Run Text="{Binding OutOfStockSharePercent, StringFormat='{}{0:0.#}%'}"/><Run Text=")"/>
+                                </TextBlock>
+                                <TextBlock Text="Hết hàng hoàn toàn" FontSize="12" FontWeight="SemiBold" Foreground="#334155"/>
+                            </DockPanel>
+                            <ProgressBar Value="{Binding OutOfStockSharePercent}" Maximum="100" Height="9" Foreground="#EF4444" Background="#F1F5F9" BorderThickness="0"/>
                         </StackPanel>
                     </Border>
 
-                    <Border Grid.Column="2" Background="{StaticResource CardBackgroundBrush}" BorderBrush="{StaticResource PrimaryBorderBrush}" BorderThickness="1" CornerRadius="12" Padding="16,14">
+                    <!-- Right: Top 5 Highest Stock Value SKUs -->
+                    <Border Grid.Column="2" Background="{StaticResource CardBackgroundBrush}" BorderBrush="{StaticResource InputBorderBrush}" BorderThickness="1" CornerRadius="14" Padding="18,16">
                         <StackPanel>
-                            <TextBlock Text="Tổng giá trị tồn kho" FontSize="12" Foreground="{StaticResource PrimaryBrush}" FontWeight="SemiBold"/>
-                            <TextBlock Text="{Binding TotalStockValueFormatted}" FontSize="18" FontWeight="Bold" Foreground="{StaticResource PrimaryBrush}" Margin="0,6,0,0"/>
-                        </StackPanel>
-                    </Border>
+                            <TextBlock Text="Top 5 mặt hàng chiếm giá trị tồn cao nhất" FontSize="15" FontWeight="Bold" Foreground="{StaticResource TextPrimaryBrush}"/>
+                            <TextBlock Text="Tính theo tồn kho × giá vốn bình quân" FontSize="12" Foreground="{StaticResource TextMutedBrush}" Margin="0,2,0,12"/>
 
-                    <Border Grid.Column="4" Background="{StaticResource CardBackgroundBrush}" BorderBrush="{StaticResource InputBorderBrush}" BorderThickness="1" CornerRadius="12" Padding="16,14">
-                        <StackPanel>
-                            <TextBlock Text="Hết hàng (Hết tồn)" FontSize="12" Foreground="{StaticResource TextMutedBrush}"/>
-                            <TextBlock Text="{Binding OutOfStockCount}" FontSize="18" FontWeight="Bold" Foreground="#DC2626" Margin="0,6,0,0"/>
-                        </StackPanel>
-                    </Border>
+                            <ItemsControl ItemsSource="{Binding InventoryValueBars}" Visibility="{Binding HasInventoryValueBars, Converter={StaticResource BoolToVis}}">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <Grid Margin="0,0,0,8">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="26"/>
+                                                <ColumnDefinition Width="*"/>
+                                                <ColumnDefinition Width="Auto"/>
+                                            </Grid.ColumnDefinitions>
 
-                    <Border Grid.Column="6" Background="{StaticResource CardBackgroundBrush}" BorderBrush="{StaticResource InputBorderBrush}" BorderThickness="1" CornerRadius="12" Padding="16,14">
-                        <StackPanel>
-                            <TextBlock Text="Sắp hết hàng" FontSize="12" Foreground="{StaticResource TextMutedBrush}"/>
-                            <TextBlock Text="{Binding LowStockCount}" FontSize="18" FontWeight="Bold" Foreground="#D97706" Margin="0,6,0,0"/>
+                                            <Border Grid.Column="0" Width="22" Height="22" CornerRadius="6" Background="#FFF7ED" VerticalAlignment="Center">
+                                                <TextBlock Text="{Binding Rank, StringFormat='#{0}'}" FontSize="11" FontWeight="Bold" Foreground="#EA580C" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                            </Border>
+
+                                            <StackPanel Grid.Column="1" Margin="8,0,10,0" VerticalAlignment="Center">
+                                                <TextBlock Text="{Binding ProductName}" FontSize="12" FontWeight="SemiBold" Foreground="#0F172A" TextTrimming="CharacterEllipsis"/>
+                                                <StackPanel Orientation="Horizontal" Margin="0,3,0,0">
+                                                    <Border Height="6" Width="{Binding BarWidth}" CornerRadius="3" Background="#ED7A1C" VerticalAlignment="Center"/>
+                                                    <TextBlock Text="{Binding DetailLabel}" FontSize="10.5" Foreground="#64748B" Margin="8,0,0,0" VerticalAlignment="Center"/>
+                                                </StackPanel>
+                                            </StackPanel>
+
+                                            <TextBlock Grid.Column="2" Text="{Binding StockValueFormatted}" FontSize="12.5" FontWeight="Bold" Foreground="#0F172A" VerticalAlignment="Center"/>
+                                        </Grid>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+
+                            <TextBlock Text="Chưa có dữ liệu xếp hạng tồn kho." FontSize="12" Foreground="#94A3B8" HorizontalAlignment="Center" Margin="0,24,0,12"
+                                       Visibility="{Binding HasNoInventoryItems, Converter={StaticResource BoolToVis}}"/>
                         </StackPanel>
                     </Border>
                 </Grid>
             </Grid>
 
-            <!-- ════════════════════ ROW 3: DATA GRID CONTENT ════════════════════ -->
-            <Border Grid.Row="3" Background="{StaticResource CardBackgroundBrush}" 
-                    BorderBrush="{StaticResource InputBorderBrush}" BorderThickness="1" 
-                    CornerRadius="16" Padding="20">
-                <Grid>
-                    <!-- REVENUE DATA TABLE -->
-                    <DataGrid ItemsSource="{Binding Periods}"
-                              AutoGenerateColumns="False"
-                              IsReadOnly="True"
-                              CanUserAddRows="False"
-                              CanUserDeleteRows="False"
-                              HeadersVisibility="Column"
-                              GridLinesVisibility="Horizontal"
-                              HorizontalGridLinesBrush="#F1F5F9"
-                              Background="Transparent"
-                              BorderThickness="0"
-                              RowHeight="42"
-                              Visibility="{Binding IsRevenueTab, Converter={StaticResource BoolToVis}}">
-                        <DataGrid.Columns>
-                            <DataGridTextColumn Header="Thời gian / Ngày" Binding="{Binding Period}" Width="160" FontWeight="SemiBold"/>
-                            <DataGridTextColumn Header="Tổng doanh thu" Binding="{Binding Revenue, StringFormat='{}{0:N0} đ'}" Width="160"/>
-                            <DataGridTextColumn Header="Chiết khấu" Binding="{Binding Discount, StringFormat='{}{0:N0} đ'}" Width="140"/>
-                            <DataGridTextColumn Header="Thuế VAT" Binding="{Binding Tax, StringFormat='{}{0:N0} đ'}" Width="140"/>
-                            <DataGridTextColumn Header="Doanh thu thực" Binding="{Binding NetRevenue, StringFormat='{}{0:N0} đ'}" Width="170" FontWeight="Bold"/>
-                            <DataGridTextColumn Header="Số đơn hoàn tất" Binding="{Binding OrderCount}" Width="*"/>
-                        </DataGrid.Columns>
-                    </DataGrid>
+            <!-- ════════════════════ ROW 4: DETAIL TABLES ════════════════════ -->
+            <Grid Grid.Row="4" Visibility="{Binding Sections.IsNative, FallbackValue=Visible, Converter={StaticResource BoolToVis}}">
+                <Border Background="{StaticResource CardBackgroundBrush}" BorderBrush="{StaticResource InputBorderBrush}" BorderThickness="1" CornerRadius="16" Padding="18">
+                    <Grid>
+                        <!-- REVENUE DATA TABLE -->
+                        <StackPanel Visibility="{Binding IsRevenueTab, Converter={StaticResource BoolToVis}}">
+                            <TextBlock Text="Bảng kê chi tiết theo ngày" FontSize="14.5" FontWeight="Bold" Foreground="{StaticResource TextPrimaryBrush}" Margin="0,0,0,10"/>
+                            <Grid>
+                                <DataGrid ItemsSource="{Binding Periods}" Style="{StaticResource WorkspaceTable}" MaxHeight="440" MinHeight="220" BorderThickness="1">
+                                    <DataGrid.Columns>
+                                        <DataGridTextColumn Header="Thời gian / Ngày" Binding="{Binding Period}" Width="160" FontWeight="SemiBold"/>
+                                        <DataGridTextColumn Header="Tổng doanh thu" Binding="{Binding Revenue, StringFormat='{}{0:N0} đ'}" Width="160"/>
+                                        <DataGridTextColumn Header="Chiết khấu" Binding="{Binding Discount, StringFormat='{}{0:N0} đ'}" Width="140"/>
+                                        <DataGridTextColumn Header="Thuế VAT" Binding="{Binding Tax, StringFormat='{}{0:N0} đ'}" Width="140"/>
+                                        <DataGridTextColumn Header="Doanh thu thực" Binding="{Binding NetRevenue, StringFormat='{}{0:N0} đ'}" Width="170" FontWeight="Bold"/>
+                                        <DataGridTextColumn Header="Số đơn hoàn tất" Binding="{Binding OrderCount}" Width="*"/>
+                                    </DataGrid.Columns>
+                                </DataGrid>
+                                <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" Margin="0,42,0,0" Visibility="{Binding HasNoPeriods, Converter={StaticResource BoolToVis}}" IsHitTestVisible="False">
+                                    <Border Width="44" Height="44" CornerRadius="22" Background="#F1F5F9" Margin="0,0,0,8" HorizontalAlignment="Center">
+                                        <ui:SymbolIcon Symbol="DataPie24" FontSize="20" Foreground="#94A3B8" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                    </Border>
+                                    <TextBlock Text="Không có dữ liệu doanh thu trong khoảng thời gian này" FontSize="13" FontWeight="SemiBold" Foreground="#475569" HorizontalAlignment="Center"/>
+                                    <TextBlock Text="Thử chọn khoảng ngày khác hoặc chuyển chi nhánh." FontSize="12" Foreground="#94A3B8" Margin="0,2,0,0" HorizontalAlignment="Center"/>
+                                </StackPanel>
+                            </Grid>
+                        </StackPanel>
 
-                    <!-- INVENTORY DATA TABLE -->
-                    <DataGrid ItemsSource="{Binding InventoryItems}"
-                              AutoGenerateColumns="False"
-                              IsReadOnly="True"
-                              CanUserAddRows="False"
-                              CanUserDeleteRows="False"
-                              HeadersVisibility="Column"
-                              GridLinesVisibility="Horizontal"
-                              HorizontalGridLinesBrush="#F1F5F9"
-                              Background="Transparent"
-                              BorderThickness="0"
-                              RowHeight="42"
-                              Visibility="{Binding IsInventoryTab, Converter={StaticResource BoolToVis}}">
-                        <DataGrid.Columns>
-                            <DataGridTextColumn Header="Mã SKU" Binding="{Binding SkuCode}" Width="140" FontWeight="SemiBold"/>
-                            <DataGridTextColumn Header="Tên sản phẩm" Binding="{Binding ProductName}" Width="260"/>
-                            <DataGridTextColumn Header="Danh mục" Binding="{Binding CategoryName}" Width="180"/>
-                            <DataGridTextColumn Header="Số lượng tồn" Binding="{Binding QtyOnHand, StringFormat='{}{0:N0}'}" Width="130"/>
-                            <DataGridTextColumn Header="Giá vốn" Binding="{Binding CostPrice, StringFormat='{}{0:N0} đ'}" Width="140"/>
-                            <DataGridTextColumn Header="Giá trị tồn kho" Binding="{Binding StockValue, StringFormat='{}{0:N0} đ'}" Width="*" FontWeight="Bold"/>
-                        </DataGrid.Columns>
-                    </DataGrid>
-                </Grid>
-            </Border>
+                        <!-- INVENTORY DATA TABLE -->
+                        <StackPanel Visibility="{Binding IsInventoryTab, Converter={StaticResource BoolToVis}}">
+                            <TextBlock Text="Bảng kê chi tiết tồn kho theo SKU" FontSize="14.5" FontWeight="Bold" Foreground="{StaticResource TextPrimaryBrush}" Margin="0,0,0,10"/>
+                            <Grid>
+                                <DataGrid ItemsSource="{Binding InventoryItems}" Style="{StaticResource WorkspaceTable}" MaxHeight="440" MinHeight="220" BorderThickness="1">
+                                    <DataGrid.Columns>
+                                        <DataGridTextColumn Header="Mã SKU" Binding="{Binding SkuCode}" Width="140" FontWeight="SemiBold"/>
+                                        <DataGridTextColumn Header="Tên sản phẩm" Binding="{Binding ProductName}" Width="260"/>
+                                        <DataGridTextColumn Header="Danh mục" Binding="{Binding CategoryName}" Width="180"/>
+                                        <DataGridTextColumn Header="Số lượng tồn" Binding="{Binding QtyOnHand, StringFormat='{}{0:N0}'}" Width="130"/>
+                                        <DataGridTextColumn Header="Giá vốn" Binding="{Binding CostPrice, StringFormat='{}{0:N0} đ'}" Width="140"/>
+                                        <DataGridTextColumn Header="Giá trị tồn kho" Binding="{Binding StockValue, StringFormat='{}{0:N0} đ'}" Width="*" FontWeight="Bold"/>
+                                    </DataGrid.Columns>
+                                </DataGrid>
+                                <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" Margin="0,42,0,0" Visibility="{Binding HasNoInventoryItems, Converter={StaticResource BoolToVis}}" IsHitTestVisible="False">
+                                    <Border Width="44" Height="44" CornerRadius="22" Background="#F1F5F9" Margin="0,0,0,8" HorizontalAlignment="Center">
+                                        <ui:SymbolIcon Symbol="Box24" FontSize="20" Foreground="#94A3B8" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                    </Border>
+                                    <TextBlock Text="Chưa có dữ liệu tồn kho" FontSize="13" FontWeight="SemiBold" Foreground="#475569" HorizontalAlignment="Center"/>
+                                    <TextBlock Text="Chọn chi nhánh hoặc danh mục khác rồi bấm Xem báo cáo." FontSize="12" Foreground="#94A3B8" Margin="0,2,0,0" HorizontalAlignment="Center"/>
+                                </StackPanel>
+                            </Grid>
+                        </StackPanel>
+
+                        <!-- LOADING OVERLAY -->
+                        <Border Background="#CCFFFFFF" CornerRadius="12" Visibility="{Binding IsLoading, Converter={StaticResource BoolToVis}}">
+                            <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
+                                <ui:ProgressRing Width="32" Height="32" IsIndeterminate="True"/>
+                                <TextBlock Text="Đang tải báo cáo..." FontSize="12.5" FontWeight="SemiBold" Foreground="#475569" Margin="0,8,0,0"/>
+                            </StackPanel>
+                        </Border>
+                    </Grid>
+                </Border>
+            </Grid>
+
+            <ContentControl Content="{Binding Sections.ActiveWorkspace}"
+                            Visibility="{Binding Sections.IsWorkspace, Converter={StaticResource BoolToVis}}"
+                            HorizontalContentAlignment="Stretch"
+                            VerticalContentAlignment="Stretch"
+                            Grid.Row="1" Grid.RowSpan="4"
+                            MinHeight="480"/>
         </Grid>
     </ScrollViewer>
 </UserControl>

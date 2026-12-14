@@ -62,6 +62,10 @@ public sealed partial class PromotionsViewModel : ManagementTabViewModelBase
         {
             _isPromotionsTab = false;
             OnPropertyChanged(nameof(IsPromotionsTab));
+            if (Sections?.ActiveWorkspace is Operations.VouchersWorkspaceViewModel vvm)
+            {
+                _ = vvm.InitializeAsync();
+            }
             _ = LoadVouchersAsync();
         }
     }
@@ -84,13 +88,22 @@ public sealed partial class PromotionsViewModel : ManagementTabViewModelBase
         _initialized = true;
 
         await LoadPromotionsAsync();
+        await LoadVouchersAsync();
     }
 
     [RelayCommand]
     private async Task RefreshAsync()
     {
-        if (IsPromotionsTab) await LoadPromotionsAsync();
-        else if (IsVouchersTab) await LoadVouchersAsync();
+        if (Sections?.ActiveWorkspace is { } workspace) { await workspace.InitializeAsync(); return; }
+        if (IsPromotionsTab)
+        {
+            await LoadPromotionsAsync();
+            await LoadVouchersAsync();
+        }
+        else if (IsVouchersTab)
+        {
+            await LoadVouchersAsync();
+        }
     }
 
     [RelayCommand]

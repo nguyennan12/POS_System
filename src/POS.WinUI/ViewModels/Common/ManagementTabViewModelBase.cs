@@ -2,6 +2,7 @@ using System;
 using CommunityToolkit.Mvvm.ComponentModel;
 using Microsoft.Extensions.DependencyInjection;
 using POS.WinUI.Core.Services;
+using POS.WinUI.ViewModels.Operations;
 using Wpf.Ui.Controls;
 
 namespace POS.WinUI.ViewModels.Common;
@@ -9,6 +10,12 @@ namespace POS.WinUI.ViewModels.Common;
 public abstract partial class ManagementTabViewModelBase : ObservableObject, IDisposable
 {
     protected readonly SessionService SessionService = default!;
+    public SectionNavigationViewModel? Sections { get; private set; }
+    public void ConfigureSections(SectionNavigationFactory factory)
+    {
+        if (Sections != null) return;
+        Sections = factory.Create(this); OnPropertyChanged(nameof(Sections));
+    }
 
     public abstract string TabId { get; }
     public abstract string Title { get; }
@@ -68,6 +75,7 @@ public abstract partial class ManagementTabViewModelBase : ObservableObject, IDi
         OnPropertyChanged(nameof(Title));
         OnPropertyChanged(nameof(Subtitle));
         OnLanguageChanged();
+        Sections?.RefreshTitles();
     }
 
     protected virtual void OnLanguageChanged()
@@ -91,6 +99,7 @@ public abstract partial class ManagementTabViewModelBase : ObservableObject, IDi
 
     public virtual void Dispose()
     {
+        Sections?.Dispose();
         if (SessionService != null)
         {
             SessionService.StoreChanged -= OnStoreChangedInternal;

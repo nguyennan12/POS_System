@@ -13,7 +13,7 @@ namespace POS.WinUI.Core.ApiClients;
 /// <summary>
 /// Client gọi REST API cho phân hệ Báo cáo & Dashboard kinh doanh (Reports & Analytics)
 /// </summary>
-public sealed class ReportApiClient : BaseApiClient
+public sealed partial class ReportApiClient : BaseApiClient
 {
     public ReportApiClient(HttpClient http, SessionService session)
         : base(http, session) { }

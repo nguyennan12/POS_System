@@ -75,7 +75,7 @@ public sealed class SymbolValidationTests
                 {
                     app.Resources.MergedDictionaries.Add(new ThemesDictionary { Theme = ApplicationTheme.Light });
                     app.Resources.MergedDictionaries.Add(new ControlsDictionary());
-                    foreach (var file in new[] { "Colors", "Converters", "Styles" })
+                    foreach (var file in new[] { "Colors", "Converters", "Styles", "WorkspaceStyles" })
                     {
                         app.Resources.MergedDictionaries.Add(new ResourceDictionary
                         {
@@ -89,6 +89,9 @@ public sealed class SymbolValidationTests
 
                 var pView = new PromotionsView();
                 Assert.NotNull(pView);
+
+                var productModal = new POS.WinUI.Views.Products.ProductEditModal();
+                Assert.NotNull(productModal);
 
                 var smartView = new StoreLayoutView();
                 Assert.NotNull(smartView);
@@ -133,7 +136,7 @@ public sealed class SymbolValidationTests
                 {
                     app.Resources.MergedDictionaries.Add(new ThemesDictionary { Theme = ApplicationTheme.Light });
                     app.Resources.MergedDictionaries.Add(new ControlsDictionary());
-                    foreach (var file in new[] { "Colors", "Converters", "Styles" })
+                    foreach (var file in new[] { "Colors", "Converters", "Styles", "WorkspaceStyles" })
                     {
                         app.Resources.MergedDictionaries.Add(new ResourceDictionary
                         {

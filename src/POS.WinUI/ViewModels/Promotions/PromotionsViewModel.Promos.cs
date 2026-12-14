@@ -18,7 +18,7 @@ public sealed partial class PromotionsViewModel
 
     [ObservableProperty] private string _searchText = string.Empty;
     [ObservableProperty] private string? _selectedTypeFilter;
-    [ObservableProperty] private string? _selectedStatusFilter;
+    [ObservableProperty] private string _selectedStatusFilter = string.Empty;
     [ObservableProperty] private int _pageNumber = 1;
     [ObservableProperty] private int _pageSize = 15;
     [ObservableProperty] private int _totalPages = 1;
@@ -27,23 +27,36 @@ public sealed partial class PromotionsViewModel
     public bool CanPreviousPromoPage => PageNumber > 1 && !IsLoading;
     public bool CanNextPromoPage => PageNumber < TotalPages && !IsLoading;
 
+    public IReadOnlyList<Operations.Choice> PromoStatusOptions { get; } =
+    [
+        new("", "Tất cả trạng thái"),
+        new("Active", "Đang chạy"),
+        new("Inactive", "Tạm dừng")
+    ];
+
+    partial void OnSelectedStatusFilterChanged(string value)
+    {
+        PageNumber = 1;
+        _ = LoadPromotionsAsync();
+    }
+
     partial void OnSearchTextChanged(string value)
     {
         _promoSearchCts?.Cancel();
         _promoSearchCts = new CancellationTokenSource();
-        var ct = _promoSearchCts.Token;
+        _ = DebounceSearchAsync(_promoSearchCts.Token);
+    }
 
-        _ = Task.Run(async () =>
+    private async Task DebounceSearchAsync(CancellationToken ct)
+    {
+        try
         {
-            try
-            {
-                await Task.Delay(300, ct);
-                if (ct.IsCancellationRequested) return;
-                PageNumber = 1;
-                await LoadPromotionsAsync(ct);
-            }
-            catch (OperationCanceledException) { }
-        }, ct);
+            await Task.Delay(300, ct);
+            if (ct.IsCancellationRequested) return;
+            PageNumber = 1;
+            await LoadPromotionsAsync(ct);
+        }
+        catch (OperationCanceledException) { }
     }
 
     public async Task LoadPromotionsAsync(CancellationToken ct = default)
@@ -55,7 +68,7 @@ public sealed partial class PromotionsViewModel
         {
             var req = new PromotionFilterRequest(
                 StoreId: Guid.TryParse(CurrentStoreId, out var sId) ? sId : null,
-                Status: SelectedStatusFilter,
+                Status: string.IsNullOrWhiteSpace(SelectedStatusFilter) ? null : SelectedStatusFilter,
                 Type: SelectedTypeFilter,
                 PageNumber: PageNumber,
                 PageSize: PageSize
@@ -67,7 +80,11 @@ public sealed partial class PromotionsViewModel
                 Promotions.Clear();
                 foreach (var p in res.Data.Items)
                 {
-                    Promotions.Add(p);
+                    if (string.IsNullOrWhiteSpace(SearchText) ||
+                        p.Name.Contains(SearchText.Trim(), StringComparison.OrdinalIgnoreCase))
+                    {
+                        Promotions.Add(p);
+                    }
                 }
 
                 TotalPages = Math.Max(1, (int)Math.Ceiling((double)res.Data.TotalCount / PageSize));
@@ -95,9 +112,12 @@ public sealed partial class PromotionsViewModel
     [RelayCommand]
     private void ClearPromoFilters()
     {
-        SearchText = string.Empty;
+        _promoSearchCts?.Cancel();
+        _searchText = string.Empty;
+        OnPropertyChanged(nameof(SearchText));
         SelectedTypeFilter = null;
-        SelectedStatusFilter = null;
+        _selectedStatusFilter = string.Empty;
+        OnPropertyChanged(nameof(SelectedStatusFilter));
         PageNumber = 1;
         _ = LoadPromotionsAsync();
     }

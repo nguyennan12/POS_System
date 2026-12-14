@@ -64,6 +64,37 @@ public sealed class CustomerApiClient : BaseApiClient
     public Task<ApiResponse<LoyaltyAccountResponse>?> GetLoyaltyAccountAsync(Guid id, CancellationToken ct = default)
         => GetAsync<ApiResponse<LoyaltyAccountResponse>>(ApiRoutes.Customers.Loyalty(id), ct);
 
+    public Task<ApiResponse<PagedResponse<PointTransactionResponse>>?> GetAllLoyaltyTransactionsAsync(
+        Guid? customerId = null,
+        int pageNumber = 1,
+        int pageSize = 20,
+        DateTimeOffset? from = null,
+        DateTimeOffset? to = null,
+        string? type = null,
+        CancellationToken ct = default)
+    {
+        var queryParams = new List<string>
+        {
+            $"pageNumber={pageNumber}",
+            $"pageSize={pageSize}"
+        };
+
+        if (customerId.HasValue && customerId.Value != Guid.Empty)
+            queryParams.Add($"customerId={customerId.Value}");
+
+        if (from.HasValue)
+            queryParams.Add($"from={Uri.EscapeDataString(from.Value.ToString("O"))}");
+
+        if (to.HasValue)
+            queryParams.Add($"to={Uri.EscapeDataString(to.Value.ToString("O"))}");
+
+        if (!string.IsNullOrWhiteSpace(type))
+            queryParams.Add($"type={Uri.EscapeDataString(type.Trim())}");
+
+        var url = $"{ApiRoutes.Customers.Base}/loyalty/transactions?{string.Join("&", queryParams)}";
+        return GetAsync<ApiResponse<PagedResponse<PointTransactionResponse>>>(url, ct);
+    }
+
     /// <summary>
     /// Tra cứu lịch sử biến động điểm tích lũy của khách hàng
     /// </summary>

@@ -80,6 +80,7 @@
                     <Border x:Name="border"
                             CornerRadius="12" 
                             Background="{TemplateBinding Background}"
+                            Padding="{TemplateBinding Padding}"
                             Effect="{TemplateBinding Effect}">
                         <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
                     </Border>

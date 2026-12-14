@@ -15,14 +15,22 @@
         <Border Grid.Row="0" Background="#FFFFFF" BorderBrush="#E2E8F0" BorderThickness="1" CornerRadius="12" Padding="14,10" Margin="0,0,0,14">
             <DockPanel LastChildFill="True">
                 <Button DockPanel.Dock="Right" Command="{Binding ClearPromoFiltersCommand}"
-                        Style="{StaticResource OutlineButtonStyle}" Height="40" Padding="14,0" Cursor="Hand" Margin="10,0,0,0">
+                        Style="{StaticResource OutlineButtonStyle}" Height="38" Padding="14,0" Cursor="Hand" Margin="10,0,0,0">
                     <StackPanel Orientation="Horizontal">
                         <ui:SymbolIcon Symbol="Dismiss24" FontSize="14" Margin="0,0,6,0"/>
                         <TextBlock Text="Xóa bộ lọc" FontSize="12.5"/>
                     </StackPanel>
                 </Button>
 
-                <shared:TextInputField Height="40" Icon="Search24"
+                <ComboBox DockPanel.Dock="Right"
+                          ItemsSource="{Binding PromoStatusOptions}"
+                          SelectedValue="{Binding SelectedStatusFilter, Mode=TwoWay}"
+                          SelectedValuePath="Code"
+                          DisplayMemberPath="Name"
+                          Style="{StaticResource WorkspaceCombo}"
+                          Width="185" Margin="10,0,0,0"/>
+
+                <shared:TextInputField Height="38" Icon="Search24"
                                       Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged}"
                                       PlaceholderText="Tìm nhanh theo tên chương trình khuyến mãi..."/>
             </DockPanel>
@@ -31,32 +39,14 @@
         <!-- ════════════════════ 2. BẢNG DỮ LIỆU CHƯƠNG TRÌNH ════════════════════ -->
         <Border Grid.Row="1" Background="#FFFFFF" BorderBrush="#E2E8F0" BorderThickness="1" CornerRadius="14">
             <Grid>
-                <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto">
-                    <DataGrid ItemsSource="{Binding Promotions}"
-                              AutoGenerateColumns="False"
-                              CanUserAddRows="False"
-                              CanUserDeleteRows="False"
-                              IsReadOnly="True"
-                              GridLinesVisibility="Horizontal"
-                              HorizontalGridLinesBrush="#F1F5F9"
-                              HeadersVisibility="Column"
-                              BorderThickness="0"
-                              Background="Transparent"
-                              RowHeight="50">
-                        <DataGrid.ColumnHeaderStyle>
-                            <Style TargetType="DataGridColumnHeader">
-                                <Setter Property="Background" Value="#F8FAFC"/>
-                                <Setter Property="Foreground" Value="#475569"/>
-                                <Setter Property="FontWeight" Value="Bold"/>
-                                <Setter Property="FontSize" Value="12"/>
-                                <Setter Property="Height" Value="42"/>
-                                <Setter Property="Padding" Value="14,0"/>
-                                <Setter Property="BorderThickness" Value="0,0,0,1"/>
-                                <Setter Property="BorderBrush" Value="#E2E8F0"/>
-                            </Style>
-                        </DataGrid.ColumnHeaderStyle>
-
-                        <DataGrid.Columns>
+                <DataGrid ItemsSource="{Binding Promotions}"
+                          Style="{StaticResource WorkspaceTable}"
+                          BorderThickness="0"
+                          Background="Transparent"
+                          MinHeight="300"
+                          MaxHeight="520"
+                          RowHeight="52">
+                    <DataGrid.Columns>
                             <!-- Tên chương trình -->
                             <DataGridTemplateColumn Header="TÊN CHƯƠNG TRÌNH KHUYẾN MÃI" Width="*">
                                 <DataGridTemplateColumn.CellTemplate>
@@ -143,10 +133,10 @@
                             </DataGridTemplateColumn>
 
                             <!-- Thao tác -->
-                            <DataGridTemplateColumn Header="THAO TÁC" Width="150">
+                            <DataGridTemplateColumn Header="THAO TÁC" Width="140">
                                 <DataGridTemplateColumn.CellTemplate>
                                     <DataTemplate>
-                                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="14,0">
+                                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="0">
                                             <!-- Sửa -->
                                             <Button Command="{Binding DataContext.OpenEditPromotionCommand, RelativeSource={RelativeSource AncestorType=DataGrid}}"
                                                     CommandParameter="{Binding}"
@@ -176,7 +166,6 @@
                             </DataGridTemplateColumn>
                         </DataGrid.Columns>
                     </DataGrid>
-                </ScrollViewer>
 
                 <!-- Loading State -->
                 <ui:ProgressRing Width="36" Height="36" IsIndeterminate="True" 

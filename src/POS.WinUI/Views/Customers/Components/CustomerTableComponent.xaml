@@ -40,96 +40,77 @@
         <!-- ════════════════════ 2. BẢNG DỮ LIỆU KHÁCH HÀNG ════════════════════ -->
         <Border Grid.Row="1" Background="#FFFFFF" BorderBrush="#E2E8F0" BorderThickness="1" CornerRadius="14" Padding="0">
             <Grid>
-                <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto">
-                    <DataGrid ItemsSource="{Binding Customers}"
-                              AutoGenerateColumns="False"
-                              CanUserAddRows="False"
-                              CanUserDeleteRows="False"
-                              CanUserReorderColumns="False"
-                              IsReadOnly="True"
-                              GridLinesVisibility="Horizontal"
-                              HorizontalGridLinesBrush="#F1F5F9"
-                              HeadersVisibility="Column"
-                              BorderThickness="0"
-                              Background="Transparent"
-                              RowHeight="48">
-                        <DataGrid.ColumnHeaderStyle>
-                            <Style TargetType="DataGridColumnHeader">
-                                <Setter Property="Background" Value="#F8FAFC"/>
-                                <Setter Property="Foreground" Value="#475569"/>
-                                <Setter Property="FontWeight" Value="Bold"/>
-                                <Setter Property="FontSize" Value="12"/>
-                                <Setter Property="Height" Value="42"/>
-                                <Setter Property="Padding" Value="14,0"/>
-                                <Setter Property="BorderThickness" Value="0,0,0,1"/>
-                                <Setter Property="BorderBrush" Value="#E2E8F0"/>
-                            </Style>
-                        </DataGrid.ColumnHeaderStyle>
-
-                        <DataGrid.Columns>
+                <DataGrid ItemsSource="{Binding Customers}"
+                          Style="{StaticResource WorkspaceTable}"
+                          BorderThickness="0"
+                          Background="Transparent"
+                          MinHeight="300"
+                          MaxHeight="520"
+                          RowHeight="50">
+                    <DataGrid.Columns>
                             <!-- Mã / Barcode -->
-                            <DataGridTemplateColumn Header="MÃ KH" Width="120">
+                            <DataGridTemplateColumn Header="MÃ KH" Width="125">
                                 <DataGridTemplateColumn.CellTemplate>
                                     <DataTemplate>
-                                        <TextBlock Text="{Binding Barcode, TargetNullValue='—'}" FontSize="12" Foreground="#64748B" VerticalAlignment="Center" Margin="14,0"/>
+                                        <TextBlock Text="{Binding Barcode, TargetNullValue='—'}" FontSize="12" FontFamily="Consolas, Segoe UI" Foreground="#64748B" VerticalAlignment="Center"/>
                                     </DataTemplate>
                                 </DataGridTemplateColumn.CellTemplate>
                             </DataGridTemplateColumn>
 
                             <!-- Họ và tên -->
-                            <DataGridTemplateColumn Header="HỌ VÀ TÊN" Width="*">
+                            <DataGridTemplateColumn Header="HỌ VÀ TÊN" Width="1.6*" MinWidth="210">
                                 <DataGridTemplateColumn.CellTemplate>
                                     <DataTemplate>
-                                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="14,0">
-                                            <Border Width="30" Height="30" CornerRadius="15" Background="#EFF6FF" Margin="0,0,10,0">
-                                                <ui:SymbolIcon Symbol="Person24" FontSize="14" Foreground="#2563EB" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                            <Border Width="26" Height="26" CornerRadius="13" Background="#EFF6FF" Margin="0,0,8,0">
+                                                <ui:SymbolIcon Symbol="Person24" FontSize="13" Foreground="#2563EB" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                                             </Border>
-                                            <TextBlock Text="{Binding Name}" FontSize="13" FontWeight="SemiBold" Foreground="#0F172A" VerticalAlignment="Center"/>
+                                            <TextBlock Text="{Binding Name}" ToolTip="{Binding Name}" FontSize="13" FontWeight="SemiBold" Foreground="#0F172A" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
                                         </StackPanel>
                                     </DataTemplate>
                                 </DataGridTemplateColumn.CellTemplate>
                             </DataGridTemplateColumn>
 
                             <!-- Số điện thoại -->
-                            <DataGridTemplateColumn Header="SỐ ĐIỆN THOẠI" Width="140">
+                            <DataGridTemplateColumn Header="SỐ ĐIỆN THOẠI" Width="115">
                                 <DataGridTemplateColumn.CellTemplate>
                                     <DataTemplate>
-                                        <TextBlock Text="{Binding Phone}" FontSize="12.5" FontWeight="Medium" Foreground="#334155" VerticalAlignment="Center" Margin="14,0"/>
+                                        <TextBlock Text="{Binding Phone}" FontSize="12.5" FontWeight="Medium" Foreground="#334155" VerticalAlignment="Center"/>
                                     </DataTemplate>
                                 </DataGridTemplateColumn.CellTemplate>
                             </DataGridTemplateColumn>
 
                             <!-- Hạng thẻ -->
-                            <DataGridTemplateColumn Header="HẠNG THÀNH VIÊN" Width="150">
+                            <DataGridTemplateColumn Header="HẠNG THẺ" Width="120">
                                 <DataGridTemplateColumn.CellTemplate>
                                     <DataTemplate>
-                                        <shared:MemberTierBadge TierName="{Binding MemberTierName}" Margin="14,0" HorizontalAlignment="Left" VerticalAlignment="Center"/>
+                                        <shared:MemberTierBadge TierName="{Binding MemberTierName}" HorizontalAlignment="Left" VerticalAlignment="Center"/>
                                     </DataTemplate>
                                 </DataGridTemplateColumn.CellTemplate>
                             </DataGridTemplateColumn>
                             <!-- Điểm tích lũy -->
-                            <DataGridTemplateColumn Header="ĐIỂM TÍCH LŨY" Width="130">
+                            <DataGridTemplateColumn Header="ĐIỂM TÍCH LŨY" Width="118">
                                 <DataGridTemplateColumn.CellTemplate>
                                     <DataTemplate>
-                                        <TextBlock Text="{Binding PointsBalance, StringFormat='{}{0:N0} đ'}" FontSize="13" FontWeight="Bold" Foreground="#16A34A" VerticalAlignment="Center" Margin="14,0"/>
+                                        <TextBlock Text="{Binding PointsBalance, StringFormat='{}{0:N0} đ'}" FontSize="13" FontWeight="Bold" Foreground="#16A34A" VerticalAlignment="Center"/>
                                     </DataTemplate>
                                 </DataGridTemplateColumn.CellTemplate>
                             </DataGridTemplateColumn>
 
                             <!-- Tổng chi tiêu -->
-                            <DataGridTemplateColumn Header="TỔNG CHI TIÊU" Width="140">
+                            <DataGridTemplateColumn Header="TỔNG CHI TIÊU" Width="125">
                                 <DataGridTemplateColumn.CellTemplate>
                                     <DataTemplate>
-                                        <TextBlock Text="{Binding TotalSpending, StringFormat='{}{0:N0} đ'}" FontSize="12.5" FontWeight="SemiBold" Foreground="#0F172A" VerticalAlignment="Center" Margin="14,0"/>
+                                        <TextBlock Text="{Binding TotalSpending, StringFormat='{}{0:N0} đ'}" FontSize="12.5" FontWeight="SemiBold" Foreground="#0F172A" VerticalAlignment="Center"/>
                                     </DataTemplate>
                                 </DataGridTemplateColumn.CellTemplate>
                             </DataGridTemplateColumn>
 
                             <!-- Trạng thái -->
-                            <DataGridTemplateColumn Header="TRẠNG THÁI" Width="120">
+                            <DataGridTemplateColumn Header="TRẠNG THÁI" Width="105">
                                 <DataGridTemplateColumn.CellTemplate>
                                     <DataTemplate>
-                                        <Border CornerRadius="6" Padding="8,3" HorizontalAlignment="Left" VerticalAlignment="Center" Margin="14,0">
+                                        <Border CornerRadius="6" Padding="8,3" HorizontalAlignment="Left" VerticalAlignment="Center">
                                             <Border.Style>
                                                 <Style TargetType="Border">
                                                     <Setter Property="Background" Value="#ECFDF5"/>
@@ -163,40 +144,40 @@
                             </DataGridTemplateColumn>
 
                             <!-- Thao tác hành động -->
-                            <DataGridTemplateColumn Header="THAO TÁC" Width="160">
+                            <DataGridTemplateColumn Header="THAO TÁC" Width="136">
                                 <DataGridTemplateColumn.CellTemplate>
                                     <DataTemplate>
-                                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="14,0">
+                                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="0">
                                             <!-- Chỉnh sửa -->
                                             <Button Command="{Binding DataContext.OpenEditCustomerCommand, RelativeSource={RelativeSource AncestorType=DataGrid}}"
                                                     CommandParameter="{Binding}"
                                                     ToolTip="Chỉnh sửa thông tin khách hàng"
-                                                    Width="32" Height="32" Background="Transparent" BorderThickness="0" Cursor="Hand" Margin="0,0,4,0">
-                                                <ui:SymbolIcon Symbol="Edit24" FontSize="15" Foreground="#2563EB"/>
+                                                    Width="28" Height="28" Background="Transparent" BorderThickness="0" Cursor="Hand" Margin="0,0,2,0">
+                                                <ui:SymbolIcon Symbol="Edit24" FontSize="14" Foreground="#2563EB"/>
                                             </Button>
 
                                             <!-- Điều chỉnh điểm thưởng -->
                                             <Button Command="{Binding DataContext.OpenAdjustPointsCommand, RelativeSource={RelativeSource AncestorType=DataGrid}}"
                                                     CommandParameter="{Binding}"
                                                     ToolTip="Cộng hoặc trừ điểm thưởng thủ công"
-                                                    Width="32" Height="32" Background="Transparent" BorderThickness="0" Cursor="Hand" Margin="0,0,4,0">
-                                                <ui:SymbolIcon Symbol="RibbonStar24" FontSize="15" Foreground="#EA580C"/>
+                                                    Width="28" Height="28" Background="Transparent" BorderThickness="0" Cursor="Hand" Margin="0,0,2,0">
+                                                <ui:SymbolIcon Symbol="RibbonStar24" FontSize="14" Foreground="#EA580C"/>
                                             </Button>
 
                                             <!-- Xem lịch sử điểm -->
                                             <Button Command="{Binding DataContext.ViewCustomerHistoryCommand, RelativeSource={RelativeSource AncestorType=DataGrid}}"
                                                     CommandParameter="{Binding}"
                                                     ToolTip="Tra cứu biến động điểm"
-                                                    Width="32" Height="32" Background="Transparent" BorderThickness="0" Cursor="Hand" Margin="0,0,4,0">
-                                                <ui:SymbolIcon Symbol="History24" FontSize="15" Foreground="#64748B"/>
+                                                    Width="28" Height="28" Background="Transparent" BorderThickness="0" Cursor="Hand" Margin="0,0,2,0">
+                                                <ui:SymbolIcon Symbol="History24" FontSize="14" Foreground="#64748B"/>
                                             </Button>
 
                                             <!-- Ngừng hoạt động / Xóa -->
                                             <Button Command="{Binding DataContext.DeleteCustomerCommand, RelativeSource={RelativeSource AncestorType=DataGrid}}"
                                                     CommandParameter="{Binding}"
                                                     ToolTip="Tạm ngừng hoạt động"
-                                                    Width="32" Height="32" Background="Transparent" BorderThickness="0" Cursor="Hand">
-                                                <ui:SymbolIcon Symbol="Delete24" FontSize="15" Foreground="#DC2626"/>
+                                                    Width="28" Height="28" Background="Transparent" BorderThickness="0" Cursor="Hand">
+                                                <ui:SymbolIcon Symbol="Delete24" FontSize="14" Foreground="#DC2626"/>
                                             </Button>
                                         </StackPanel>
                                     </DataTemplate>
@@ -204,7 +185,6 @@
                             </DataGridTemplateColumn>
                         </DataGrid.Columns>
                     </DataGrid>
-                </ScrollViewer>
 
                 <!-- Loading State -->
                 <ui:ProgressRing Width="36" Height="36" IsIndeterminate="True" 

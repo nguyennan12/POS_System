@@ -123,6 +123,7 @@ public sealed partial class PromotionsViewModel
                 ShowSuccess($"Đã phát hành mã Voucher '{req.Code}' thành công!");
                 VoucherCreateDialog = null;
                 await LoadVouchersAsync();
+                if (Sections?.ActiveWorkspace is { } workspace && !workspace.HasUnsavedChanges) await workspace.InitializeAsync();
             }
             else
             {

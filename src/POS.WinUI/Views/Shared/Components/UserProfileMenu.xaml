@@ -98,7 +98,7 @@
                 </Border.Effect>
                 <StackPanel>
                     <!-- 1. Thông tin cá nhân (Tạm thời không thực hiện hành động) -->
-                    <Button Click="OnMenuItemClick"
+                    <Button Click="OnMenuItemClick" Command="{Binding AccountNavigation.OpenCommand, ElementName=RootUserProfile}"
                             HorizontalAlignment="Stretch"
                             HorizontalContentAlignment="Stretch"
                             Background="Transparent"

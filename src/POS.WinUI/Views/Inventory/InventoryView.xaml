@@ -1,16 +1,5 @@
-<UserControl x:Class="POS.WinUI.Views.Inventory.InventoryView"
-             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
-             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
-             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
-             xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
-             xmlns:local="clr-namespace:POS.WinUI.Views.Inventory"
-             xmlns:vm="clr-namespace:POS.WinUI.ViewModels.Inventory"
-             mc:Ignorable="d" 
-             d:DesignHeight="850" d:DesignWidth="1200"
-             FontFamily="Segoe UI">
-
-    <Grid Background="#F8FAFC">
+<UserControl xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:operations="clr-namespace:POS.WinUI.Views.Shared" xmlns:shared="clr-namespace:POS.WinUI.Views.Shared" xmlns:d="http://schemas.microsoft.com/expression/blend/2008" xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006" xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml" xmlns:local="clr-namespace:POS.WinUI.Views.Inventory" xmlns:vm="clr-namespace:POS.WinUI.ViewModels.Inventory" x:Class="POS.WinUI.Views.Inventory.InventoryView" mc:Ignorable="d" d:DesignHeight="850" d:DesignWidth="1200" FontFamily="Segoe UI" Background="{StaticResource InputBackgroundBrush}">
+ <Grid Background="#F8FAFC">
         <!-- ════════════════════ MAIN CONTAINER ════════════════════ -->
         <Grid Margin="20,10,20,16">
             <Grid.RowDefinitions>
@@ -40,17 +29,14 @@
                     </Border>
                     <StackPanel VerticalAlignment="Center">
                         <TextBlock Text="Quản lý Kho &amp; Nhập hàng" FontSize="18" FontWeight="Bold" Foreground="#0F172A"/>
-                        <TextBlock Text="Kiểm soát số lượng tồn kho 381 mặt hàng, tạo phiếu nhập NCC và kiểm kê điều chỉnh" FontSize="12" Foreground="#64748B" Margin="0,2,0,0"/>
+                        <TextBlock Text="Kiểm soát tồn kho, phiếu nhập nhà cung cấp và kiểm kê điều chỉnh" FontSize="12" Foreground="#64748B" Margin="0,2,0,0"/>
                     </StackPanel>
                 </StackPanel>
 
                 <!-- Top-Right Actions -->
                 <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
                     <!-- Nút Bật/Tắt Thống kê -->
-                    <Button Command="{Binding ToggleStatsCommand}"
-                            Background="#FFFFFF" BorderBrush="#E2E8F0" BorderThickness="1"
-                            Height="36" Padding="12,0" Cursor="Hand" Margin="0,0,8,0"
-                            ToolTip="Thu gọn / Mở rộng các thẻ số liệu thống kê">
+                    <Button Command="{Binding ToggleStatsCommand}" Visibility="{Binding Sections.IsNative, FallbackValue=Visible, Converter={StaticResource BoolToVis}}" Background="#FFFFFF" BorderBrush="#E2E8F0" BorderThickness="1" Height="36" Padding="12,0" Cursor="Hand" Margin="0,0,8,0" ToolTip="Thu gọn / Mở rộng các thẻ số liệu thống kê">
                         <Button.Template>
                             <ControlTemplate TargetType="Button">
                                 <Border Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="8" Padding="{TemplateBinding Padding}">
@@ -64,9 +50,7 @@
                     </Button>
 
                     <!-- Nút Làm mới -->
-                    <Button Command="{Binding RefreshAllCommand}" 
-                            Background="#FFFFFF" BorderBrush="#E2E8F0" BorderThickness="1"
-                            Height="36" Padding="12,0" Cursor="Hand" Margin="0,0,8,0">
+                    <Button Command="{Binding RefreshAllCommand}" Background="#FFFFFF" BorderBrush="#E2E8F0" BorderThickness="1" Height="36" Padding="12,0" Cursor="Hand" Margin="0,0,8,0">
                         <Button.Template>
                             <ControlTemplate TargetType="Button">
                                 <Border Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="8" Padding="{TemplateBinding Padding}">
@@ -80,9 +64,7 @@
                     </Button>
 
                     <!-- Nút Nhập từ Excel (Có Preview xem trước) -->
-                    <Button Command="{Binding ImportStockInExcelCommand}"
-                            Background="#FFFFFF" BorderBrush="#EB7F0E" BorderThickness="1"
-                            Height="36" Padding="12,0" Cursor="Hand" Margin="0,0,8,0">
+                    <Button Command="{Binding ImportStockInExcelCommand}" Background="#FFFFFF" BorderBrush="#EB7F0E" BorderThickness="1" Height="36" Padding="12,0" Cursor="Hand" Margin="0,0,8,0">
                         <Button.Template>
                             <ControlTemplate TargetType="Button">
                                 <Border Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="8" Padding="{TemplateBinding Padding}">
@@ -96,9 +78,7 @@
                     </Button>
 
                     <!-- Nút Tạo phiếu nhập -->
-                    <Button Command="{Binding OpenCreateStockInModalCommand}"
-                            Background="#EB7F0E" Foreground="#FFFFFF"
-                            Height="36" Padding="16,0" FontWeight="Bold" Cursor="Hand">
+                    <Button Command="{Binding OpenCreateStockInModalCommand}" Background="#EB7F0E" Foreground="#FFFFFF" Height="36" Padding="16,0" FontWeight="Bold" Cursor="Hand">
                         <Button.Template>
                             <ControlTemplate TargetType="Button">
                                 <Border Background="{TemplateBinding Background}" CornerRadius="8" Padding="{TemplateBinding Padding}">
@@ -114,8 +94,7 @@
             </Grid>
 
             <!-- ════════════════════ ROW 1: NOTIFICATION TOAST ════════════════════ -->
-            <Border Grid.Row="1" Margin="0,0,0,10" CornerRadius="8" Padding="12,8"
-                    Visibility="{Binding StatusMessage, Converter={StaticResource StringToVisibilityConverter}}">
+            <Grid Grid.Row="1" Visibility="{Binding Sections.IsNative, FallbackValue=Visible, Converter={StaticResource BoolToVis}}"><Border Margin="0,0,0,10" CornerRadius="8" Padding="12,8" Visibility="{Binding StatusMessage, Converter={StaticResource StringToVisibilityConverter}}">
                 <Border.Style>
                     <Style TargetType="Border">
                         <Setter Property="Background" Value="#ECFDF5"/>
@@ -137,15 +116,14 @@
                     </Grid.ColumnDefinitions>
                     <ui:SymbolIcon Grid.Column="0" Symbol="Info24" FontSize="16" Foreground="#EB7F0E" Margin="0,0,8,0" VerticalAlignment="Center"/>
                     <TextBlock Grid.Column="1" Text="{Binding StatusMessage}" FontSize="12.5" FontWeight="SemiBold" Foreground="#0F172A" VerticalAlignment="Center"/>
-                    <Button Grid.Column="2" Command="{Binding ClearNotificationCommand}"
-                            Background="Transparent" BorderThickness="0" Cursor="Hand" Padding="2">
+                    <Button Grid.Column="2" Command="{Binding ClearNotificationCommand}" Background="Transparent" BorderThickness="0" Cursor="Hand" Padding="2">
                         <ui:SymbolIcon Symbol="Dismiss24" FontSize="12" Foreground="#64748B"/>
                     </Button>
                 </Grid>
             </Border>
 
-            <!-- ════════════════════ ROW 2: 4 METRIC CARDS ROW (Collapsible) ════════════════════ -->
-            <Grid Grid.Row="2" Margin="0,0,0,12" Visibility="{Binding IsStatsVisible, Converter={StaticResource BoolToVis}}">
+            </Grid><!-- ════════════════════ ROW 2: 4 METRIC CARDS ROW (Collapsible) ════════════════════ -->
+            <Grid Visibility="{Binding Sections.IsNative, FallbackValue=Visible, Converter={StaticResource BoolToVis}}" Grid.Row="2"><Grid Margin="0,0,0,12" Visibility="{Binding IsStatsVisible, Converter={StaticResource BoolToVis}}">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="*"/>
                     <ColumnDefinition Width="8"/>
@@ -173,22 +151,40 @@
                     </Grid>
                 </Border>
 
-                <!-- Card 2: Dưới mức tối thiểu -->
-                <Border Grid.Column="2" Background="#FFFFFF" BorderBrush="#E2E8F0" BorderThickness="1" CornerRadius="12" Padding="12,10">
-                    <Grid>
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="*"/>
-                            <ColumnDefinition Width="Auto"/>
-                        </Grid.ColumnDefinitions>
-                        <StackPanel Grid.Column="0" VerticalAlignment="Center">
-                            <TextBlock Text="Dưới mức tối thiểu" FontSize="11" FontWeight="SemiBold" Foreground="#64748B"/>
-                            <TextBlock Text="{Binding LowStockCount}" FontSize="20" FontWeight="Bold" Foreground="#DC2626" Margin="0,2,0,0"/>
-                        </StackPanel>
-                        <Border Grid.Column="1" Width="30" Height="30" CornerRadius="15" Background="#FEF2F2" VerticalAlignment="Center">
-                            <ui:SymbolIcon Symbol="Warning24" FontSize="14" Foreground="#DC2626" HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                        </Border>
-                    </Grid>
-                </Border>
+                <!-- Card 2: Dưới mức tối thiểu (Bấm để lọc nhanh hàng hết / sắp hết) -->
+                <Button Grid.Column="2" Command="{Binding FocusLowStockFilterCommand}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" VerticalAlignment="Stretch" Cursor="Hand" ToolTip="Bấm để lọc nhanh hàng hết / dưới mức tối thiểu">
+                    <Button.Template>
+                        <ControlTemplate TargetType="Button">
+                            <Border CornerRadius="12" Padding="12,10" BorderThickness="1">
+                                <Border.Style>
+                                    <Style TargetType="Border">
+                                        <Setter Property="Background" Value="#FFFFFF"/>
+                                        <Setter Property="BorderBrush" Value="#E2E8F0"/>
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding ShowOnlyAlerts}" Value="True">
+                                                <Setter Property="Background" Value="#FEF2F2"/>
+                                                <Setter Property="BorderBrush" Value="#FCA5A5"/>
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </Border.Style>
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel Grid.Column="0" VerticalAlignment="Center">
+                                        <TextBlock Text="Dưới mức tối thiểu (Lọc)" FontSize="11" FontWeight="SemiBold" Foreground="#64748B"/>
+                                        <TextBlock Text="{Binding LowStockCount}" FontSize="20" FontWeight="Bold" Foreground="#DC2626" Margin="0,2,0,0"/>
+                                    </StackPanel>
+                                    <Border Grid.Column="1" Width="30" Height="30" CornerRadius="15" Background="#FEF2F2" VerticalAlignment="Center">
+                                        <ui:SymbolIcon Symbol="Warning24" FontSize="14" Foreground="#DC2626" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                    </Border>
+                                </Grid>
+                            </Border>
+                        </ControlTemplate>
+                    </Button.Template>
+                </Button>
 
                 <!-- Card 3: Phiếu nhập chờ duyệt -->
                 <Border Grid.Column="4" Background="#FFFFFF" BorderBrush="#E2E8F0" BorderThickness="1" CornerRadius="12" Padding="12,10">
@@ -225,105 +221,9 @@
                 </Border>
             </Grid>
 
-            <!-- ════════════════════ ROW 3: SEGMENTED TAB BAR (KHÔNG DÙNG EMOJI TRÁNH TRÙNG ICON) ════════════════════ -->
-            <Border Grid.Row="3" HorizontalAlignment="Left" Background="#F1F5F9" BorderBrush="#E2E8F0" BorderThickness="1" CornerRadius="8" Padding="3" Margin="0,0,0,10">
-                <StackPanel Orientation="Horizontal">
-                    <!-- Tab 0: Tra cứu Tồn kho -->
-                    <RadioButton GroupName="InventorySubTabs" IsChecked="{Binding IsStockTab, Mode=TwoWay}"
-                                 Height="32" Padding="14,0" Cursor="Hand" VerticalContentAlignment="Center">
-                        <RadioButton.Template>
-                            <ControlTemplate TargetType="RadioButton">
-                                <Border x:Name="TabBorder" Background="Transparent" CornerRadius="6" Padding="{TemplateBinding Padding}">
-                                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                                        <ui:SymbolIcon Symbol="Box24" FontSize="14" Foreground="#64748B" Margin="0,0,6,0" x:Name="TabIcon"/>
-                                        <TextBlock Text="Tra cứu Tồn kho" FontSize="12" FontWeight="SemiBold" Foreground="#64748B" x:Name="TabText" VerticalAlignment="Center"/>
-                                    </StackPanel>
-                                </Border>
-                                <ControlTemplate.Triggers>
-                                    <Trigger Property="IsChecked" Value="True">
-                                        <Setter TargetName="TabBorder" Property="Background" Value="#EB7F0E"/>
-                                        <Setter TargetName="TabIcon" Property="Foreground" Value="#FFFFFF"/>
-                                        <Setter TargetName="TabText" Property="Foreground" Value="#FFFFFF"/>
-                                        <Setter TargetName="TabText" Property="FontWeight" Value="Bold"/>
-                                    </Trigger>
-                                </ControlTemplate.Triggers>
-                            </ControlTemplate>
-                        </RadioButton.Template>
-                    </RadioButton>
-
-                    <!-- Tab 1: Phiếu Nhập kho -->
-                    <RadioButton GroupName="InventorySubTabs" IsChecked="{Binding IsStockInTab, Mode=TwoWay}"
-                                 Height="32" Padding="14,0" Cursor="Hand" VerticalContentAlignment="Center">
-                        <RadioButton.Template>
-                            <ControlTemplate TargetType="RadioButton">
-                                <Border x:Name="TabBorder" Background="Transparent" CornerRadius="6" Padding="{TemplateBinding Padding}">
-                                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                                        <ui:SymbolIcon Symbol="ArrowDownload24" FontSize="14" Foreground="#64748B" Margin="0,0,6,0" x:Name="TabIcon"/>
-                                        <TextBlock Text="Phiếu Nhập kho" FontSize="12" FontWeight="SemiBold" Foreground="#64748B" x:Name="TabText" VerticalAlignment="Center"/>
-                                    </StackPanel>
-                                </Border>
-                                <ControlTemplate.Triggers>
-                                    <Trigger Property="IsChecked" Value="True">
-                                        <Setter TargetName="TabBorder" Property="Background" Value="#EB7F0E"/>
-                                        <Setter TargetName="TabIcon" Property="Foreground" Value="#FFFFFF"/>
-                                        <Setter TargetName="TabText" Property="Foreground" Value="#FFFFFF"/>
-                                        <Setter TargetName="TabText" Property="FontWeight" Value="Bold"/>
-                                    </Trigger>
-                                </ControlTemplate.Triggers>
-                            </ControlTemplate>
-                        </RadioButton.Template>
-                    </RadioButton>
-
-                    <!-- Tab 2: Kiểm kê kho -->
-                    <RadioButton GroupName="InventorySubTabs" IsChecked="{Binding IsStockTakeTab, Mode=TwoWay}"
-                                 Height="32" Padding="14,0" Cursor="Hand" VerticalContentAlignment="Center">
-                        <RadioButton.Template>
-                            <ControlTemplate TargetType="RadioButton">
-                                <Border x:Name="TabBorder" Background="Transparent" CornerRadius="6" Padding="{TemplateBinding Padding}">
-                                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                                        <ui:SymbolIcon Symbol="ClipboardTask24" FontSize="14" Foreground="#64748B" Margin="0,0,6,0" x:Name="TabIcon"/>
-                                        <TextBlock Text="Kiểm kê kho" FontSize="12" FontWeight="SemiBold" Foreground="#64748B" x:Name="TabText" VerticalAlignment="Center"/>
-                                    </StackPanel>
-                                </Border>
-                                <ControlTemplate.Triggers>
-                                    <Trigger Property="IsChecked" Value="True">
-                                        <Setter TargetName="TabBorder" Property="Background" Value="#EB7F0E"/>
-                                        <Setter TargetName="TabIcon" Property="Foreground" Value="#FFFFFF"/>
-                                        <Setter TargetName="TabText" Property="Foreground" Value="#FFFFFF"/>
-                                        <Setter TargetName="TabText" Property="FontWeight" Value="Bold"/>
-                                    </Trigger>
-                                </ControlTemplate.Triggers>
-                            </ControlTemplate>
-                        </RadioButton.Template>
-                    </RadioButton>
-
-                    <!-- Tab 3: Cảnh báo thiếu hàng -->
-                    <RadioButton GroupName="InventorySubTabs" IsChecked="{Binding IsStockAlertTab, Mode=TwoWay}"
-                                 Height="32" Padding="14,0" Cursor="Hand" VerticalContentAlignment="Center">
-                        <RadioButton.Template>
-                            <ControlTemplate TargetType="RadioButton">
-                                <Border x:Name="TabBorder" Background="Transparent" CornerRadius="6" Padding="{TemplateBinding Padding}">
-                                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                                        <ui:SymbolIcon Symbol="Warning24" FontSize="14" Foreground="#64748B" Margin="0,0,6,0" x:Name="TabIcon"/>
-                                        <TextBlock Text="Cảnh báo thiếu hàng" FontSize="12" FontWeight="SemiBold" Foreground="#64748B" x:Name="TabText" VerticalAlignment="Center"/>
-                                    </StackPanel>
-                                </Border>
-                                <ControlTemplate.Triggers>
-                                    <Trigger Property="IsChecked" Value="True">
-                                        <Setter TargetName="TabBorder" Property="Background" Value="#EB7F0E"/>
-                                        <Setter TargetName="TabIcon" Property="Foreground" Value="#FFFFFF"/>
-                                        <Setter TargetName="TabText" Property="Foreground" Value="#FFFFFF"/>
-                                        <Setter TargetName="TabText" Property="FontWeight" Value="Bold"/>
-                                    </Trigger>
-                                </ControlTemplate.Triggers>
-                            </ControlTemplate>
-                        </RadioButton.Template>
-                    </RadioButton>
-                </StackPanel>
-            </Border>
-
-            <!-- ════════════════════ ROW 4: DYNAMIC CONTENT TABS ════════════════════ -->
-            <Grid Grid.Row="4">
+            </Grid><!-- ════════════════════ ROW 3: SEGMENTED TAB BAR (KHÔNG DÙNG EMOJI TRÁNH TRÙNG ICON) ════════════════════ -->
+            <operations:SectionTabs DataContext="{Binding Sections}" Grid.Row="3" Margin="0,0,0,12"/><!-- ════════════════════ ROW 4: DYNAMIC CONTENT TABS ════════════════════ -->
+            <Grid Grid.Row="4" Visibility="{Binding Sections.IsNative, FallbackValue=Visible, Converter={StaticResource BoolToVis}}"><Grid>
                 <!-- ──────────────────── TAB 0: TRA CỨU TỒN KHO (TỒN THỰC TẾ 381 MẶT HÀNG) ──────────────────── -->
                 <Grid Visibility="{Binding IsStockTab, Converter={StaticResource BoolToVis}}">
                     <Grid.RowDefinitions>
@@ -337,51 +237,28 @@
                         <Grid>
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="2*"/>
-                                <ColumnDefinition Width="1.4*"/>
+                                <ColumnDefinition Width="1.3*"/>
                                 <ColumnDefinition Width="Auto"/>
+                                <ColumnDefinition Width="Auto"/>
+                                <ColumnDefinition Width="8"/>
                                 <ColumnDefinition Width="Auto"/>
                             </Grid.ColumnDefinitions>
 
                             <!-- Tìm kiếm -->
-                            <Border Grid.Column="0" Background="#F8FAFC" BorderBrush="#E2E8F0" BorderThickness="1" CornerRadius="8" Height="36" Margin="0,0,10,0">
-                                <Grid>
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="34"/>
-                                        <ColumnDefinition Width="*"/>
-                                    </Grid.ColumnDefinitions>
-                                    <ui:SymbolIcon Grid.Column="0" Symbol="Search24" FontSize="14" Foreground="#94A3B8" HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                                    <TextBox Grid.Column="1" 
-                                             Text="{Binding SearchKeyword, UpdateSourceTrigger=PropertyChanged}" 
-                                             Background="Transparent" BorderThickness="0"
-                                             FontSize="12.5" VerticalContentAlignment="Center" Padding="0,0,8,0">
-                                        <TextBox.InputBindings>
-                                            <KeyBinding Key="Return" Command="{Binding LoadStockEntriesCommand}"/>
-                                        </TextBox.InputBindings>
-                                    </TextBox>
-                                </Grid>
-                            </Border>
+                            <shared:TextInputField Grid.Column="0" Icon="Search24" CornerRadius="8" Height="36" Margin="0,0,10,0"
+                                                   Text="{Binding SearchKeyword, UpdateSourceTrigger=PropertyChanged}"
+                                                   PlaceholderText="Tìm theo tên hàng hóa, mã SKU hoặc mã vạch..."/>
 
                             <!-- ComboBox Danh mục -->
                             <Border Grid.Column="1" Background="#F8FAFC" BorderBrush="#E2E8F0" BorderThickness="1" CornerRadius="8" Height="36" Margin="0,0,12,0" Padding="6,0">
-                                <ComboBox ItemsSource="{Binding CategoriesFilter}" 
-                                          SelectedItem="{Binding SelectedCategoryFilter}" 
-                                          DisplayMemberPath="Name"
-                                          Background="Transparent" BorderThickness="0"
-                                          FontSize="12" VerticalAlignment="Center"/>
+                                <ComboBox ItemsSource="{Binding CategoriesFilter}" SelectedItem="{Binding SelectedCategoryFilter}" DisplayMemberPath="Name" Background="Transparent" BorderThickness="0" FontSize="12" VerticalAlignment="Center"/>
                             </Border>
 
                             <!-- Checkbox chỉ xem cảnh báo -->
-                            <CheckBox Grid.Column="2" 
-                                      IsChecked="{Binding ShowOnlyAlerts}" 
-                                      Content="Chỉ xem hàng cần xử lý (Hết / Sắp hết)"
-                                      FontSize="12" FontWeight="SemiBold" Foreground="#334155"
-                                      VerticalAlignment="Center" Margin="0,0,12,0"/>
+                            <CheckBox Grid.Column="2" IsChecked="{Binding ShowOnlyAlerts}" Content="Chỉ xem hàng cần xử lý (Hết / Sắp hết)" FontSize="12" FontWeight="SemiBold" Foreground="#334155" VerticalAlignment="Center" Margin="0,0,12,0"/>
 
                             <!-- Nút Lọc dữ liệu -->
-                            <Button Grid.Column="3" Command="{Binding LoadStockEntriesCommand}"
-                                    Background="#FFF7ED" Foreground="#EB7F0E"
-                                    BorderBrush="#FED7AA" BorderThickness="1"
-                                    Height="36" Padding="14,0" FontWeight="SemiBold" Cursor="Hand">
+                            <Button Grid.Column="3" Command="{Binding LoadStockEntriesCommand}" Background="#FFF7ED" Foreground="#EB7F0E" BorderBrush="#FED7AA" BorderThickness="1" Height="36" Padding="14,0" FontWeight="SemiBold" Cursor="Hand">
                                 <Button.Template>
                                     <ControlTemplate TargetType="Button">
                                         <Border Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="8" Padding="{TemplateBinding Padding}">
@@ -393,30 +270,34 @@
                                     </ControlTemplate>
                                 </Button.Template>
                             </Button>
+
+                            <!-- Nút Xóa lọc -->
+                            <Button Grid.Column="5" Command="{Binding ClearStockFiltersCommand}" Background="#FFFFFF" Foreground="#475569" BorderBrush="#E2E8F0" BorderThickness="1" Height="36" Padding="12,0" FontWeight="SemiBold" Cursor="Hand" ToolTip="Xóa từ khóa và hiển thị toàn bộ kho">
+                                <Button.Template>
+                                    <ControlTemplate TargetType="Button">
+                                        <Border Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="8" Padding="{TemplateBinding Padding}">
+                                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                                <ui:SymbolIcon Symbol="Dismiss24" FontSize="13" Margin="0,0,5,0"/>
+                                                <TextBlock Text="Xóa lọc" FontSize="12"/>
+                                            </StackPanel>
+                                        </Border>
+                                    </ControlTemplate>
+                                </Button.Template>
+                            </Button>
                         </Grid>
                     </Border>
 
                     <!-- Main DataGrid Tồn Kho -->
                     <Border Grid.Row="1" Background="#FFFFFF" BorderBrush="#E2E8F0" BorderThickness="1" CornerRadius="10">
                         <Grid>
-                            <DataGrid ItemsSource="{Binding StockEntries}" 
-                                      Visibility="{Binding HasStockEntries, Converter={StaticResource BoolToVis}}"
-                                      AutoGenerateColumns="False" 
-                                      CanUserAddRows="False" 
-                                      CanUserDeleteRows="False"
-                                      IsReadOnly="True"
-                                      HeadersVisibility="Column"
-                                      GridLinesVisibility="Horizontal"
-                                      HorizontalGridLinesBrush="#F1F5F9"
-                                      Background="Transparent"
-                                      BorderThickness="0"
-                                      RowHeight="36">
+                            <DataGrid ItemsSource="{Binding StockEntries}" Visibility="{Binding HasStockEntries, Converter={StaticResource BoolToVis}}"
+                                      Style="{StaticResource WorkspaceTable}" BorderThickness="0" RowHeight="40">
                                 <DataGrid.Columns>
-                                    <DataGridTextColumn Header="Mã SKU" Binding="{Binding SkuCode}" Width="110" FontWeight="Bold"/>
+                                    <DataGridTextColumn Header="Mã SKU" Binding="{Binding SkuCode}" Width="115" FontWeight="Bold"/>
                                     <DataGridTextColumn Header="Mã vạch" Binding="{Binding Barcode}" Width="135" Foreground="#64748B"/>
                                     <DataGridTextColumn Header="Tên hàng hóa" Binding="{Binding ProductName}" Width="*" FontWeight="Medium"/>
-                                    <DataGridTextColumn Header="Tồn kho" Binding="{Binding QtyOnHand, StringFormat='{}{0:0.##}'}" Width="90" FontWeight="Bold"/>
-                                    <DataGridTextColumn Header="Định mức tồn" Binding="{Binding MinStock, StringFormat='{}{0:0.##}'}" Width="105" Foreground="#64748B"/>
+                                    <DataGridTextColumn Header="Tồn kho" Binding="{Binding QtyOnHand, StringFormat='{}{0:0.##}'}" Width="85" FontWeight="Bold"/>
+                                    <DataGridTextColumn Header="Định mức" Binding="{Binding MinStock, StringFormat='{}{0:0.##}'}" Width="85" Foreground="#64748B"/>
                                     
                                     <DataGridTemplateColumn Header="Trạng thái" Width="115">
                                         <DataGridTemplateColumn.CellTemplate>
@@ -428,24 +309,34 @@
                                         </DataGridTemplateColumn.CellTemplate>
                                     </DataGridTemplateColumn>
 
-                                    <DataGridTextColumn Header="Cập nhật cuối" Binding="{Binding LastUpdatedFormatted}" Width="135" Foreground="#64748B"/>
+                                    <DataGridTextColumn Header="Cập nhật cuối" Binding="{Binding LastUpdatedFormatted}" Width="130" Foreground="#64748B"/>
 
-                                    <DataGridTemplateColumn Width="85">
+                                    <DataGridTemplateColumn Header="Thao tác" Width="185">
                                         <DataGridTemplateColumn.CellTemplate>
                                             <DataTemplate>
-                                                <Button Command="{Binding DataContext.OpenDisposeModalCommand, RelativeSource={RelativeSource AncestorType=DataGrid}}"
-                                                        CommandParameter="{Binding}"
-                                                        Background="#FEF2F2" Foreground="#DC2626"
-                                                        BorderBrush="#FECACA" BorderThickness="1"
-                                                        Height="24" Padding="8,0" FontSize="11" FontWeight="SemiBold" Cursor="Hand">
-                                                    <Button.Template>
-                                                        <ControlTemplate TargetType="Button">
-                                                            <Border Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="6" Padding="{TemplateBinding Padding}">
-                                                                <TextBlock Text="Xuất hủy" Foreground="{TemplateBinding Foreground}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                                                            </Border>
-                                                        </ControlTemplate>
-                                                    </Button.Template>
-                                                </Button>
+                                                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                                    <Button Command="{Binding DataContext.OpenHistoryForStockEntryCommand, RelativeSource={RelativeSource AncestorType=DataGrid}}" CommandParameter="{Binding}"
+                                                            Background="#EFF6FF" Foreground="#2563EB" BorderBrush="#BFDBFE" BorderThickness="1" Height="26" Padding="8,0" Margin="0,0,6,0" FontSize="11" FontWeight="SemiBold" Cursor="Hand"
+                                                            ToolTip="Xem lô hàng &amp; lịch sử biến động của SKU này">
+                                                        <Button.Template>
+                                                            <ControlTemplate TargetType="Button">
+                                                                <Border Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="6" Padding="{TemplateBinding Padding}">
+                                                                    <TextBlock Text="Lô &amp; Lịch sử" Foreground="{TemplateBinding Foreground}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                                                </Border>
+                                                            </ControlTemplate>
+                                                        </Button.Template>
+                                                    </Button>
+                                                    <Button Command="{Binding DataContext.OpenDisposeModalCommand, RelativeSource={RelativeSource AncestorType=DataGrid}}" CommandParameter="{Binding}"
+                                                            Background="#FEF2F2" Foreground="#DC2626" BorderBrush="#FECACA" BorderThickness="1" Height="26" Padding="8,0" FontSize="11" FontWeight="SemiBold" Cursor="Hand">
+                                                        <Button.Template>
+                                                            <ControlTemplate TargetType="Button">
+                                                                <Border Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="6" Padding="{TemplateBinding Padding}">
+                                                                    <TextBlock Text="Xuất hủy" Foreground="{TemplateBinding Foreground}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                                                </Border>
+                                                            </ControlTemplate>
+                                                        </Button.Template>
+                                                    </Button>
+                                                </StackPanel>
                                             </DataTemplate>
                                         </DataGridTemplateColumn.CellTemplate>
                                     </DataGridTemplateColumn>
@@ -453,8 +344,7 @@
                             </DataGrid>
 
                             <!-- Empty state nếu không tìm thấy kết quả -->
-                            <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center"
-                                        Visibility="{Binding HasNoStockEntries, Converter={StaticResource BoolToVis}}">
+                            <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" Visibility="{Binding HasNoStockEntries, Converter={StaticResource BoolToVis}}">
                                 <Border Width="48" Height="48" CornerRadius="24" Background="#F1F5F9" Margin="0,0,0,8" HorizontalAlignment="Center">
                                     <ui:SymbolIcon Symbol="Search24" FontSize="20" Foreground="#94A3B8" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                                 </Border>
@@ -476,15 +366,12 @@
 
                         <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,16,0">
                             <TextBlock Text="Hiển thị:" FontSize="12" Foreground="#64748B" VerticalAlignment="Center" Margin="0,0,6,0"/>
-                            <ComboBox ItemsSource="{Binding PageSizeOptions}" SelectedItem="{Binding PageSize, Mode=TwoWay}"
-                                      Height="32" Width="68" FontSize="12" VerticalContentAlignment="Center"/>
+                            <ComboBox ItemsSource="{Binding PageSizeOptions}" SelectedItem="{Binding PageSize, Mode=TwoWay}" Height="32" Width="68" FontSize="12" VerticalContentAlignment="Center"/>
                             <TextBlock Text="dòng" FontSize="12" Foreground="#64748B" VerticalAlignment="Center" Margin="6,0,0,0"/>
                         </StackPanel>
 
                         <StackPanel Grid.Column="2" Orientation="Horizontal">
-                            <Button Command="{Binding PreviousPageCommand}" IsEnabled="{Binding HasPreviousPage}"
-                                    Background="#FFFFFF" BorderBrush="#E2E8F0" BorderThickness="1"
-                                    Height="32" Padding="14,0" Margin="0,0,6,0" Cursor="Hand">
+                            <Button Command="{Binding PreviousPageCommand}" IsEnabled="{Binding HasPreviousPage}" Background="#FFFFFF" BorderBrush="#E2E8F0" BorderThickness="1" Height="32" Padding="14,0" Margin="0,0,6,0" Cursor="Hand">
                                 <Button.Template>
                                     <ControlTemplate TargetType="Button">
                                         <Border Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="8" Padding="{TemplateBinding Padding}">
@@ -493,9 +380,7 @@
                                     </ControlTemplate>
                                 </Button.Template>
                             </Button>
-                            <Button Command="{Binding NextPageCommand}" IsEnabled="{Binding HasNextPage}"
-                                    Background="#FFFFFF" BorderBrush="#E2E8F0" BorderThickness="1"
-                                    Height="32" Padding="14,0" Cursor="Hand">
+                            <Button Command="{Binding NextPageCommand}" IsEnabled="{Binding HasNextPage}" Background="#FFFFFF" BorderBrush="#E2E8F0" BorderThickness="1" Height="32" Padding="14,0" Cursor="Hand">
                                 <Button.Template>
                                     <ControlTemplate TargetType="Button">
                                         <Border Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="8" Padding="{TemplateBinding Padding}">
@@ -529,60 +414,32 @@
                             </Grid.ColumnDefinitions>
 
                             <!-- Search input -->
-                            <Border Grid.Column="0" Background="#F8FAFC" BorderBrush="#E2E8F0" BorderThickness="1" CornerRadius="8" Height="36" Margin="0,0,8,0">
-                                <Grid>
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="34"/>
-                                        <ColumnDefinition Width="*"/>
-                                    </Grid.ColumnDefinitions>
-                                    <ui:SymbolIcon Grid.Column="0" Symbol="Search24" FontSize="14" Foreground="#94A3B8" HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                                    <TextBox Grid.Column="1" 
-                                             Text="{Binding VoucherSearchKeyword, UpdateSourceTrigger=PropertyChanged}" 
-                                             Background="Transparent" BorderThickness="0"
-                                             FontSize="12.5" VerticalContentAlignment="Center" Padding="0,0,8,0">
-                                        <TextBox.InputBindings>
-                                            <KeyBinding Key="Return" Command="{Binding LoadStockInVouchersCommand}"/>
-                                        </TextBox.InputBindings>
-                                    </TextBox>
-                                </Grid>
-                            </Border>
+                            <shared:TextInputField Grid.Column="0" Icon="Search24" CornerRadius="8" Height="36" Margin="0,0,8,0"
+                                                   Text="{Binding VoucherSearchKeyword, UpdateSourceTrigger=PropertyChanged}"
+                                                   PlaceholderText="Tìm mã phiếu PN-..., tên NCC..."/>
 
                             <!-- Supplier dropdown -->
                             <Border Grid.Column="1" Background="#F8FAFC" BorderBrush="#E2E8F0" BorderThickness="1" CornerRadius="8" Height="36" Margin="0,0,8,0" Padding="6,0">
-                                <ComboBox ItemsSource="{Binding Suppliers}"
-                                          SelectedItem="{Binding SelectedVoucherSupplierFilter}"
-                                          DisplayMemberPath="DisplayText"
-                                          Background="Transparent" BorderThickness="0"
-                                          FontSize="12" VerticalAlignment="Center"/>
+                                <ComboBox ItemsSource="{Binding Suppliers}" SelectedItem="{Binding SelectedVoucherSupplierFilter}" DisplayMemberPath="DisplayText" Background="Transparent" BorderThickness="0" FontSize="12" VerticalAlignment="Center"/>
                             </Border>
 
                             <!-- Status dropdown -->
                             <Border Grid.Column="2" Background="#F8FAFC" BorderBrush="#E2E8F0" BorderThickness="1" CornerRadius="8" Height="36" Margin="0,0,8,0" Padding="6,0">
-                                <ComboBox ItemsSource="{Binding VoucherStatusFilterOptions}"
-                                          SelectedItem="{Binding SelectedVoucherStatus}"
-                                          Background="Transparent" BorderThickness="0"
-                                          FontSize="12" VerticalAlignment="Center"/>
+                                <ComboBox ItemsSource="{Binding VoucherStatusFilterOptions}" SelectedItem="{Binding SelectedVoucherStatus}" Background="Transparent" BorderThickness="0" FontSize="12" VerticalAlignment="Center"/>
                             </Border>
 
                             <!-- Date From -->
                             <Border Grid.Column="3" Background="#F8FAFC" BorderBrush="#E2E8F0" BorderThickness="1" CornerRadius="8" Height="36" Margin="0,0,8,0" Padding="4,0">
-                                <DatePicker SelectedDate="{Binding VoucherFromDate, Mode=TwoWay}"
-                                            Background="Transparent" BorderThickness="0"
-                                            FontSize="11.5" VerticalAlignment="Center"/>
+                                <DatePicker SelectedDate="{Binding VoucherFromDate, Mode=TwoWay}" Background="Transparent" BorderThickness="0" FontSize="11.5" VerticalAlignment="Center"/>
                             </Border>
 
                             <!-- Date To -->
                             <Border Grid.Column="4" Background="#F8FAFC" BorderBrush="#E2E8F0" BorderThickness="1" CornerRadius="8" Height="36" Margin="0,0,8,0" Padding="4,0">
-                                <DatePicker SelectedDate="{Binding VoucherToDate, Mode=TwoWay}"
-                                            Background="Transparent" BorderThickness="0"
-                                            FontSize="11.5" VerticalAlignment="Center"/>
+                                <DatePicker SelectedDate="{Binding VoucherToDate, Mode=TwoWay}" Background="Transparent" BorderThickness="0" FontSize="11.5" VerticalAlignment="Center"/>
                             </Border>
 
                             <!-- Filter Button -->
-                            <Button Grid.Column="5" Command="{Binding LoadStockInVouchersCommand}"
-                                    Background="#FFF7ED" Foreground="#EB7F0E"
-                                    BorderBrush="#FED7AA" BorderThickness="1"
-                                    Height="36" Padding="14,0" FontWeight="SemiBold" Cursor="Hand">
+                            <Button Grid.Column="5" Command="{Binding LoadStockInVouchersCommand}" Background="#FFF7ED" Foreground="#EB7F0E" BorderBrush="#FED7AA" BorderThickness="1" Height="36" Padding="14,0" FontWeight="SemiBold" Cursor="Hand">
                                 <Button.Template>
                                     <ControlTemplate TargetType="Button">
                                         <Border Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="8" Padding="{TemplateBinding Padding}">
@@ -600,18 +457,8 @@
                     <!-- DataGrid Vouchers (Sử dụng ShortId hiển thị mã phiếu chuẩn PN-XXXXXXXX) -->
                     <Border Grid.Row="1" Background="#FFFFFF" BorderBrush="#E2E8F0" BorderThickness="1" CornerRadius="10">
                         <Grid>
-                            <DataGrid ItemsSource="{Binding StockInVouchers}" 
-                                      Visibility="{Binding HasStockInVouchers, Converter={StaticResource BoolToVis}}"
-                                      AutoGenerateColumns="False" 
-                                      CanUserAddRows="False" 
-                                      CanUserDeleteRows="False"
-                                      IsReadOnly="True"
-                                      HeadersVisibility="Column"
-                                      GridLinesVisibility="Horizontal"
-                                      HorizontalGridLinesBrush="#F1F5F9"
-                                      Background="Transparent"
-                                      BorderThickness="0"
-                                      RowHeight="38">
+                            <DataGrid ItemsSource="{Binding StockInVouchers}" Visibility="{Binding HasStockInVouchers, Converter={StaticResource BoolToVis}}"
+                                      Style="{StaticResource WorkspaceTable}" BorderThickness="0" RowHeight="40">
                                 <DataGrid.Columns>
                                     <DataGridTextColumn Header="Mã phiếu" Binding="{Binding ShortId}" Width="130" FontWeight="Bold"/>
                                     <DataGridTextColumn Header="NCC" Binding="{Binding SupplierName}" Width="*" FontWeight="Medium"/>
@@ -633,24 +480,13 @@
                                         <DataGridTemplateColumn.CellTemplate>
                                             <DataTemplate>
                                                 <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                                                    <Button Command="{Binding DataContext.OpenViewStockInModalCommand, RelativeSource={RelativeSource AncestorType=DataGrid}}"
-                                                            CommandParameter="{Binding}"
-                                                            ToolTip="Xem chi tiết phiếu nhập"
-                                                            Background="Transparent" BorderThickness="0" Padding="4" Cursor="Hand" Margin="0,0,4,0">
+                                                    <Button Command="{Binding DataContext.OpenViewStockInModalCommand, RelativeSource={RelativeSource AncestorType=DataGrid}}" CommandParameter="{Binding}" ToolTip="Xem chi tiết phiếu nhập" Background="Transparent" BorderThickness="0" Padding="4" Cursor="Hand" Margin="0,0,4,0">
                                                         <ui:SymbolIcon Symbol="Document24" FontSize="14" Foreground="#64748B"/>
                                                     </Button>
-                                                    <Button Command="{Binding DataContext.CompleteVoucherCommand, RelativeSource={RelativeSource AncestorType=DataGrid}}"
-                                                            CommandParameter="{Binding}"
-                                                            ToolTip="Hoàn thành nhập kho"
-                                                            Visibility="{Binding CanComplete, Converter={StaticResource BoolToVis}}"
-                                                            Background="Transparent" BorderThickness="0" Padding="4" Cursor="Hand" Margin="0,0,4,0">
+                                                    <Button Command="{Binding DataContext.CompleteVoucherCommand, RelativeSource={RelativeSource AncestorType=DataGrid}}" CommandParameter="{Binding}" ToolTip="Hoàn thành nhập kho" Visibility="{Binding CanComplete, Converter={StaticResource BoolToVis}}" Background="Transparent" BorderThickness="0" Padding="4" Cursor="Hand" Margin="0,0,4,0">
                                                         <ui:SymbolIcon Symbol="Checkmark24" FontSize="14" Foreground="#10B981"/>
                                                     </Button>
-                                                    <Button Command="{Binding DataContext.CancelVoucherCommand, RelativeSource={RelativeSource AncestorType=DataGrid}}"
-                                                            CommandParameter="{Binding}"
-                                                            ToolTip="Hủy phiếu nhập"
-                                                            Visibility="{Binding CanCancel, Converter={StaticResource BoolToVis}}"
-                                                            Background="Transparent" BorderThickness="0" Padding="4" Cursor="Hand">
+                                                    <Button Command="{Binding DataContext.CancelVoucherCommand, RelativeSource={RelativeSource AncestorType=DataGrid}}" CommandParameter="{Binding}" ToolTip="Hủy phiếu nhập" Visibility="{Binding CanCancel, Converter={StaticResource BoolToVis}}" Background="Transparent" BorderThickness="0" Padding="4" Cursor="Hand">
                                                         <ui:SymbolIcon Symbol="Dismiss24" FontSize="14" Foreground="#EF4444"/>
                                                     </Button>
                                                 </StackPanel>
@@ -660,8 +496,7 @@
                                 </DataGrid.Columns>
                             </DataGrid>
 
-                            <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center"
-                                        Visibility="{Binding HasNoStockInVouchers, Converter={StaticResource BoolToVis}}">
+                            <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" Visibility="{Binding HasNoStockInVouchers, Converter={StaticResource BoolToVis}}">
                                 <Border Width="48" Height="48" CornerRadius="24" Background="#F1F5F9" Margin="0,0,0,8" HorizontalAlignment="Center">
                                     <ui:SymbolIcon Symbol="Box24" FontSize="20" Foreground="#94A3B8" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                                 </Border>
@@ -683,15 +518,12 @@
 
                         <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,16,0">
                             <TextBlock Text="Hiển thị:" FontSize="12" Foreground="#64748B" VerticalAlignment="Center" Margin="0,0,6,0"/>
-                            <ComboBox ItemsSource="{Binding VoucherPageSizeOptions}" SelectedItem="{Binding VoucherPageSize, Mode=TwoWay}"
-                                      Height="32" Width="68" FontSize="12" VerticalContentAlignment="Center"/>
+                            <ComboBox ItemsSource="{Binding VoucherPageSizeOptions}" SelectedItem="{Binding VoucherPageSize, Mode=TwoWay}" Height="32" Width="68" FontSize="12" VerticalContentAlignment="Center"/>
                             <TextBlock Text="dòng" FontSize="12" Foreground="#64748B" VerticalAlignment="Center" Margin="6,0,0,0"/>
                         </StackPanel>
 
                         <StackPanel Grid.Column="2" Orientation="Horizontal">
-                            <Button Command="{Binding PreviousVoucherPageCommand}" IsEnabled="{Binding HasPreviousVoucherPage}"
-                                    Background="#FFFFFF" BorderBrush="#E2E8F0" BorderThickness="1"
-                                    Height="32" Padding="14,0" Margin="0,0,6,0" Cursor="Hand">
+                            <Button Command="{Binding PreviousVoucherPageCommand}" IsEnabled="{Binding HasPreviousVoucherPage}" Background="#FFFFFF" BorderBrush="#E2E8F0" BorderThickness="1" Height="32" Padding="14,0" Margin="0,0,6,0" Cursor="Hand">
                                 <Button.Template>
                                     <ControlTemplate TargetType="Button">
                                         <Border Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="8" Padding="{TemplateBinding Padding}">
@@ -700,9 +532,7 @@
                                     </ControlTemplate>
                                 </Button.Template>
                             </Button>
-                            <Button Command="{Binding NextVoucherPageCommand}" IsEnabled="{Binding HasNextVoucherPage}"
-                                    Background="#FFFFFF" BorderBrush="#E2E8F0" BorderThickness="1"
-                                    Height="32" Padding="14,0" Cursor="Hand">
+                            <Button Command="{Binding NextVoucherPageCommand}" IsEnabled="{Binding HasNextVoucherPage}" Background="#FFFFFF" BorderBrush="#E2E8F0" BorderThickness="1" Height="32" Padding="14,0" Cursor="Hand">
                                 <Button.Template>
                                     <ControlTemplate TargetType="Button">
                                         <Border Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="8" Padding="{TemplateBinding Padding}">
@@ -736,15 +566,10 @@
                             <TextBlock Grid.Column="0" Text="Trạng thái kiểm kê:" FontSize="12" FontWeight="SemiBold" Foreground="#334155" VerticalAlignment="Center" Margin="0,0,10,0"/>
 
                             <Border Grid.Column="1" Background="#F8FAFC" BorderBrush="#E2E8F0" BorderThickness="1" CornerRadius="8" Height="36" Padding="6,0">
-                                <ComboBox ItemsSource="{Binding StockTakeStatusOptions}"
-                                          SelectedItem="{Binding SelectedStockTakeStatus}"
-                                          Background="Transparent" BorderThickness="0"
-                                          FontSize="12" VerticalAlignment="Center"/>
+                                <ComboBox ItemsSource="{Binding StockTakeStatusOptions}" SelectedItem="{Binding SelectedStockTakeStatus}" Background="Transparent" BorderThickness="0" FontSize="12" VerticalAlignment="Center"/>
                             </Border>
 
-                            <Button Grid.Column="3" Command="{Binding OpenCreateStockTakeModalCommand}"
-                                    Background="#EB7F0E" Foreground="#FFFFFF"
-                                    Height="36" Padding="16,0" FontWeight="Bold" Cursor="Hand">
+                            <Button Grid.Column="3" Command="{Binding OpenCreateStockTakeModalCommand}" Background="#EB7F0E" Foreground="#FFFFFF" Height="36" Padding="16,0" FontWeight="Bold" Cursor="Hand">
                                 <Button.Template>
                                     <ControlTemplate TargetType="Button">
                                         <Border Background="{TemplateBinding Background}" CornerRadius="8" Padding="{TemplateBinding Padding}">
@@ -762,18 +587,8 @@
                     <!-- DataGrid Đợt kiểm kê -->
                     <Border Grid.Row="1" Background="#FFFFFF" BorderBrush="#E2E8F0" BorderThickness="1" CornerRadius="10">
                         <Grid>
-                            <DataGrid ItemsSource="{Binding StockTakes}" 
-                                      Visibility="{Binding HasStockTakes, Converter={StaticResource BoolToVis}}"
-                                      AutoGenerateColumns="False" 
-                                      CanUserAddRows="False" 
-                                      CanUserDeleteRows="False"
-                                      IsReadOnly="True"
-                                      HeadersVisibility="Column"
-                                      GridLinesVisibility="Horizontal"
-                                      HorizontalGridLinesBrush="#F1F5F9"
-                                      Background="Transparent"
-                                      BorderThickness="0"
-                                      RowHeight="38">
+                            <DataGrid ItemsSource="{Binding StockTakes}" Visibility="{Binding HasStockTakes, Converter={StaticResource BoolToVis}}"
+                                      Style="{StaticResource WorkspaceTable}" BorderThickness="0" RowHeight="40">
                                 <DataGrid.Columns>
                                     <DataGridTextColumn Header="Mã đợt kiểm kê" Binding="{Binding CodeFormatted}" Width="140" FontWeight="Bold"/>
                                     <DataGridTextColumn Header="Mục đích / Ghi chú" Binding="{Binding Note}" Width="*" FontWeight="Medium"/>
@@ -791,14 +606,10 @@
                                     <DataGridTextColumn Header="Thời gian tạo" Binding="{Binding CreatedAtFormatted}" Width="150" Foreground="#64748B"/>
                                     <DataGridTextColumn Header="Thời gian duyệt" Binding="{Binding ApprovedAtFormatted}" Width="150" Foreground="#64748B"/>
 
-                                    <DataGridTemplateColumn Width="90">
+                                    <DataGridTemplateColumn Header="Thao tác" Width="95">
                                         <DataGridTemplateColumn.CellTemplate>
                                             <DataTemplate>
-                                                <Button Command="{Binding DataContext.OpenStockTakeDetailModalCommand, RelativeSource={RelativeSource AncestorType=DataGrid}}"
-                                                        CommandParameter="{Binding}"
-                                                        Background="#EFF6FF" Foreground="#2563EB"
-                                                        BorderBrush="#BFDBFE" BorderThickness="1"
-                                                        Height="26" Padding="10,0" FontSize="11.5" FontWeight="SemiBold" Cursor="Hand">
+                                                <Button Command="{Binding DataContext.OpenStockTakeDetailModalCommand, RelativeSource={RelativeSource AncestorType=DataGrid}}" CommandParameter="{Binding}" Background="#EFF6FF" Foreground="#2563EB" BorderBrush="#BFDBFE" BorderThickness="1" Height="26" Padding="10,0" FontSize="11.5" FontWeight="SemiBold" Cursor="Hand">
                                                     <Button.Template>
                                                         <ControlTemplate TargetType="Button">
                                                             <Border Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="6" Padding="{TemplateBinding Padding}">
@@ -814,17 +625,13 @@
                             </DataGrid>
 
                             <!-- EMPTY STATE: Khi chưa có đợt kiểm kê nào -->
-                            <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center"
-                                        Visibility="{Binding HasNoStockTakes, Converter={StaticResource BoolToVis}}">
+                            <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" Visibility="{Binding HasNoStockTakes, Converter={StaticResource BoolToVis}}">
                                 <Border Width="56" Height="56" CornerRadius="28" Background="#FFF7ED" Margin="0,0,0,12" HorizontalAlignment="Center">
                                     <ui:SymbolIcon Symbol="ClipboardTask24" FontSize="24" Foreground="#EB7F0E" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                                 </Border>
                                 <TextBlock Text="Chưa có đợt kiểm kê nào trong hệ thống" FontSize="14" FontWeight="Bold" Foreground="#0F172A" HorizontalAlignment="Center"/>
-                                <TextBlock Text="Tạo đợt kiểm kê mới để đối soát tồn thực tế tại quầy với số liệu phần mềm và tự động cân chỉnh sai lệch." 
-                                           FontSize="12" Foreground="#64748B" Margin="0,4,0,16" HorizontalAlignment="Center" MaxWidth="480" TextWrapping="Wrap" TextAlignment="Center"/>
-                                <Button Command="{Binding OpenCreateStockTakeModalCommand}"
-                                        Background="#EB7F0E" Foreground="#FFFFFF"
-                                        Height="36" Padding="18,0" FontWeight="Bold" Cursor="Hand" HorizontalAlignment="Center">
+                                <TextBlock Text="Tạo đợt kiểm kê mới để đối soát tồn thực tế tại quầy với số liệu phần mềm và tự động cân chỉnh sai lệch." FontSize="12" Foreground="#64748B" Margin="0,4,0,16" HorizontalAlignment="Center" MaxWidth="480" TextWrapping="Wrap" TextAlignment="Center"/>
+                                <Button Command="{Binding OpenCreateStockTakeModalCommand}" Background="#EB7F0E" Foreground="#FFFFFF" Height="36" Padding="18,0" FontWeight="Bold" Cursor="Hand" HorizontalAlignment="Center">
                                     <Button.Template>
                                         <ControlTemplate TargetType="Button">
                                             <Border Background="{TemplateBinding Background}" CornerRadius="8" Padding="{TemplateBinding Padding}">
@@ -852,15 +659,12 @@
 
                         <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,16,0">
                             <TextBlock Text="Hiển thị:" FontSize="12" Foreground="#64748B" VerticalAlignment="Center" Margin="0,0,6,0"/>
-                            <ComboBox ItemsSource="{Binding StockTakePageSizeOptions}" SelectedItem="{Binding StockTakePageSize, Mode=TwoWay}"
-                                      Height="32" Width="68" FontSize="12" VerticalContentAlignment="Center"/>
+                            <ComboBox ItemsSource="{Binding StockTakePageSizeOptions}" SelectedItem="{Binding StockTakePageSize, Mode=TwoWay}" Height="32" Width="68" FontSize="12" VerticalContentAlignment="Center"/>
                             <TextBlock Text="dòng" FontSize="12" Foreground="#64748B" VerticalAlignment="Center" Margin="6,0,0,0"/>
                         </StackPanel>
 
                         <StackPanel Grid.Column="2" Orientation="Horizontal">
-                            <Button Command="{Binding PreviousStockTakePageCommand}" IsEnabled="{Binding HasPreviousStockTakePage}"
-                                    Background="#FFFFFF" BorderBrush="#E2E8F0" BorderThickness="1"
-                                    Height="32" Padding="14,0" Margin="0,0,6,0" Cursor="Hand">
+                            <Button Command="{Binding PreviousStockTakePageCommand}" IsEnabled="{Binding HasPreviousStockTakePage}" Background="#FFFFFF" BorderBrush="#E2E8F0" BorderThickness="1" Height="32" Padding="14,0" Margin="0,0,6,0" Cursor="Hand">
                                 <Button.Template>
                                     <ControlTemplate TargetType="Button">
                                         <Border Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="8" Padding="{TemplateBinding Padding}">
@@ -869,9 +673,7 @@
                                     </ControlTemplate>
                                 </Button.Template>
                             </Button>
-                            <Button Command="{Binding NextStockTakePageCommand}" IsEnabled="{Binding HasNextStockTakePage}"
-                                    Background="#FFFFFF" BorderBrush="#E2E8F0" BorderThickness="1"
-                                    Height="32" Padding="14,0" Cursor="Hand">
+                            <Button Command="{Binding NextStockTakePageCommand}" IsEnabled="{Binding HasNextStockTakePage}" Background="#FFFFFF" BorderBrush="#E2E8F0" BorderThickness="1" Height="32" Padding="14,0" Cursor="Hand">
                                 <Button.Template>
                                     <ControlTemplate TargetType="Button">
                                         <Border Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="8" Padding="{TemplateBinding Padding}">
@@ -884,160 +686,8 @@
                     </Grid>
                 </Grid>
 
-                <!-- ──────────────────── TAB 3: CẢNH BÁO THIẾU HÀNG (IsStockAlertTab) ──────────────────── -->
-                <Grid Visibility="{Binding IsStockAlertTab, Converter={StaticResource BoolToVis}}">
-                    <Grid.RowDefinitions>
-                        <RowDefinition Height="Auto"/>
-                        <RowDefinition Height="*"/>
-                        <RowDefinition Height="Auto"/>
-                    </Grid.RowDefinitions>
-
-                    <!-- Filter Toolbar -->
-                    <Border Grid.Row="0" Background="#FFFFFF" BorderBrush="#E2E8F0" BorderThickness="1" CornerRadius="10" Padding="12,8" Margin="0,0,0,10">
-                        <Grid>
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="2*"/>
-                                <ColumnDefinition Width="1.4*"/>
-                                <ColumnDefinition Width="Auto"/>
-                            </Grid.ColumnDefinitions>
-
-                            <Border Grid.Column="0" Background="#F8FAFC" BorderBrush="#E2E8F0" BorderThickness="1" CornerRadius="8" Height="36" Margin="0,0,10,0">
-                                <Grid>
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="34"/>
-                                        <ColumnDefinition Width="*"/>
-                                    </Grid.ColumnDefinitions>
-                                    <ui:SymbolIcon Grid.Column="0" Symbol="Search24" FontSize="14" Foreground="#94A3B8" HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                                    <TextBox Grid.Column="1" 
-                                             Text="{Binding SearchKeyword, UpdateSourceTrigger=PropertyChanged}" 
-                                             Background="Transparent" BorderThickness="0"
-                                             FontSize="12.5" VerticalContentAlignment="Center" Padding="0,0,8,0">
-                                        <TextBox.InputBindings>
-                                            <KeyBinding Key="Return" Command="{Binding LoadStockEntriesCommand}"/>
-                                        </TextBox.InputBindings>
-                                    </TextBox>
-                                </Grid>
-                            </Border>
-
-                            <Border Grid.Column="1" Background="#F8FAFC" BorderBrush="#E2E8F0" BorderThickness="1" CornerRadius="8" Height="36" Margin="0,0,12,0" Padding="6,0">
-                                <ComboBox ItemsSource="{Binding CategoriesFilter}" 
-                                          SelectedItem="{Binding SelectedCategoryFilter}" 
-                                          DisplayMemberPath="Name"
-                                          Background="Transparent" BorderThickness="0"
-                                          FontSize="12" VerticalAlignment="Center"/>
-                            </Border>
-
-                            <Button Grid.Column="2" Command="{Binding LoadStockEntriesCommand}"
-                                    Background="#FFF7ED" Foreground="#EB7F0E"
-                                    BorderBrush="#FED7AA" BorderThickness="1"
-                                    Height="36" Padding="14,0" FontWeight="SemiBold" Cursor="Hand">
-                                <Button.Template>
-                                    <ControlTemplate TargetType="Button">
-                                        <Border Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="8" Padding="{TemplateBinding Padding}">
-                                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                                                <ui:SymbolIcon Symbol="Filter24" FontSize="13" Margin="0,0,6,0"/>
-                                                <TextBlock Text="Lọc dữ liệu" FontSize="12"/>
-                                            </StackPanel>
-                                        </Border>
-                                    </ControlTemplate>
-                                </Button.Template>
-                            </Button>
-                        </Grid>
-                    </Border>
-
-                    <!-- Main DataGrid Cảnh Báo -->
-                    <Border Grid.Row="1" Background="#FFFFFF" BorderBrush="#E2E8F0" BorderThickness="1" CornerRadius="10">
-                        <Grid>
-                            <DataGrid ItemsSource="{Binding StockEntries}" 
-                                      Visibility="{Binding HasStockEntries, Converter={StaticResource BoolToVis}}"
-                                      AutoGenerateColumns="False" 
-                                      CanUserAddRows="False" 
-                                      CanUserDeleteRows="False"
-                                      IsReadOnly="True"
-                                      HeadersVisibility="Column"
-                                      GridLinesVisibility="Horizontal"
-                                      HorizontalGridLinesBrush="#F1F5F9"
-                                      Background="Transparent"
-                                      BorderThickness="0"
-                                      RowHeight="36">
-                                <DataGrid.Columns>
-                                    <DataGridTextColumn Header="Mã SKU" Binding="{Binding SkuCode}" Width="110" FontWeight="Bold"/>
-                                    <DataGridTextColumn Header="Mã vạch" Binding="{Binding Barcode}" Width="135" Foreground="#64748B"/>
-                                    <DataGridTextColumn Header="Tên hàng hóa" Binding="{Binding ProductName}" Width="*" FontWeight="Medium"/>
-                                    <DataGridTextColumn Header="Tồn hiện tại" Binding="{Binding QtyOnHand, StringFormat='{}{0:0.##}'}" Width="100" FontWeight="Bold" Foreground="#DC2626"/>
-                                    <DataGridTextColumn Header="Định mức tồn" Binding="{Binding MinStock, StringFormat='{}{0:0.##}'}" Width="105" Foreground="#64748B"/>
-                                    
-                                    <DataGridTemplateColumn Header="Trạng thái" Width="130">
-                                        <DataGridTemplateColumn.CellTemplate>
-                                            <DataTemplate>
-                                                <Border Background="{Binding StatusBadgeBg}" CornerRadius="6" Padding="8,3" HorizontalAlignment="Left">
-                                                    <TextBlock Text="{Binding StatusText}" FontSize="11" FontWeight="Bold" Foreground="{Binding StatusBadgeFg}"/>
-                                                </Border>
-                                            </DataTemplate>
-                                        </DataGridTemplateColumn.CellTemplate>
-                                    </DataGridTemplateColumn>
-
-                                    <DataGridTextColumn Header="Cập nhật cuối" Binding="{Binding LastUpdatedFormatted}" Width="140" Foreground="#64748B"/>
-                                </DataGrid.Columns>
-                            </DataGrid>
-
-                            <!-- Thông báo kho an toàn khi không có sản phẩm thiếu hàng -->
-                            <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center"
-                                        Visibility="{Binding HasNoStockEntries, Converter={StaticResource BoolToVis}}">
-                                <Border Width="48" Height="48" CornerRadius="24" Background="#ECFDF5" Margin="0,0,0,8" HorizontalAlignment="Center">
-                                    <ui:SymbolIcon Symbol="CheckmarkCircle24" FontSize="20" Foreground="#10B981" HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                                </Border>
-                                <TextBlock Text="Kho hàng đang ở trạng thái an toàn" FontSize="13" FontWeight="SemiBold" Foreground="#047857" HorizontalAlignment="Center"/>
-                                <TextBlock Text="Hiện tại không có mặt hàng nào bị hết hàng hoặc dưới định mức tồn tối thiểu." FontSize="11.5" Foreground="#64748B" Margin="0,2,0,0" HorizontalAlignment="Center"/>
-                            </StackPanel>
-                        </Grid>
-                    </Border>
-
-                    <!-- Pagination Controls -->
-                    <Grid Grid.Row="2" Margin="0,10,0,0">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="*"/>
-                            <ColumnDefinition Width="Auto"/>
-                            <ColumnDefinition Width="Auto"/>
-                        </Grid.ColumnDefinitions>
-
-                        <TextBlock Grid.Column="0" Text="{Binding PaginationSummary}" FontSize="12" Foreground="#64748B" VerticalAlignment="Center"/>
-
-                        <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,16,0">
-                            <TextBlock Text="Hiển thị:" FontSize="12" Foreground="#64748B" VerticalAlignment="Center" Margin="0,0,6,0"/>
-                            <ComboBox ItemsSource="{Binding PageSizeOptions}" SelectedItem="{Binding PageSize, Mode=TwoWay}"
-                                      Height="32" Width="68" FontSize="12" VerticalContentAlignment="Center"/>
-                            <TextBlock Text="dòng" FontSize="12" Foreground="#64748B" VerticalAlignment="Center" Margin="6,0,0,0"/>
-                        </StackPanel>
-
-                        <StackPanel Grid.Column="2" Orientation="Horizontal">
-                            <Button Command="{Binding PreviousPageCommand}" IsEnabled="{Binding HasPreviousPage}"
-                                    Background="#FFFFFF" BorderBrush="#E2E8F0" BorderThickness="1"
-                                    Height="32" Padding="14,0" Margin="0,0,6,0" Cursor="Hand">
-                                <Button.Template>
-                                    <ControlTemplate TargetType="Button">
-                                        <Border Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="8" Padding="{TemplateBinding Padding}">
-                                            <TextBlock Text="&lt; Trước" FontSize="12" FontWeight="SemiBold" Foreground="#334155"/>
-                                        </Border>
-                                    </ControlTemplate>
-                                </Button.Template>
-                            </Button>
-                            <Button Command="{Binding NextPageCommand}" IsEnabled="{Binding HasNextPage}"
-                                    Background="#FFFFFF" BorderBrush="#E2E8F0" BorderThickness="1"
-                                    Height="32" Padding="14,0" Cursor="Hand">
-                                <Button.Template>
-                                    <ControlTemplate TargetType="Button">
-                                        <Border Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="8" Padding="{TemplateBinding Padding}">
-                                            <TextBlock Text="Sau &gt;" FontSize="12" FontWeight="SemiBold" Foreground="#334155"/>
-                                        </Border>
-                                    </ControlTemplate>
-                                </Button.Template>
-                            </Button>
-                        </StackPanel>
-                    </Grid>
-                </Grid>
             </Grid>
-        </Grid>
+        </Grid><ContentControl Content="{Binding Sections.ActiveWorkspace}" Visibility="{Binding Sections.IsWorkspace, Converter={StaticResource BoolToVis}}" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch" Grid.Row="4"/></Grid>
 
         <!-- ════════════════════ OVERLAY MODALS ════════════════════ -->
         <!-- ════════════════════ MODAL: XEM TRƯỚC (PREVIEW) NHẬP KHO TỪ EXCEL ════════════════════ -->
@@ -1046,10 +696,7 @@
             <Border Background="#66000000"/>
 
             <!-- Dialog Card -->
-            <Border Width="960" MaxHeight="680" VerticalAlignment="Center" HorizontalAlignment="Center"
-                    Background="#FFFFFF"
-                    BorderBrush="#CBD5E1"
-                    BorderThickness="1" CornerRadius="16" Padding="24">
+            <Border Width="960" MaxHeight="680" VerticalAlignment="Center" HorizontalAlignment="Center" Background="#FFFFFF" BorderBrush="#CBD5E1" BorderThickness="1" CornerRadius="16" Padding="24">
                 <Border.Effect>
                     <DropShadowEffect BlurRadius="30" ShadowDepth="6" Direction="270" Color="#000000" Opacity="0.25"/>
                 </Border.Effect>
@@ -1083,8 +730,7 @@
                                 </StackPanel>
                             </StackPanel>
                         </StackPanel>
-                        <Button Grid.Column="1" Command="{Binding CloseStockInPreviewModalCommand}"
-                                Width="32" Height="32" Background="Transparent" BorderThickness="0" Cursor="Hand">
+                        <Button Grid.Column="1" Command="{Binding CloseStockInPreviewModalCommand}" Width="32" Height="32" Background="Transparent" BorderThickness="0" Cursor="Hand">
                             <ui:SymbolIcon Symbol="Dismiss24" FontSize="16" Foreground="#64748B"/>
                         </Button>
                     </Grid>
@@ -1229,8 +875,7 @@
                     </Border>
 
                     <!-- Row 3: Chi tiết cảnh báo lỗi (nếu có) -->
-                    <Border Grid.Row="3" Background="#FFF5F5" BorderBrush="#FECACA" BorderThickness="1" CornerRadius="8" Padding="10" Margin="0,0,0,12"
-                            Visibility="{Binding HasStockInPreviewErrors, Converter={StaticResource BoolToVis}}">
+                    <Border Grid.Row="3" Background="#FFF5F5" BorderBrush="#FECACA" BorderThickness="1" CornerRadius="8" Padding="10" Margin="0,0,0,12" Visibility="{Binding HasStockInPreviewErrors, Converter={StaticResource BoolToVis}}">
                         <ScrollViewer VerticalScrollBarVisibility="Auto" MaxHeight="80">
                             <StackPanel>
                                 <TextBlock Text="Các dòng cần điều chỉnh trong file Excel:" FontSize="11" FontWeight="Bold" Foreground="#DC2626" Margin="0,0,0,4"/>
@@ -1261,11 +906,7 @@
                         </StackPanel>
 
                         <StackPanel Grid.Column="1" Orientation="Horizontal">
-                            <Button Command="{Binding CloseStockInPreviewModalCommand}"
-                                    Content="Hủy bỏ" Height="36" Padding="16,0"
-                                    Background="White" BorderBrush="#CBD5E1" BorderThickness="1"
-                                    Foreground="#475569" FontWeight="SemiBold" FontSize="12"
-                                    Cursor="Hand" Margin="0,0,10,0">
+                            <Button Command="{Binding CloseStockInPreviewModalCommand}" Content="Hủy bỏ" Height="36" Padding="16,0" Background="White" BorderBrush="#CBD5E1" BorderThickness="1" Foreground="#475569" FontWeight="SemiBold" FontSize="12" Cursor="Hand" Margin="0,0,10,0">
                                 <Button.Template>
                                     <ControlTemplate TargetType="Button">
                                         <Border Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="8" Padding="{TemplateBinding Padding}">
@@ -1275,10 +916,7 @@
                                 </Button.Template>
                             </Button>
 
-                            <Button Command="{Binding ConfirmStockInBulkImportCommand}"
-                                    Height="36" Padding="18,0"
-                                    Background="#EB7F0E" BorderThickness="0"
-                                    Foreground="White" FontWeight="Bold" FontSize="12" Cursor="Hand">
+                            <Button Command="{Binding ConfirmStockInBulkImportCommand}" Height="36" Padding="18,0" Background="#EB7F0E" BorderThickness="0" Foreground="White" FontWeight="Bold" FontSize="12" Cursor="Hand">
                                 <Button.Template>
                                     <ControlTemplate TargetType="Button">
                                         <Border Background="{TemplateBinding Background}" CornerRadius="8" Padding="{TemplateBinding Padding}">
@@ -1318,4 +956,4 @@
             </Border>
         </Grid>
     </Grid>
-</UserControl>
+ </UserControl>

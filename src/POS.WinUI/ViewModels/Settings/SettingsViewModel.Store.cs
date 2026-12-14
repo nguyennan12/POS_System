@@ -5,6 +5,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using POS.Contracts.V1.Config;
 using POS.Contracts.V1.Stores;
+using POS.WinUI.Core.Constants;
 
 namespace POS.WinUI.ViewModels.Settings;
 
@@ -50,7 +51,6 @@ public sealed partial class SettingsViewModel
 
         try
         {
-            await LoadSePayAsync();
             if (Guid.TryParse(CurrentStoreId, out var storeGuid))
             {
                 // 1. Tải thông tin Store từ Backend Store API
@@ -104,22 +104,33 @@ public sealed partial class SettingsViewModel
         }
     }
 
+    public bool CanManageStoreProfile => HasPermission(AppPermissions.Stores.Manage);
+    public bool CanManageStoreConfig => HasPermission(AppPermissions.Config.ManageStore);
+    public bool IsStoreProfileReadOnly => !CanManageStoreProfile;
+    public bool IsStoreConfigReadOnly => !CanManageStoreConfig;
+
     [RelayCommand]
     private async Task SaveAllSettingsAsync()
     {
-        if (string.IsNullOrWhiteSpace(StoreName))
+        if (!CanManageStoreProfile && !CanManageStoreConfig)
+        {
+            ShowError("Tài khoản hiện tại không có quyền chỉnh sửa cài đặt cửa hàng.");
+            return;
+        }
+
+        if (CanManageStoreProfile && string.IsNullOrWhiteSpace(StoreName))
         {
             ShowError("Tên cửa hàng không được để trống.");
             return;
         }
 
-        if (ReceiptHeader.Length > 300)
+        if (CanManageStoreProfile && ReceiptHeader.Length > 300)
         {
             ShowError("Tiêu đề hóa đơn không được vượt quá 300 ký tự.");
             return;
         }
 
-        if (ReceiptFooter.Length > 300)
+        if (CanManageStoreProfile && ReceiptFooter.Length > 300)
         {
             ShowError("Chân trang hóa đơn không được vượt quá 300 ký tự.");
             return;
@@ -131,46 +142,61 @@ public sealed partial class SettingsViewModel
         {
             if (Guid.TryParse(CurrentStoreId, out var storeGuid))
             {
-                // 1. Cập nhật thông tin Store vào Backend (Name, Address, Phone, TaxCode, Timezone, Currency, Header, Footer)
-                var storeReq = new UpdateStoreRequest(
-                    Name: StoreName.Trim(),
-                    Address: StoreAddress?.Trim(),
-                    Phone: Phone?.Trim(),
-                    Timezone: Timezone,
-                    CurrencyCode: CurrencyCode,
-                    TaxCode: TaxCode?.Trim(),
-                    ReceiptHeader: ReceiptHeader?.Trim(),
-                    ReceiptFooter: ReceiptFooter?.Trim()
-                );
-
-                var updateStoreRes = await _storeApi.UpdateAsync(storeGuid, storeReq);
-                if (updateStoreRes?.Success != true)
+                // 1. Cập nhật thông tin cửa hàng (chỉ Owner / tài khoản có quyền stores:manage)
+                var savedStoreProfile = false;
+                if (CanManageStoreProfile)
                 {
-                    ShowError(updateStoreRes?.Message ?? "Không thể cập nhật thông tin cửa hàng.");
-                    return;
+                    var storeReq = new UpdateStoreRequest(
+                        Name: StoreName.Trim(),
+                        Address: StoreAddress?.Trim(),
+                        Phone: Phone?.Trim(),
+                        Timezone: Timezone,
+                        CurrencyCode: CurrencyCode,
+                        TaxCode: TaxCode?.Trim(),
+                        ReceiptHeader: ReceiptHeader?.Trim(),
+                        ReceiptFooter: ReceiptFooter?.Trim()
+                    );
+
+                    var updateStoreRes = await _storeApi.UpdateAsync(storeGuid, storeReq);
+                    if (updateStoreRes?.Success != true)
+                    {
+                        ShowError(updateStoreRes?.Message ?? "Không thể cập nhật thông tin cửa hàng.");
+                        return;
+                    }
+
+                    savedStoreProfile = true;
                 }
 
-                // 2. Cập nhật các cấu hình thiết bị máy in và WiFi vào SystemConfig
-                var configMap = new Dictionary<string, string>
+                // 2. Cập nhật cấu hình cửa hàng & thiết bị (Owner / StoreManager có quyền config:manage_store)
+                if (CanManageStoreConfig)
                 {
-                    ["business_email"] = BusinessEmail?.Trim() ?? string.Empty,
-                    ["business_category"] = "Retail",
-                    ["printer_model"] = PrinterModel ?? "K80",
-                    ["printer_port"] = SelectedPort ?? "USB (COM3)",
-                    ["auto_print"] = AutoPrintReceipt.ToString().ToLowerInvariant(),
-                    ["print_copies"] = PrintCopies.ToString(),
-                    ["wifi_ssid"] = WifiSsid?.Trim() ?? string.Empty,
-                    ["wifi_password"] = WifiPassword?.Trim() ?? string.Empty,
-                };
+                    var configMap = new Dictionary<string, string>
+                    {
+                        ["business_email"] = BusinessEmail?.Trim() ?? string.Empty,
+                        ["business_category"] = "Retail",
+                        ["printer_model"] = PrinterModel ?? "K80",
+                        ["printer_port"] = SelectedPort ?? "USB (COM3)",
+                        ["auto_print"] = AutoPrintReceipt.ToString().ToLowerInvariant(),
+                        ["print_copies"] = PrintCopies.ToString(),
+                        ["wifi_ssid"] = WifiSsid?.Trim() ?? string.Empty,
+                        ["wifi_password"] = WifiPassword?.Trim() ?? string.Empty,
+                    };
 
-                var configRes = await _configApi.UpdateStoreConfigAsync(storeGuid, new UpdateStoreConfigRequest(configMap));
-                if (configRes?.Success != true)
-                {
-                    ShowWarning("Đã lưu thông tin cửa hàng, nhưng cấu hình máy in chưa được lưu vào server.");
-                    return;
+                    var configRes = await _configApi.UpdateStoreConfigAsync(storeGuid, new UpdateStoreConfigRequest(configMap));
+                    if (configRes?.Success != true)
+                    {
+                        ShowWarning(savedStoreProfile
+                            ? "Đã lưu thông tin cửa hàng, nhưng cấu hình máy in chưa được lưu vào server."
+                            : (configRes?.Message ?? "Không thể lưu cấu hình thiết bị lên server."));
+                        return;
+                    }
                 }
 
-                ShowSuccess("Lưu toàn bộ thông tin cửa hàng và cấu hình máy in thành công!");
+                ShowSuccess(savedStoreProfile && CanManageStoreConfig
+                    ? "Lưu toàn bộ thông tin cửa hàng và cấu hình máy in thành công!"
+                    : savedStoreProfile
+                        ? "Đã lưu thông tin cửa hàng thành công!"
+                        : "Đã lưu cấu hình thiết bị & vận hành cửa hàng thành công!");
             }
             else
             {

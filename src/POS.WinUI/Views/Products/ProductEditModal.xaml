@@ -307,21 +307,22 @@
                                 </Grid>
 
                                 <!-- Bảng danh sách các dòng SKU có ScrollViewer cuộn nội bộ -->
-                                <ScrollViewer MaxHeight="240" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto" Padding="0,0,0,4">
-                                    <StackPanel MinWidth="850">
+                                <ScrollViewer MaxHeight="185" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto" Padding="0,0,0,4">
+                                    <StackPanel MinWidth="960">
                                         <!-- Header bảng biến thể -->
                                         <Border Background="#F1F5F9" CornerRadius="8" Padding="8,8">
                                             <Grid>
                                                 <Grid.ColumnDefinitions>
-                                                    <ColumnDefinition Width="135"/>
-                                                    <ColumnDefinition Width="145"/>
+                                                    <ColumnDefinition Width="130"/>
+                                                    <ColumnDefinition Width="140"/>
                                                     <ColumnDefinition Width="32"/>
-                                                    <ColumnDefinition Width="130"/>
-                                                    <ColumnDefinition Width="130"/>
-                                                    <ColumnDefinition Width="105"/>
-                                                    <ColumnDefinition Width="105"/>
-                                                    <ColumnDefinition Width="65"/>
-                                                    <ColumnDefinition Width="40"/>
+                                                    <ColumnDefinition Width="125"/>
+                                                    <ColumnDefinition Width="120"/>
+                                                    <ColumnDefinition Width="95"/>
+                                                    <ColumnDefinition Width="95"/>
+                                                    <ColumnDefinition Width="60"/>
+                                                    <ColumnDefinition Width="115"/>
+                                                    <ColumnDefinition Width="36"/>
                                                 </Grid.ColumnDefinitions>
                                                 <TextBlock Grid.Column="0" Text="Mã SKU *" FontSize="11.5" FontWeight="Bold" Foreground="{StaticResource TextSecondaryBrush}"/>
                                                 <TextBlock Grid.Column="1" Text="Mã vạch (Barcode) *" FontSize="11.5" FontWeight="Bold" Foreground="{StaticResource TextSecondaryBrush}"/>
@@ -331,7 +332,8 @@
                                                 <TextBlock Grid.Column="5" Text="Giá vốn (đ)" FontSize="11.5" FontWeight="Bold" Foreground="{StaticResource TextSecondaryBrush}" TextAlignment="Right"/>
                                                 <TextBlock Grid.Column="6" Text="Giá bán (đ) *" FontSize="11.5" FontWeight="Bold" Foreground="{StaticResource TextSecondaryBrush}" TextAlignment="Right"/>
                                                 <TextBlock Grid.Column="7" Text="VAT %" FontSize="11.5" FontWeight="Bold" Foreground="{StaticResource TextSecondaryBrush}" TextAlignment="Center"/>
-                                                <TextBlock Grid.Column="8" Text="" FontSize="11.5"/>
+                                                <TextBlock Grid.Column="8" Text="Đơn vị &amp; Giá" FontSize="11.5" FontWeight="Bold" Foreground="{StaticResource TextSecondaryBrush}" TextAlignment="Center"/>
+                                                <TextBlock Grid.Column="9" Text="" FontSize="11.5"/>
                                             </Grid>
                                         </Border>
 
@@ -339,18 +341,31 @@
                                         <ItemsControl ItemsSource="{Binding EditingSkus}">
                                             <ItemsControl.ItemTemplate>
                                                 <DataTemplate>
-                                                    <Border BorderBrush="#F1F5F9" BorderThickness="0,0,0,1" Padding="8,7">
+                                                    <Border CornerRadius="6" BorderThickness="0,0,0,1" Padding="8,7">
+                                                        <Border.Style>
+                                                            <Style TargetType="Border">
+                                                                <Setter Property="Background" Value="Transparent"/>
+                                                                <Setter Property="BorderBrush" Value="#F1F5F9"/>
+                                                                <Style.Triggers>
+                                                                    <DataTrigger Binding="{Binding IsPolicySelected}" Value="True">
+                                                                        <Setter Property="Background" Value="#FFF7ED"/>
+                                                                        <Setter Property="BorderBrush" Value="#FED7AA"/>
+                                                                    </DataTrigger>
+                                                                </Style.Triggers>
+                                                            </Style>
+                                                        </Border.Style>
                                                         <Grid>
                                                             <Grid.ColumnDefinitions>
-                                                                <ColumnDefinition Width="135"/>
-                                                                <ColumnDefinition Width="145"/>
+                                                                <ColumnDefinition Width="130"/>
+                                                                <ColumnDefinition Width="140"/>
                                                                 <ColumnDefinition Width="32"/>
-                                                                <ColumnDefinition Width="130"/>
-                                                                <ColumnDefinition Width="130"/>
-                                                                <ColumnDefinition Width="105"/>
-                                                                <ColumnDefinition Width="105"/>
-                                                                <ColumnDefinition Width="65"/>
-                                                                <ColumnDefinition Width="40"/>
+                                                                <ColumnDefinition Width="125"/>
+                                                                <ColumnDefinition Width="120"/>
+                                                                <ColumnDefinition Width="95"/>
+                                                                <ColumnDefinition Width="95"/>
+                                                                <ColumnDefinition Width="60"/>
+                                                                <ColumnDefinition Width="115"/>
+                                                                <ColumnDefinition Width="36"/>
                                                             </Grid.ColumnDefinitions>
 
                                                             <!-- Mã SKU -->
@@ -409,8 +424,48 @@
                                                                          Style="{StaticResource CleanTextBoxStyle}" FontSize="12" TextAlignment="Center"/>
                                                             </Border>
 
+                                                            <!-- Chọn SKU cấu hình đơn vị & bảng giá -->
+                                                            <Button Grid.Column="8"
+                                                                    Command="{Binding DataContext.SelectEditingSkuCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
+                                                                    CommandParameter="{Binding}"
+                                                                    Height="28" Padding="8,0" Margin="2,0,4,0" Cursor="Hand"
+                                                                    ToolTip="Xem và cấu hình đơn vị quy đổi, bảng giá cho SKU này">
+                                                                <Button.Template>
+                                                                    <ControlTemplate TargetType="Button">
+                                                                        <Border CornerRadius="6" Padding="{TemplateBinding Padding}" BorderThickness="1">
+                                                                            <Border.Style>
+                                                                                <Style TargetType="Border">
+                                                                                    <Setter Property="Background" Value="#FFFFFF"/>
+                                                                                    <Setter Property="BorderBrush" Value="{StaticResource InputBorderBrush}"/>
+                                                                                    <Style.Triggers>
+                                                                                        <DataTrigger Binding="{Binding IsPolicySelected}" Value="True">
+                                                                                            <Setter Property="Background" Value="{StaticResource PrimaryBrush}"/>
+                                                                                            <Setter Property="BorderBrush" Value="{StaticResource PrimaryBrush}"/>
+                                                                                        </DataTrigger>
+                                                                                    </Style.Triggers>
+                                                                                </Style>
+                                                                            </Border.Style>
+                                                                            <TextBlock FontSize="11" FontWeight="SemiBold" HorizontalAlignment="Center" VerticalAlignment="Center">
+                                                                                <TextBlock.Style>
+                                                                                    <Style TargetType="TextBlock">
+                                                                                        <Setter Property="Text" Value="Đơn vị &amp; Giá"/>
+                                                                                        <Setter Property="Foreground" Value="{StaticResource TextSecondaryBrush}"/>
+                                                                                        <Style.Triggers>
+                                                                                            <DataTrigger Binding="{Binding IsPolicySelected}" Value="True">
+                                                                                                <Setter Property="Text" Value="✓ Đang chọn"/>
+                                                                                                <Setter Property="Foreground" Value="#FFFFFF"/>
+                                                                                            </DataTrigger>
+                                                                                        </Style.Triggers>
+                                                                                    </Style>
+                                                                                </TextBlock.Style>
+                                                                            </TextBlock>
+                                                                        </Border>
+                                                                    </ControlTemplate>
+                                                                </Button.Template>
+                                                            </Button>
+
                                                             <!-- Nút xóa dòng SKU -->
-                                                            <Button Grid.Column="8" 
+                                                            <Button Grid.Column="9" 
                                                                     Command="{Binding DataContext.RemoveSkuCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
                                                                     CommandParameter="{Binding}"
                                                                     Width="26" Height="26" Background="Transparent" BorderThickness="0" Cursor="Hand" ToolTip="Xóa biến thể SKU này"
@@ -424,6 +479,231 @@
                                         </ItemsControl>
                                     </StackPanel>
                                 </ScrollViewer>
+                            </StackPanel>
+                        </Border>
+
+                        <!-- ── 4. ĐƠN VỊ QUY ĐỔI & BẢNG GIÁ THEO SKU ĐANG CHỌN ── -->
+                        <Border Background="#F8FAFC" BorderBrush="{StaticResource InputBorderBrush}" BorderThickness="1" CornerRadius="14" Padding="16" Margin="0,14,0,0">
+                            <StackPanel>
+                                <Grid Margin="0,0,0,10">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                    </Grid.ColumnDefinitions>
+
+                                    <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
+                                        <TextBlock Text="4. ĐƠN VỊ QUY ĐỔI &amp; BẢNG GIÁ RIÊNG" FontSize="12.5" FontWeight="Bold" Foreground="{StaticResource PrimaryBrush}" VerticalAlignment="Center"/>
+                                        <Border Background="#FFF7ED" BorderBrush="#FED7AA" BorderThickness="1" CornerRadius="8" Padding="10,3" Margin="10,0,0,0">
+                                            <TextBlock Text="{Binding SelectedEditingSkuLabel}" FontSize="12" FontWeight="Bold" Foreground="#C2410C"/>
+                                        </Border>
+                                        <Border Background="#EFF6FF" CornerRadius="8" Padding="8,3" Margin="8,0,0,0" Visibility="{Binding HasSelectedSavedSku, Converter={StaticResource BoolToVis}}">
+                                            <TextBlock Text="{Binding PolicyStoreTimezone, StringFormat='Múi giờ: {0}'}" FontSize="11.5" FontWeight="SemiBold" Foreground="#1E40AF"/>
+                                        </Border>
+                                    </StackPanel>
+
+                                    <Button Grid.Column="1"
+                                            Command="{Binding ReloadSelectedSkuPoliciesCommand}"
+                                            Visibility="{Binding HasSelectedSavedSku, Converter={StaticResource BoolToVis}}"
+                                            Height="30" Padding="12,0"
+                                            Style="{StaticResource SmallOutlineButtonStyle}">
+                                        <StackPanel Orientation="Horizontal">
+                                            <ui:SymbolIcon Symbol="ArrowClockwise24" FontSize="13" Margin="0,0,5,0" VerticalAlignment="Center"/>
+                                            <TextBlock Text="Tải lại" FontSize="12" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                                        </StackPanel>
+                                    </Button>
+                                </Grid>
+
+                                <!-- Notice khi SKU chưa lưu -->
+                                <Border Background="#FFFFFF" BorderBrush="#E2E8F0" BorderThickness="1" CornerRadius="10" Padding="14,12"
+                                        Visibility="{Binding ShowUnsavedSkuPolicyNotice, Converter={StaticResource BoolToVis}}">
+                                    <StackPanel Orientation="Horizontal">
+                                        <ui:SymbolIcon Symbol="Info24" FontSize="16" Foreground="#3B82F6" Margin="0,0,10,0" VerticalAlignment="Center"/>
+                                        <TextBlock Text="Chọn một biến thể SKU đã lưu ở bảng trên (hoặc bấm 'Lưu sản phẩm &amp; SKU' trước đối với SKU mới) để thêm Đơn vị quy đổi (Lốc/Thùng) và Bảng giá khuyến mãi theo thời gian."
+                                                   FontSize="12.5" Foreground="#475569" TextWrapping="Wrap"/>
+                                    </StackPanel>
+                                </Border>
+
+                                <!-- Feedback inline trong Section 4 -->
+                                <Border CornerRadius="8" Padding="12,8" Margin="0,0,0,10"
+                                        Visibility="{Binding HasPolicyStatusMessage, Converter={StaticResource BoolToVis}}">
+                                    <Border.Style>
+                                        <Style TargetType="Border">
+                                            <Setter Property="Background" Value="#ECFDF5"/>
+                                            <Setter Property="BorderBrush" Value="#A7F3D0"/>
+                                            <Setter Property="BorderThickness" Value="1"/>
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding IsPolicyError}" Value="True">
+                                                    <Setter Property="Background" Value="#FEF2F2"/>
+                                                    <Setter Property="BorderBrush" Value="#FECACA"/>
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </Border.Style>
+                                    <TextBlock Text="{Binding PolicyStatusMessage}" FontSize="12.5" FontWeight="SemiBold" TextWrapping="Wrap">
+                                        <TextBlock.Style>
+                                            <Style TargetType="TextBlock">
+                                                <Setter Property="Foreground" Value="#065F46"/>
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding IsPolicyError}" Value="True">
+                                                        <Setter Property="Foreground" Value="#B91C1C"/>
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </TextBlock.Style>
+                                    </TextBlock>
+                                </Border>
+
+                                <!-- 2 Cột: Trái (Đơn vị quy đổi) | Phải (Bảng giá theo thời gian) -->
+                                <Grid Visibility="{Binding HasSelectedSavedSku, Converter={StaticResource BoolToVis}}">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="1*"/>
+                                        <ColumnDefinition Width="14"/>
+                                        <ColumnDefinition Width="1.15*"/>
+                                    </Grid.ColumnDefinitions>
+
+                                    <!-- CỘT TRÁI: ĐƠN VỊ QUY ĐỔI -->
+                                    <Border Grid.Column="0" Background="#FFFFFF" BorderBrush="{StaticResource InputBorderBrush}" BorderThickness="1" CornerRadius="12" Padding="14">
+                                        <StackPanel>
+                                            <Grid Margin="0,0,0,8">
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="*"/>
+                                                    <ColumnDefinition Width="Auto"/>
+                                                </Grid.ColumnDefinitions>
+                                                <StackPanel Grid.Column="0">
+                                                    <TextBlock Text="Đơn vị quy đổi" FontSize="13.5" FontWeight="Bold" Foreground="#0F172A"/>
+                                                    <TextBlock Text="Bán theo Lốc / Hộp / Thùng từ đơn vị gốc" FontSize="11.5" Foreground="#64748B"/>
+                                                </StackPanel>
+                                                <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                                                    <Button Content="Lốc ×6" Command="{Binding ApplyQuickUnitPresetCommand}" CommandParameter="Lốc|6" Height="24" Padding="7,0" Margin="0,0,4,0" Background="#FFF7ED" BorderBrush="#FED7AA" BorderThickness="1" FontSize="11" Foreground="#C2410C" Cursor="Hand"/>
+                                                    <Button Content="Thùng ×12" Command="{Binding ApplyQuickUnitPresetCommand}" CommandParameter="Thùng|12" Height="24" Padding="7,0" Margin="0,0,4,0" Background="#FFF7ED" BorderBrush="#FED7AA" BorderThickness="1" FontSize="11" Foreground="#C2410C" Cursor="Hand"/>
+                                                    <Button Content="Thùng ×24" Command="{Binding ApplyQuickUnitPresetCommand}" CommandParameter="Thùng|24" Height="24" Padding="7,0" Background="#FFF7ED" BorderBrush="#FED7AA" BorderThickness="1" FontSize="11" Foreground="#C2410C" Cursor="Hand"/>
+                                                </StackPanel>
+                                            </Grid>
+
+                                            <Grid Margin="0,0,0,10">
+                                                <DataGrid ItemsSource="{Binding EditingSkuUnits}" SelectedItem="{Binding SelectedEditingUnit, Mode=TwoWay}"
+                                                          Style="{StaticResource WorkspaceTable}" MinHeight="115" MaxHeight="165">
+                                                    <DataGrid.Columns>
+                                                        <DataGridTextColumn Header="Đơn vị" Binding="{Binding UnitName}" Width="*"/>
+                                                        <DataGridTextColumn Header="Hệ số" Binding="{Binding ConversionFactor, StringFormat='{}{0:N0}'}" Width="75"/>
+                                                        <DataGridTextColumn Header="Giá bán (đ)" Binding="{Binding SellPrice, StringFormat='{}{0:N0}'}" Width="110" FontWeight="Bold"/>
+                                                        <DataGridTemplateColumn Header="" Width="64">
+                                                            <DataGridTemplateColumn.CellTemplate>
+                                                                <DataTemplate>
+                                                                    <Button Content="Sửa"
+                                                                            Command="{Binding DataContext.BeginEditUnitCommand, RelativeSource={RelativeSource AncestorType=DataGrid}}"
+                                                                            CommandParameter="{Binding}"
+                                                                            Style="{StaticResource SmallOutlineButtonStyle}" Height="24" Padding="8,0"/>
+                                                                </DataTemplate>
+                                                            </DataGridTemplateColumn.CellTemplate>
+                                                        </DataGridTemplateColumn>
+                                                    </DataGrid.Columns>
+                                                </DataGrid>
+                                                <TextBlock Text="Chưa có đơn vị quy đổi. Nhập bên dưới hoặc bấm mẫu nhanh (Lốc ×6, Thùng ×12)."
+                                                           FontSize="11.5" Foreground="#94A3B8" HorizontalAlignment="Center" VerticalAlignment="Center" TextWrapping="Wrap" Margin="20,24,20,0" TextAlignment="Center"
+                                                           Visibility="{Binding HasNoEditingUnits, Converter={StaticResource BoolToVis}}"/>
+                                            </Grid>
+
+                                            <Grid>
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="1.1*"/>
+                                                    <ColumnDefinition Width="8"/>
+                                                    <ColumnDefinition Width="0.75*"/>
+                                                    <ColumnDefinition Width="8"/>
+                                                    <ColumnDefinition Width="1.1*"/>
+                                                </Grid.ColumnDefinitions>
+                                                <StackPanel Grid.Column="0">
+                                                    <TextBlock Text="Tên đơn vị *" FontSize="11.5" FontWeight="SemiBold" Foreground="#475569" Margin="0,0,0,4"/>
+                                                    <TextBox Text="{Binding PolicyUnitName, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource WorkspaceInput}" Height="34"/>
+                                                </StackPanel>
+                                                <StackPanel Grid.Column="2">
+                                                    <TextBlock Text="Hệ số *" FontSize="11.5" FontWeight="SemiBold" Foreground="#475569" Margin="0,0,0,4"/>
+                                                    <TextBox Text="{Binding PolicyUnitFactor, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource WorkspaceInput}" Height="34"/>
+                                                </StackPanel>
+                                                <StackPanel Grid.Column="4">
+                                                    <TextBlock Text="Giá bán (đ) *" FontSize="11.5" FontWeight="SemiBold" Foreground="#475569" Margin="0,0,0,4"/>
+                                                    <TextBox Text="{Binding PolicyUnitPrice, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource WorkspaceInput}" Height="34"/>
+                                                </StackPanel>
+                                            </Grid>
+
+                                            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,10,0,0">
+                                                <Button Content="Xóa / Mới" Command="{Binding ResetUnitFormCommand}" Style="{StaticResource SmallOutlineButtonStyle}" Height="32" Padding="10,0" Margin="0,0,8,0"/>
+                                                <Button Content="{Binding UnitSaveButtonText}" Command="{Binding SaveEditingUnitCommand}" Style="{StaticResource PrimaryButtonStyle}" Height="32" Padding="14,0" FontSize="12"/>
+                                            </StackPanel>
+                                        </StackPanel>
+                                    </Border>
+
+                                    <!-- CỘT PHẢI: BẢNG GIÁ THEO THỜI GIAN & NHÓM KHÁCH -->
+                                    <Border Grid.Column="2" Background="#FFFFFF" BorderBrush="{StaticResource InputBorderBrush}" BorderThickness="1" CornerRadius="12" Padding="14">
+                                        <StackPanel>
+                                            <TextBlock Text="Bảng giá theo thời gian &amp; Hạng khách" FontSize="13.5" FontWeight="Bold" Foreground="#0F172A"/>
+                                            <TextBlock Text="Áp dụng giá ưu đãi theo khung ngày giờ hoặc hạng thành viên" FontSize="11.5" Foreground="#64748B" Margin="0,0,0,8"/>
+
+                                            <Grid Margin="0,0,0,10">
+                                                <DataGrid ItemsSource="{Binding EditingSkuPriceLists}"
+                                                          Style="{StaticResource WorkspaceTable}" MinHeight="115" MaxHeight="165">
+                                                    <DataGrid.Columns>
+                                                        <DataGridTextColumn Header="Giá bán (đ)" Binding="{Binding Price, StringFormat='{}{0:N0}'}" Width="105" FontWeight="Bold"/>
+                                                        <DataGridTextColumn Header="Từ ngày" Binding="{Binding ValidFrom, Converter={StaticResource WorkspaceDate}}" Width="*"/>
+                                                        <DataGridTextColumn Header="Đến ngày" Binding="{Binding ValidTo, Converter={StaticResource WorkspaceDate}}" Width="*"/>
+                                                        <DataGridTextColumn Header="Nhóm khách" Binding="{Binding CustomerGroup, TargetNullValue='Mọi khách'}" Width="100"/>
+                                                    </DataGrid.Columns>
+                                                </DataGrid>
+                                                <TextBlock Text="Chưa có bảng giá riêng cho SKU này."
+                                                           FontSize="11.5" Foreground="#94A3B8" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="20,24,20,0"
+                                                           Visibility="{Binding HasNoEditingPriceLists, Converter={StaticResource BoolToVis}}"/>
+                                            </Grid>
+
+                                            <Grid Margin="0,0,0,8">
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="1*"/>
+                                                    <ColumnDefinition Width="8"/>
+                                                    <ColumnDefinition Width="1*"/>
+                                                </Grid.ColumnDefinitions>
+                                                <StackPanel Grid.Column="0">
+                                                    <TextBlock Text="Giá áp dụng (đ) *" FontSize="11.5" FontWeight="SemiBold" Foreground="#475569" Margin="0,0,0,4"/>
+                                                    <TextBox Text="{Binding PolicyPrice, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource WorkspaceInput}" Height="34"/>
+                                                </StackPanel>
+                                                <StackPanel Grid.Column="2">
+                                                    <TextBlock Text="Nhóm khách hàng" FontSize="11.5" FontWeight="SemiBold" Foreground="#475569" Margin="0,0,0,4"/>
+                                                    <ComboBox ItemsSource="{Binding CustomerGroupOptions}" Text="{Binding PolicyCustomerGroup, UpdateSourceTrigger=PropertyChanged}" IsEditable="True" Style="{StaticResource WorkspaceCombo}" Height="34"/>
+                                                </StackPanel>
+                                            </Grid>
+
+                                            <Grid>
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="1.2*"/>
+                                                    <ColumnDefinition Width="6"/>
+                                                    <ColumnDefinition Width="0.7*"/>
+                                                    <ColumnDefinition Width="10"/>
+                                                    <ColumnDefinition Width="1.2*"/>
+                                                    <ColumnDefinition Width="6"/>
+                                                    <ColumnDefinition Width="0.7*"/>
+                                                </Grid.ColumnDefinitions>
+                                                <StackPanel Grid.Column="0">
+                                                    <TextBlock Text="Từ ngày *" FontSize="11" FontWeight="SemiBold" Foreground="#475569" Margin="0,0,0,3"/>
+                                                    <DatePicker SelectedDate="{Binding PolicyValidFrom, Mode=TwoWay}" Style="{StaticResource WorkspaceDatePicker}" Height="34"/>
+                                                </StackPanel>
+                                                <StackPanel Grid.Column="2">
+                                                    <TextBlock Text="Giờ BĐ" FontSize="11" FontWeight="SemiBold" Foreground="#475569" Margin="0,0,0,3"/>
+                                                    <TextBox Text="{Binding PolicyFromTime, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource WorkspaceInput}" Height="34" Padding="6,0"/>
+                                                </StackPanel>
+                                                <StackPanel Grid.Column="4">
+                                                    <TextBlock Text="Đến ngày" FontSize="11" FontWeight="SemiBold" Foreground="#475569" Margin="0,0,0,3"/>
+                                                    <DatePicker SelectedDate="{Binding PolicyValidTo, Mode=TwoWay}" Style="{StaticResource WorkspaceDatePicker}" Height="34"/>
+                                                </StackPanel>
+                                                <StackPanel Grid.Column="6">
+                                                    <TextBlock Text="Giờ KT" FontSize="11" FontWeight="SemiBold" Foreground="#475569" Margin="0,0,0,3"/>
+                                                    <TextBox Text="{Binding PolicyToTime, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource WorkspaceInput}" Height="34" Padding="6,0"/>
+                                                </StackPanel>
+                                            </Grid>
+
+                                            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,10,0,0">
+                                                <Button Content="+ Tạo bảng giá" Command="{Binding CreateEditingPriceListCommand}" Style="{StaticResource PrimaryButtonStyle}" Height="32" Padding="14,0" FontSize="12"/>
+                                            </StackPanel>
+                                        </StackPanel>
+                                    </Border>
+                                </Grid>
                             </StackPanel>
                         </Border>
 

@@ -45,7 +45,7 @@ public class ReportsController(ISender mediator) : ControllerBase
         CancellationToken cancellationToken)
     {
         var result = await mediator.Send(
-            new GetTopSellingReportQuery(request.From, request.To, request.Limit),
+            new GetTopSellingReportQuery(request.From, request.To, request.Limit, request.StoreId),
             cancellationToken);
 
         return this.ToActionResult(result);
@@ -72,10 +72,11 @@ public class ReportsController(ISender mediator) : ControllerBase
     [HttpGet("slow-moving")]
     public async Task<ActionResult<ApiResponse<IReadOnlyList<SlowMovingItemResponse>>>> GetSlowMovingReport(
         [FromQuery] int days = 30,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default,
+        [FromQuery] Guid? storeId = null)
     {
         var result = await mediator.Send(
-            new GetSlowMovingReportQuery(days),
+            new GetSlowMovingReportQuery(days, storeId),
             cancellationToken);
 
         return this.ToActionResult(result);

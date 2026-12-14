@@ -15,5 +15,10 @@ public interface IPriceListRepository
         DateTime? validTo,
         CancellationToken cancellationToken = default);
 
+    Task<IReadOnlyList<PriceList>> GetBySkuIdAsync(
+        Guid skuId,
+        Guid storeId,
+        CancellationToken cancellationToken = default);
+
     Task AddAsync(PriceList priceList, CancellationToken cancellationToken = default);
 }

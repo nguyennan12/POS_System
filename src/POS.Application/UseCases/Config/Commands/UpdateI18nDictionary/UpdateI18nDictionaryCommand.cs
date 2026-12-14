@@ -7,5 +7,5 @@ namespace POS.Application.UseCases.Config.Commands.UpdateI18nDictionary;
 public record UpdateI18nDictionaryCommand(string LanguageCode, Dictionary<string, string> Translations)
     : ICommand<I18nDictionaryResponse>, IRequirePermission
 {
-    public string RequiredPermission => "stores:update";
+    public string RequiredPermission => "config:manage_global";
 }
