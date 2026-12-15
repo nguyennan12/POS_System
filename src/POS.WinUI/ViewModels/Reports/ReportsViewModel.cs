@@ -127,13 +127,20 @@ public sealed partial class ReportsViewModel : ManagementTabViewModelBase
     [ObservableProperty]
     private bool _isExporting;
 
+    private CancellationTokenSource? _reportRequest;
+    private bool _isInitialized;
+
+    public bool HasNoPeriods => !IsLoading && Periods.Count == 0;
+    public bool HasNoInventoryItems => !IsLoading && InventoryItems.Count == 0;
+
     public ReportsViewModel(
         ReportApiClient reportApiClient,
         StoreApiClient storeApiClient,
-        SessionService sessionService) : base(sessionService)
+        SessionService sessionService, EmployeeApiClient? employees = null, CategoryApiClient? categories = null) : base(sessionService)
     {
         _reportApiClient = reportApiClient;
         _storeApiClient = storeApiClient;
+        _filterEmployees = employees; _filterCategories = categories;
 
         _ = InitializeAsync();
     }
@@ -141,6 +148,8 @@ public sealed partial class ReportsViewModel : ManagementTabViewModelBase
     private async Task InitializeAsync()
     {
         await LoadStoresAsync();
+        await LoadFilterOptionsAsync();
+        _isInitialized = true;
         await LoadCurrentReportAsync();
     }
 
@@ -195,18 +204,22 @@ public sealed partial class ReportsViewModel : ManagementTabViewModelBase
         switch (preset?.ToLower())
         {
             case "today":
+                ActivePreset = "today";
                 FromDate = today;
                 ToDate = today;
                 break;
             case "7days":
+                ActivePreset = "7days";
                 FromDate = today.AddDays(-6);
                 ToDate = today;
                 break;
             case "30days":
+                ActivePreset = "30days";
                 FromDate = today.AddDays(-29);
                 ToDate = today;
                 break;
             case "thismonth":
+                ActivePreset = "thisMonth";
                 FromDate = new DateTime(today.Year, today.Month, 1);
                 ToDate = today;
                 break;
@@ -218,8 +231,14 @@ public sealed partial class ReportsViewModel : ManagementTabViewModelBase
     [RelayCommand]
     public async Task LoadCurrentReportAsync()
     {
-        if (IsLoading) return;
+        _reportRequest?.Cancel();
+        _reportRequest?.Dispose();
+        var requestCts = _reportRequest = new CancellationTokenSource();
+        var ct = requestCts.Token;
+
         IsLoading = true;
+        OnPropertyChanged(nameof(HasNoPeriods));
+        OnPropertyChanged(nameof(HasNoInventoryItems));
 
         try
         {
@@ -235,12 +254,14 @@ public sealed partial class ReportsViewModel : ManagementTabViewModelBase
 
             if (IsRevenueTab)
             {
+                var employeeId = ReportEmployee is { Id: var eid } && eid != Guid.Empty ? eid : (Guid?)null;
                 var request = new RevenueReportFilterRequest(
                     From: new DateTimeOffset(FromDate.Date, TimeSpan.FromHours(7)),
                     To: new DateTimeOffset(ToDate.Date.AddDays(1).AddTicks(-1), TimeSpan.FromHours(7)),
-                    StoreId: storeId);
+                    StoreId: storeId, EmployeeId: employeeId);
 
-                var response = await _reportApiClient.GetRevenueReportAsync(request);
+                var response = await _reportApiClient.GetRevenueReportAsync(request, ct);
+                ct.ThrowIfCancellationRequested();
                 if (response?.Success == true && response.Data != null)
                 {
                     var data = response.Data;
@@ -261,6 +282,7 @@ public sealed partial class ReportsViewModel : ManagementTabViewModelBase
                         Periods.Add(p);
                     }
                     OnPropertyChanged(nameof(HasPeriods));
+                    RebuildRevenueAnalytics();
                 }
                 else
                 {
@@ -269,8 +291,10 @@ public sealed partial class ReportsViewModel : ManagementTabViewModelBase
             }
             else
             {
-                var request = new InventoryReportFilterRequest(StoreId: storeId);
-                var response = await _reportApiClient.GetInventoryReportAsync(request);
+                var categoryId = ReportCategory is { Id: var cid } && cid != Guid.Empty ? cid : (Guid?)null;
+                var request = new InventoryReportFilterRequest(StoreId: storeId, CategoryId: categoryId);
+                var response = await _reportApiClient.GetInventoryReportAsync(request, ct);
+                ct.ThrowIfCancellationRequested();
                 if (response?.Success == true && response.Data != null)
                 {
                     var data = response.Data;
@@ -287,6 +311,7 @@ public sealed partial class ReportsViewModel : ManagementTabViewModelBase
                         InventoryItems.Add(item);
                     }
                     OnPropertyChanged(nameof(HasInventoryItems));
+                    RebuildInventoryAnalytics();
                 }
                 else
                 {
@@ -294,13 +319,22 @@ public sealed partial class ReportsViewModel : ManagementTabViewModelBase
                 }
             }
         }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested)
+        {
+        }
         catch (Exception ex)
         {
-            ShowError($"Lỗi khi tải báo cáo: {ex.Message}");
+            if (!ct.IsCancellationRequested)
+                ShowError($"Lỗi khi tải báo cáo: {ex.Message}");
         }
         finally
         {
-            IsLoading = false;
+            if (ReferenceEquals(_reportRequest, requestCts))
+            {
+                IsLoading = false;
+                OnPropertyChanged(nameof(HasNoPeriods));
+                OnPropertyChanged(nameof(HasNoInventoryItems));
+            }
         }
     }
 
@@ -324,6 +358,8 @@ public sealed partial class ReportsViewModel : ManagementTabViewModelBase
 
             var type = IsRevenueTab ? "revenue" : "inventory";
             var parameters = new Dictionary<string, string>();
+            if (IsRevenueTab && ReportEmployee is { Id: var eid } && eid != Guid.Empty) parameters["employeeId"] = eid.ToString();
+            if (IsInventoryTab && ReportCategory is { Id: var cid } && cid != Guid.Empty) parameters["categoryId"] = cid.ToString();
             if (storeId.HasValue)
             {
                 parameters["storeId"] = storeId.Value.ToString();

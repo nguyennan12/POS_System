@@ -159,8 +159,18 @@ public class CustomerRepository(AppDbContext context) : ICustomerRepository
     /// <summary>
     /// Returns a page of customer transactions ordered newest first and the total matching count, with optional inclusive date and type filters.
     /// </summary>
-    public async Task<(List<PointTransaction> Items, int TotalCount)> GetPointTransactionsPagedAsync(
+    public Task<(List<PointTransaction> Items, int TotalCount)> GetPointTransactionsPagedAsync(
         Guid customerId,
+        DateTimeOffset? from,
+        DateTimeOffset? to,
+        PointTransactionType? type,
+        int pageNumber,
+        int pageSize,
+        CancellationToken cancellationToken = default) =>
+        GetAllPointTransactionsPagedAsync(customerId, from, to, type, pageNumber, pageSize, cancellationToken);
+
+    public async Task<(List<PointTransaction> Items, int TotalCount)> GetAllPointTransactionsPagedAsync(
+        Guid? customerId,
         DateTimeOffset? from,
         DateTimeOffset? to,
         PointTransactionType? type,
@@ -169,7 +179,13 @@ public class CustomerRepository(AppDbContext context) : ICustomerRepository
         CancellationToken cancellationToken = default)
     {
         var query = context.PointTransactions.AsNoTracking()
-            .Where(t => t.CustomerId == customerId);
+            .Include(t => t.Customer)
+            .AsQueryable();
+
+        if (customerId.HasValue)
+        {
+            query = query.Where(t => t.CustomerId == customerId.Value);
+        }
 
         if (from.HasValue)
         {

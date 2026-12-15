@@ -64,6 +64,8 @@ public partial class ManagementMainViewModel
             return;
         }
 
+        foreach (var cached in _tabViewModelCache.Values)
+            if (cached is IDisposable disposable) disposable.Dispose();
         _sessionService.SetStore(newStoreId, value.Name);
         StoreName = value.Name;
 

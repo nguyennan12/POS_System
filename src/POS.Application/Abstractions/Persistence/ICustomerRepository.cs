@@ -46,6 +46,15 @@ public interface ICustomerRepository
       int pageNumber,
       int pageSize,
       CancellationToken cancellationToken = default);
+
+  Task<(List<PointTransaction> Items, int TotalCount)> GetAllPointTransactionsPagedAsync(
+      Guid? customerId,
+      DateTimeOffset? from,
+      DateTimeOffset? to,
+      PointTransactionType? type,
+      int pageNumber,
+      int pageSize,
+      CancellationToken cancellationToken = default);
   Task<bool> HasOrdersAsync(Guid customerId, CancellationToken cancellationToken = default);
   void Remove(Customer customer);
 }

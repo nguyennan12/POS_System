@@ -73,6 +73,8 @@ public static class CustomerMappings
             dto.Type,
             dto.OrderId,
             dto.Note,
-            dto.CreatedAt
+            dto.CreatedAt,
+            dto.CustomerName,
+            dto.CustomerPhone
         );
 }

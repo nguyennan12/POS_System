@@ -26,8 +26,14 @@ internal static class Program
         var app = new System.Windows.Application();
         app.Resources.MergedDictionaries.Add(new ThemesDictionary { Theme = ApplicationTheme.Light });
         app.Resources.MergedDictionaries.Add(new ControlsDictionary());
-        foreach (var file in new[] { "Colors", "Converters", "Styles" })
+        foreach (var file in new[] { "Colors", "Converters", "Styles", "WorkspaceStyles" })
             app.Resources.MergedDictionaries.Add(new ResourceDictionary { Source = new Uri($"pack://application:,,,/POS.WinUI;component/Resources/Styles/{file}.xaml") });
+        if (Environment.GetEnvironmentVariable("POS_SMOKE_SCREEN") == "operations-layout")
+        {
+            try { OperationsLayoutSmoke.Run(); app.Shutdown(); }
+            catch (Exception ex) { System.IO.File.WriteAllText("artifacts/operations-layout-error.log", ex.ToString()); Environment.ExitCode = 1; }
+            return;
+        }
         app.Startup += async (_, _) =>
         {
             try

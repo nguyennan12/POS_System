@@ -1,0 +1,188 @@
+<UserControl xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
+             xmlns:auth="clr-namespace:POS.WinUI.Resources.Markup"
+             x:Class="POS.WinUI.Views.Operations.VouchersWorkspaceView">
+    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Padding="0,0,4,0">
+        <StackPanel Margin="0,0,0,16">
+            <ProgressBar Height="3" IsIndeterminate="True" Margin="0,0,0,12" Visibility="{Binding IsLoading, Converter={StaticResource BoolToVis}}"/>
+
+            <Border Background="{StaticResource DangerBgBrush}" BorderBrush="{StaticResource DangerBorderBrush}" BorderThickness="1" CornerRadius="10" Padding="14,10" Margin="0,0,0,12" Visibility="{Binding Error, Converter={StaticResource NullOrEmptyToVis}}">
+                <StackPanel Orientation="Horizontal">
+                    <ui:SymbolIcon Symbol="ErrorCircle24" FontSize="16" Foreground="{StaticResource DangerTextBrush}" Margin="0,0,8,0" VerticalAlignment="Center"/>
+                    <TextBlock Text="{Binding Error}" Foreground="{StaticResource DangerTextBrush}" FontSize="13" TextWrapping="Wrap" VerticalAlignment="Center"/>
+                </StackPanel>
+            </Border>
+
+            <Border Background="#ECFDF5" BorderBrush="#A7F3D0" BorderThickness="1" CornerRadius="10" Padding="14,10" Margin="0,0,0,12" Visibility="{Binding ToastMessage, Converter={StaticResource NullOrEmptyToVis}}">
+                <StackPanel Orientation="Horizontal">
+                    <ui:SymbolIcon Symbol="CheckmarkCircle24" FontSize="16" Foreground="#059669" Margin="0,0,8,0" VerticalAlignment="Center"/>
+                    <TextBlock Text="{Binding ToastMessage}" Foreground="#065F46" FontSize="13" FontWeight="SemiBold" TextWrapping="Wrap" VerticalAlignment="Center"/>
+                </StackPanel>
+            </Border>
+
+            <StackPanel IsEnabled="{Binding CanInteract}">
+                <Border Style="{StaticResource WorkspaceCard}">
+                    <StackPanel>
+                        <TextBlock Text="Danh sách mã Voucher đã phát hành" Style="{StaticResource WorkspaceHeading}"/>
+                        <TextBlock Text="Tìm kiếm, theo dõi lượt sử dụng, khóa hoặc chỉnh sửa giới hạn voucher." Style="{StaticResource WorkspaceSubheading}"/>
+
+                        <Grid Margin="0,0,0,12">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="1.5*"/>
+                                <ColumnDefinition Width="10"/>
+                                <ColumnDefinition Width="220"/>
+                                <ColumnDefinition Width="10"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+                            <StackPanel Grid.Column="0">
+                                <TextBlock Text="Tìm mã voucher" Style="{StaticResource WorkspaceLabel}"/>
+                                <TextBox Text="{Binding Search, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource WorkspaceInput}">
+                                    <TextBox.InputBindings>
+                                        <KeyBinding Key="Enter" Command="{Binding SearchCommand}"/>
+                                    </TextBox.InputBindings>
+                                </TextBox>
+                            </StackPanel>
+                            <StackPanel Grid.Column="2">
+                                <TextBlock Text="Trạng thái" Style="{StaticResource WorkspaceLabel}"/>
+                                <ComboBox ItemsSource="{Binding Statuses}" SelectedValue="{Binding Status, Mode=TwoWay}" SelectedValuePath="Code" DisplayMemberPath="Name" Style="{StaticResource WorkspaceCombo}"/>
+                            </StackPanel>
+                            <Button Grid.Column="4" Command="{Binding SearchCommand}" Style="{StaticResource WorkspaceOutlineButton}" VerticalAlignment="Bottom">
+                                <StackPanel Orientation="Horizontal">
+                                    <ui:SymbolIcon Symbol="Search24" FontSize="15" Margin="0,0,6,0"/>
+                                    <TextBlock Text="Tìm voucher"/>
+                                </StackPanel>
+                            </Button>
+                        </Grid>
+
+                        <Grid>
+                            <DataGrid ItemsSource="{Binding Vouchers}" SelectedItem="{Binding Selected, Mode=TwoWay}" Style="{StaticResource WorkspaceTable}" IsEnabled="{Binding CanChangeContext}" MinHeight="220" MaxHeight="360">
+                                <DataGrid.Columns>
+                                    <DataGridTextColumn Header="Mã voucher" Binding="{Binding Code}" Width="150" FontWeight="Bold"/>
+                                    <DataGridTextColumn Header="Khuyến mãi" Binding="{Binding PromotionName}" Width="2*"/>
+                                    <DataGridTextColumn Header="Đã dùng" Binding="{Binding UsedCount}" Width="90"/>
+                                    <DataGridTextColumn Header="Tổng lượt" Binding="{Binding MaxUses}" Width="95"/>
+                                    <DataGridTextColumn Header="Lượt/Khách" Binding="{Binding PerCustomerLimit}" Width="100"/>
+                                    <DataGridTextColumn Header="Hết hạn" Binding="{Binding ExpiresAt, Converter={StaticResource WorkspaceDate}}" Width="140"/>
+                                    <DataGridTemplateColumn Header="Trạng thái" Width="130">
+                                        <DataGridTemplateColumn.CellTemplate>
+                                            <DataTemplate>
+                                                <Border CornerRadius="6" Padding="8,3" HorizontalAlignment="Left">
+                                                    <Border.Style>
+                                                        <Style TargetType="Border">
+                                                            <Setter Property="Background" Value="#ECFDF5"/>
+                                                            <Style.Triggers>
+                                                                <DataTrigger Binding="{Binding IsActive}" Value="False">
+                                                                    <Setter Property="Background" Value="#FEF2F2"/>
+                                                                </DataTrigger>
+                                                            </Style.Triggers>
+                                                        </Style>
+                                                    </Border.Style>
+                                                    <TextBlock FontSize="11.5" FontWeight="Bold">
+                                                        <TextBlock.Style>
+                                                            <Style TargetType="TextBlock">
+                                                                <Setter Property="Text" Value="Hoạt động"/>
+                                                                <Setter Property="Foreground" Value="#059669"/>
+                                                                <Style.Triggers>
+                                                                    <DataTrigger Binding="{Binding IsActive}" Value="False">
+                                                                        <Setter Property="Text" Value="Đã khóa"/>
+                                                                        <Setter Property="Foreground" Value="#DC2626"/>
+                                                                    </DataTrigger>
+                                                                </Style.Triggers>
+                                                            </Style>
+                                                        </TextBlock.Style>
+                                                    </TextBlock>
+                                                </Border>
+                                            </DataTemplate>
+                                        </DataGridTemplateColumn.CellTemplate>
+                                    </DataGridTemplateColumn>
+                                </DataGrid.Columns>
+                            </DataGrid>
+                            <TextBlock Text="Không có mã voucher nào phù hợp." HorizontalAlignment="Center" VerticalAlignment="Center" Margin="0,36,0,0" Foreground="#64748B" IsHitTestVisible="False">
+                                <TextBlock.Style>
+                                    <Style TargetType="TextBlock">
+                                        <Setter Property="Visibility" Value="Collapsed"/>
+                                        <Style.Triggers>
+                                            <MultiDataTrigger>
+                                                <MultiDataTrigger.Conditions>
+                                                    <Condition Binding="{Binding Vouchers.Count}" Value="0"/>
+                                                    <Condition Binding="{Binding IsLoading}" Value="False"/>
+                                                </MultiDataTrigger.Conditions>
+                                                <Setter Property="Visibility" Value="Visible"/>
+                                            </MultiDataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </TextBlock.Style>
+                            </TextBlock>
+                        </Grid>
+
+                        <DockPanel Margin="0,12,0,0">
+                            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                                <Button Command="{Binding EditCommand}" Style="{StaticResource WorkspacePrimaryButton}" Margin="0,0,8,0" Visibility="{auth:HasPermission 'vouchers:manage'}">
+                                    <StackPanel Orientation="Horizontal">
+                                        <ui:SymbolIcon Symbol="Edit24" FontSize="15" Margin="0,0,6,0"/>
+                                        <TextBlock Text="Sửa / Khóa mã"/>
+                                    </StackPanel>
+                                </Button>
+                                <Button Content="Xóa mã" Command="{Binding DeleteCommand}" Style="{StaticResource WorkspaceDangerButton}" Visibility="{auth:HasPermission 'vouchers:manage'}"/>
+                            </StackPanel>
+                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center" IsEnabled="{Binding CanChangeContext}">
+                                <Button Content="&lt; Trước" Command="{Binding PreviousCommand}" Style="{StaticResource WorkspaceOutlineButton}" Height="34" Padding="12,0" FontSize="12.5" Margin="0,0,6,0"/>
+                                <TextBlock Text="{Binding PageText}" VerticalAlignment="Center" FontSize="12.5" Foreground="{StaticResource TextMutedBrush}" Margin="4,0,10,0"/>
+                                <Button Content="Sau &gt;" Command="{Binding NextCommand}" Style="{StaticResource WorkspaceOutlineButton}" Height="34" Padding="12,0" FontSize="12.5"/>
+                            </StackPanel>
+                        </DockPanel>
+                    </StackPanel>
+                </Border>
+
+                <Border Style="{StaticResource WorkspaceCard}" Visibility="{Binding IsEditing, Converter={StaticResource BoolToVis}}">
+                    <StackPanel>
+                        <DockPanel Margin="0,0,0,12">
+                            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                                <Button Command="{Binding SaveCommand}" Style="{StaticResource WorkspacePrimaryButton}" Margin="0,0,8,0" Visibility="{auth:HasPermission 'vouchers:manage'}">
+                                    <StackPanel Orientation="Horizontal">
+                                        <ui:SymbolIcon Symbol="Save24" FontSize="15" Margin="0,0,6,0"/>
+                                        <TextBlock Text="Lưu thay đổi"/>
+                                    </StackPanel>
+                                </Button>
+                                <Button Content="Hủy" Command="{Binding CancelCommand}" Style="{StaticResource WorkspaceOutlineButton}"/>
+                            </StackPanel>
+                            <TextBlock Text="Chỉnh sửa thông tin Voucher" Style="{StaticResource WorkspaceHeading}" VerticalAlignment="Center"/>
+                        </DockPanel>
+
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="12"/>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="12"/>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="12"/>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="12"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+                            <StackPanel Grid.Column="0">
+                                <TextBlock Text="Tổng lượt dùng *" Style="{StaticResource WorkspaceLabel}"/>
+                                <TextBox Text="{Binding MaxUses, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource WorkspaceInput}"/>
+                            </StackPanel>
+                            <StackPanel Grid.Column="2">
+                                <TextBlock Text="Lượt / Khách *" Style="{StaticResource WorkspaceLabel}"/>
+                                <TextBox Text="{Binding PerCustomerLimit, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource WorkspaceInput}"/>
+                            </StackPanel>
+                            <StackPanel Grid.Column="4">
+                                <TextBlock Text="Ngày hết hạn" Style="{StaticResource WorkspaceLabel}"/>
+                                <DatePicker SelectedDate="{Binding ExpiresAt, Mode=TwoWay}" Style="{StaticResource WorkspaceDatePicker}"/>
+                            </StackPanel>
+                            <StackPanel Grid.Column="6">
+                                <TextBlock Text="Giờ hết hạn (HH:mm)" Style="{StaticResource WorkspaceLabel}"/>
+                                <TextBox Text="{Binding ExpiryTime, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource WorkspaceInput}"/>
+                            </StackPanel>
+                            <CheckBox Grid.Column="8" Content="Cho phép dùng" IsChecked="{Binding Active}" Height="38" VerticalAlignment="Bottom" VerticalContentAlignment="Center"/>
+                        </Grid>
+                    </StackPanel>
+                </Border>
+            </StackPanel>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

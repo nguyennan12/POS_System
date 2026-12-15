@@ -31,30 +31,10 @@
         <!-- ════════════════════ 2. BẢNG DỮ LIỆU VOUCHER ════════════════════ -->
         <Border Grid.Row="1" Background="#FFFFFF" BorderBrush="#E2E8F0" BorderThickness="1" CornerRadius="14">
             <Grid>
-                <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto">
-                    <DataGrid ItemsSource="{Binding Vouchers}"
-                              AutoGenerateColumns="False"
-                              CanUserAddRows="False"
-                              CanUserDeleteRows="False"
-                              IsReadOnly="True"
-                              GridLinesVisibility="Horizontal"
-                              HorizontalGridLinesBrush="#F1F5F9"
-                              HeadersVisibility="Column"
-                              BorderThickness="0"
-                              Background="Transparent"
-                              RowHeight="50">
-                        <DataGrid.ColumnHeaderStyle>
-                            <Style TargetType="DataGridColumnHeader">
-                                <Setter Property="Background" Value="#F8FAFC"/>
-                                <Setter Property="Foreground" Value="#475569"/>
-                                <Setter Property="FontWeight" Value="Bold"/>
-                                <Setter Property="FontSize" Value="12"/>
-                                <Setter Property="Height" Value="42"/>
-                                <Setter Property="Padding" Value="14,0"/>
-                                <Setter Property="BorderThickness" Value="0,0,0,1"/>
-                                <Setter Property="BorderBrush" Value="#E2E8F0"/>
-                            </Style>
-                        </DataGrid.ColumnHeaderStyle>
+                <DataGrid ItemsSource="{Binding Vouchers}"
+                          Style="{StaticResource WorkspaceTable}"
+                          MinHeight="280" MaxHeight="520"
+                          RowHeight="50">
 
                         <DataGrid.Columns>
                             <!-- Mã Voucher -->
@@ -157,7 +137,6 @@
                             </DataGridTemplateColumn>
                         </DataGrid.Columns>
                     </DataGrid>
-                </ScrollViewer>
 
                 <!-- Loading State -->
                 <ui:ProgressRing Width="36" Height="36" IsIndeterminate="True" 

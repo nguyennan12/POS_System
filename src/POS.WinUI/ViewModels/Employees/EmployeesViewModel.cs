@@ -345,6 +345,7 @@ public sealed partial class EmployeesViewModel : ManagementTabViewModelBase
     public override void Dispose()
     {
         _listCts?.Cancel(); _listCts?.Dispose(); _detailCts?.Cancel(); _detailCts?.Dispose();
+        _listCts = null; _detailCts = null;
         Editor?.ClearSecrets(); NewEmployee?.ClearSecrets(); NewCredential = ""; base.Dispose();
     }
 }

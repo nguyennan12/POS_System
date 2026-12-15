@@ -37,6 +37,9 @@ public sealed partial class ProductSkuItemModel : ObservableObject
     private bool _isActive = true;
 
     [ObservableProperty]
+    private bool _isPolicySelected;
+
+    [ObservableProperty]
     private decimal _qtyOnHand;
 
     public string FormattedCostPrice => $"{CostPrice:N0} đ";

@@ -37,6 +37,18 @@ internal sealed class PriceListRepository : IPriceListRepository
                 cancellationToken);
     }
 
+    public async Task<IReadOnlyList<PriceList>> GetBySkuIdAsync(
+        Guid skuId,
+        Guid storeId,
+        CancellationToken cancellationToken = default)
+    {
+        return await _context.PriceLists
+            .AsNoTracking()
+            .Where(p => p.SkuId == skuId && p.StoreId == storeId)
+            .OrderByDescending(p => p.ValidFrom)
+            .ToListAsync(cancellationToken);
+    }
+
     public async Task AddAsync(PriceList priceList, CancellationToken cancellationToken = default)
     {
         await _context.PriceLists.AddAsync(priceList, cancellationToken);

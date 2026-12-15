@@ -15,7 +15,8 @@ public record RevenueReportFilterRequest(
 public record TopSellingReportFilterRequest(
     DateTimeOffset? From = null,
     DateTimeOffset? To = null,
-    int Limit = 5
+    int Limit = 5,
+    Guid? StoreId = null
 );
 
 public record InventoryReportFilterRequest(

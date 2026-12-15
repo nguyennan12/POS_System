@@ -56,7 +56,9 @@ public record PointTransactionDto(
     string Type,
     Guid? OrderId,
     string? Note,
-    DateTimeOffset CreatedAt
+    DateTimeOffset CreatedAt,
+    string? CustomerName = null,
+    string? CustomerPhone = null
 );
 
 ///  

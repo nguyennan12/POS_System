@@ -39,6 +39,11 @@ public sealed partial class SettingsViewModel : ManagementTabViewModelBase
     [ObservableProperty]
     private bool _isScannerTab;
 
+    public bool IsDevicesTab => IsPrinterTab || IsScannerTab;
+
+    partial void OnIsPrinterTabChanged(bool value) => OnPropertyChanged(nameof(IsDevicesTab));
+    partial void OnIsScannerTabChanged(bool value) => OnPropertyChanged(nameof(IsDevicesTab));
+
     [ObservableProperty]
     private bool _isSaving;
 
@@ -95,6 +100,17 @@ public sealed partial class SettingsViewModel : ManagementTabViewModelBase
         IsPrinterTab = false;
         IsScannerTab = true;
         await LoadScannerDevicesAsync();
+    }
+
+    [RelayCommand]
+    private async Task SelectDevicesTabAsync()
+    {
+        if (IsScannerTab)
+        {
+            await SelectScannerTabAsync();
+            return;
+        }
+        SelectPrinterTab();
     }
 
     [RelayCommand]

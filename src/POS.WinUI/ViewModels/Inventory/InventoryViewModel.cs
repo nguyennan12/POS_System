@@ -71,7 +71,6 @@ public sealed partial class InventoryViewModel : ManagementTabViewModelBase
 
         if (value == 0)
         {
-            ShowOnlyAlerts = false;
             _ = LoadStockEntriesAsync();
         }
         else if (value == 1)
@@ -83,11 +82,38 @@ public sealed partial class InventoryViewModel : ManagementTabViewModelBase
         {
             _ = LoadStockTakesAsync();
         }
-        else if (value == 3)
+    }
+
+    [RelayCommand]
+    public async Task FocusLowStockFilterAsync()
+    {
+        var wasOnStock = Sections?.IsNative != false && IsStockTab;
+        if (Sections != null)
         {
-            ShowOnlyAlerts = true;
-            _ = LoadStockEntriesAsync();
-            _ = LoadStockAlertsAsync();
+            await Sections.SelectCommand.ExecuteAsync("Stock");
+        }
+        IsStockTab = true;
+        ShowOnlyAlerts = !wasOnStock || !ShowOnlyAlerts;
+    }
+
+    [RelayCommand]
+    public async Task ClearStockFiltersAsync()
+    {
+        SearchKeyword = string.Empty;
+        SelectedCategoryFilter = CategoriesFilter.Count > 0 ? CategoriesFilter[0] : null;
+        ShowOnlyAlerts = false;
+        CurrentPage = 1;
+        await LoadStockEntriesAsync();
+    }
+
+    [RelayCommand]
+    public async Task OpenHistoryForStockEntryAsync(StockEntryItemModel? entry)
+    {
+        if (entry == null || Sections == null) return;
+        await Sections.SelectCommand.ExecuteAsync("StockHistory");
+        if (Sections.ActiveWorkspace is POS.WinUI.ViewModels.Operations.StockHistoryWorkspaceViewModel historyVm)
+        {
+            await historyVm.FocusSkuAsync(entry.SkuId, entry.ProductName);
         }
     }
 
@@ -147,15 +173,20 @@ public sealed partial class InventoryViewModel : ManagementTabViewModelBase
     [RelayCommand]
     public async Task RefreshAllAsync()
     {
+        if (Sections?.ActiveWorkspace is { } workspace) { await workspace.InitializeAsync(); return; }
         if (SelectedTabIndex == 0)
         {
-            await LoadStockInVouchersAsync();
+            await LoadStockEntriesAsync();
         }
         else if (SelectedTabIndex == 1)
         {
-            await LoadStockTakesAsync();
+            await LoadStockInVouchersAsync();
         }
         else if (SelectedTabIndex == 2)
+        {
+            await LoadStockTakesAsync();
+        }
+        else if (SelectedTabIndex == 3)
         {
             await LoadStockEntriesAsync();
             await LoadStockAlertsAsync();

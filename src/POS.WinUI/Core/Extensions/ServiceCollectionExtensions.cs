@@ -53,6 +53,21 @@ public static class ServiceCollectionExtensions
         services.AddSingleton(_ => LocalizationService.Instance);
 
         // ── ApiClients & Handlers ──────────────────────────────────
+        services.AddTransient<OperationsApiClient>();
+        services.AddSingleton<POS.WinUI.ViewModels.Operations.SectionNavigationFactory>();
+        services.AddSingleton<POS.WinUI.ViewModels.Operations.AccountNavigationViewModel>();
+        services.AddTransient<POS.WinUI.ViewModels.Operations.SuppliersWorkspaceViewModel>();
+        services.AddTransient<POS.WinUI.ViewModels.Operations.RolesWorkspaceViewModel>();
+        services.AddTransient<POS.WinUI.ViewModels.Operations.OrganizationWorkspaceViewModel>();
+        services.AddTransient<POS.WinUI.ViewModels.Operations.EmployeeHistoryWorkspaceViewModel>();
+        services.AddTransient<POS.WinUI.ViewModels.Operations.SkuPoliciesWorkspaceViewModel>();
+        services.AddTransient<POS.WinUI.ViewModels.Operations.StockHistoryWorkspaceViewModel>();
+        services.AddTransient<POS.WinUI.ViewModels.Operations.SePayWorkspaceViewModel>();
+        services.AddTransient<POS.WinUI.ViewModels.Operations.TranslationWorkspaceViewModel>();
+        services.AddTransient<POS.WinUI.ViewModels.Operations.AccountWorkspaceViewModel>();
+        services.AddTransient<POS.WinUI.ViewModels.Operations.VouchersWorkspaceViewModel>();
+        services.AddTransient<POS.WinUI.ViewModels.Operations.OrderManagementWorkspaceViewModel>();
+        services.AddTransient<POS.WinUI.ViewModels.Operations.AdvancedReportsWorkspaceViewModel>();
         services.AddTransient<NetworkStatusHandler>();
         services.AddTransient<StoreApiClient>();
         services.AddTransient<RegisterApiClient>();
@@ -93,14 +108,14 @@ public static class ServiceCollectionExtensions
 
         // ── 9 Feature ViewModels ──────────────────────────────────
         services.AddTransient<DashboardViewModel>();
-        services.AddTransient<OrdersViewModel>();
-        services.AddTransient<ProductsViewModel>();
-        services.AddTransient<InventoryViewModel>();
+        AddSectionPage<OrdersViewModel>(services);
+        AddSectionPage<ProductsViewModel>(services);
+        AddSectionPage<InventoryViewModel>(services);
         services.AddTransient<CustomersViewModel>();
-        services.AddTransient<PromotionsViewModel>();
-        services.AddTransient<EmployeesViewModel>();
-        services.AddTransient<ReportsViewModel>();
-        services.AddTransient<SettingsViewModel>();
+        AddSectionPage<PromotionsViewModel>(services);
+        AddSectionPage<EmployeesViewModel>(services);
+        AddSectionPage<ReportsViewModel>(services);
+        AddSectionPage<SettingsViewModel>(services);
         services.AddSingleton<AiAssistantViewModel>();
         services.AddTransient<StoreLayoutViewModel>();
         services.AddTransient<StoreMapViewModel>();
@@ -142,4 +157,14 @@ public static class ServiceCollectionExtensions
 
         return services;
     }
+    private static void AddSectionPage<T>(IServiceCollection services) where T : POS.WinUI.ViewModels.Common.ManagementTabViewModelBase
+    {
+        services.AddTransient<T>(provider =>
+        {
+            var page = ActivatorUtilities.CreateInstance<T>(provider);
+            page.ConfigureSections(provider.GetRequiredService<POS.WinUI.ViewModels.Operations.SectionNavigationFactory>());
+            return page;
+        });
+    }
+
 }

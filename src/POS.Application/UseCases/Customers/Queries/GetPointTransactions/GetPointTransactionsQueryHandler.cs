@@ -45,7 +45,9 @@ public class GetPointTransactionsQueryHandler(ICustomerRepository customerReposi
         t.Type.ToString(),
         t.OrderId,
         t.Note,
-        t.CreatedAt
+        t.CreatedAt,
+        t.Customer?.Name ?? customer.Name,
+        t.Customer?.Phone ?? customer.Phone
     )).ToList();
 
     return new PagedPointTransactionList(

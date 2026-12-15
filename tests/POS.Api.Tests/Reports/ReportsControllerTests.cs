@@ -24,6 +24,21 @@ public class ReportsControllerTests
     private readonly ISender _sender = Substitute.For<ISender>();
 
     [Fact]
+    public async Task Product_reports_forward_the_store_selected_in_the_UI()
+    {
+        var storeId = Guid.NewGuid();
+        _sender.Send(Arg.Any<GetTopSellingReportQuery>(), Arg.Any<CancellationToken>())
+            .Returns(Result<IReadOnlyList<TopSellingProductItem>>.Success([]));
+        _sender.Send(Arg.Any<GetSlowMovingReportQuery>(), Arg.Any<CancellationToken>())
+            .Returns(Result<IReadOnlyList<SlowMovingItemResponse>>.Success([]));
+        var controller = new ReportsController(_sender);
+        await controller.GetTopSellingReport(new TopSellingReportFilterRequest(StoreId: storeId), CancellationToken.None);
+        await controller.GetSlowMovingReport(45, CancellationToken.None, storeId);
+        await _sender.Received(1).Send(Arg.Is<GetTopSellingReportQuery>(q => q.StoreId == storeId), Arg.Any<CancellationToken>());
+        await _sender.Received(1).Send(Arg.Is<GetSlowMovingReportQuery>(q => q.StoreId == storeId && q.Days == 45), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
     public async Task GetRevenueReport_ShouldDispatchQuery_AndReturnOk()
     {
         // Arrange

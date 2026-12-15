@@ -9,6 +9,7 @@ using POS.Application.UseCases.Customers.Commands.CreateCustomer;
 using POS.Application.UseCases.Customers.Commands.DeleteCustomer;
 using POS.Application.UseCases.Customers.Commands.RedeemPoints;
 using POS.Application.UseCases.Customers.Commands.UpdateCustomer;
+using POS.Application.UseCases.Customers.Queries.GetAllPointTransactions;
 using POS.Application.UseCases.Customers.Queries.GetCustomerById;
 using POS.Application.UseCases.Customers.Queries.GetCustomers;
 using POS.Application.UseCases.Customers.Queries.GetLoyaltyAccount;
@@ -146,6 +147,36 @@ public class CustomersController(ISender mediator) : ControllerBase
     return Ok(ApiResponse<LoyaltyAccountResponse>.Ok(result.Value!.ToResponse()));
   }
 
+
+  [HttpGet("loyalty/transactions")]
+  public async Task<ActionResult<ApiResponse<PagedResponse<PointTransactionResponse>>>> GetAllPointTransactions(
+      [FromQuery] LoyaltyTransactionFilterRequest request,
+      [FromQuery] Guid? customerId,
+      CancellationToken cancellationToken)
+  {
+    var query = new GetAllPointTransactionsQuery(
+        customerId,
+        request.From,
+        request.To,
+        request.Type,
+        request.PageNumber,
+        request.PageSize);
+
+    var result = await mediator.Send(query, cancellationToken);
+    if (result.IsFailure)
+    {
+      return this.ToActionResult(result);
+    }
+
+    var paged = result.Value!;
+    var response = new PagedResponse<PointTransactionResponse>(
+        paged.Items.Select(x => x.ToResponse()).ToList().AsReadOnly(),
+        paged.PageNumber,
+        paged.PageSize,
+        paged.TotalCount);
+
+    return Ok(ApiResponse<PagedResponse<PointTransactionResponse>>.Ok(response));
+  }
 
   /// Returns a filtered page of the customer's point transactions.
   /// </summary>

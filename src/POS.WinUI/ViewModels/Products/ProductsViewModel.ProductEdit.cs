@@ -139,6 +139,7 @@ public partial class ProductsViewModel
 
         // Reset biến thể: để trống, chỉ hiển thị khi người dùng nhập hoặc bấm nút gợi ý
         EditingSkus.Clear();
+        ClearSkuPolicyState();
         VariantColorInput = string.Empty;
         VariantSizeInput = string.Empty;
         VariantDefaultCost = 0;
@@ -150,7 +151,10 @@ public partial class ProductsViewModel
     }
 
     [RelayCommand]
-    public async Task OpenEditProductModalAsync(ProductItemModel? product)
+    public Task OpenEditProductModalAsync(ProductItemModel? product) =>
+        OpenEditProductModalInternalAsync(product, initialSkuId: null);
+
+    private async Task OpenEditProductModalInternalAsync(ProductItemModel? product, Guid? initialSkuId)
     {
         if (product == null) return;
 
@@ -167,6 +171,7 @@ public partial class ProductsViewModel
         EditCategoryId = product.CategoryId;
 
         EditingSkus.Clear();
+        ClearSkuPolicyState();
 
         try
         {
@@ -205,6 +210,10 @@ public partial class ProductsViewModel
             AddDefaultSku();
         }
 
+        SelectedEditingSku = initialSkuId.HasValue
+            ? EditingSkus.FirstOrDefault(s => s.Id == initialSkuId.Value) ?? EditingSkus.FirstOrDefault()
+            : EditingSkus.FirstOrDefault();
+
         OnPropertyChanged(nameof(ProductModalTitle));
         IsProductEditModalOpen = true;
     }
@@ -213,6 +222,7 @@ public partial class ProductsViewModel
     public void CloseProductEditModal()
     {
         IsProductEditModalOpen = false;
+        ClearSkuPolicyState();
         EditingSkus.Clear();
     }
 
@@ -262,6 +272,10 @@ public partial class ProductsViewModel
     {
         if (sku == null) return;
         EditingSkus.Remove(sku);
+        if (ReferenceEquals(SelectedEditingSku, sku))
+        {
+            SelectedEditingSku = EditingSkus.FirstOrDefault();
+        }
     }
 
     [RelayCommand]

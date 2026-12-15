@@ -20,6 +20,8 @@ public sealed partial class ProductsViewModel : ManagementTabViewModelBase
 {
     private readonly ProductApiClient _productApi;
     private readonly CategoryApiClient _categoryApi;
+    private readonly OperationsApiClient _operationsApi;
+    private readonly StoreApiClient _storeApi;
     private readonly IConfirmDialogService _confirmDialog;
     private readonly IQueryCacheService _queryCache;
 
@@ -153,12 +155,16 @@ public sealed partial class ProductsViewModel : ManagementTabViewModelBase
     public ProductsViewModel(
         ProductApiClient productApi,
         CategoryApiClient categoryApi,
+        OperationsApiClient operationsApi,
+        StoreApiClient storeApi,
         SessionService sessionService,
         IConfirmDialogService confirmDialog,
         IQueryCacheService queryCache) : base(sessionService)
     {
         _productApi = productApi;
         _categoryApi = categoryApi;
+        _operationsApi = operationsApi;
+        _storeApi = storeApi;
         _confirmDialog = confirmDialog;
         _queryCache = queryCache;
 

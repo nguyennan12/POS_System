@@ -104,6 +104,7 @@
                 </Grid>
 
                 <TextBox Text="{Binding ReceiptHeader, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                         IsReadOnly="{Binding IsStoreProfileReadOnly}"
                          AcceptsReturn="True" TextWrapping="Wrap" Height="78"
                          FontSize="13" Padding="12,10"
                          BorderBrush="#CBD5E1" BorderThickness="1"
@@ -121,6 +122,7 @@
                 </Grid>
 
                 <TextBox Text="{Binding ReceiptFooter, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                         IsReadOnly="{Binding IsStoreProfileReadOnly}"
                          AcceptsReturn="True" TextWrapping="Wrap" Height="64"
                          FontSize="13" Padding="12,10"
                          BorderBrush="#CBD5E1" BorderThickness="1"

@@ -166,9 +166,20 @@ public sealed partial class InventoryViewModel
                     StockEntries.Add(model);
                 }
 
-                TotalSkusCount = TotalCount;
+                var isUnfilteredStock = !ShowOnlyAlerts && string.IsNullOrWhiteSpace(SearchKeyword) && (catId == null);
+                if (isUnfilteredStock)
+                {
+                    TotalSkusCount = TotalCount;
+                }
+                if (ShowOnlyAlerts && string.IsNullOrWhiteSpace(SearchKeyword) && (catId == null))
+                {
+                    LowStockCount = TotalCount;
+                }
+                else if (isUnfilteredStock && LowStockCount == 0)
+                {
+                    LowStockCount = lowCount + outCount;
+                }
                 OutOfStockCount = outCount;
-                LowStockCount = lowCount;
             }
 
             OnPropertyChanged(nameof(PaginationSummary));

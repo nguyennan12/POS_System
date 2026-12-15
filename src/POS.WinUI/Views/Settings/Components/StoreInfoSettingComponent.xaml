@@ -4,6 +4,15 @@
              xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml">
 
     <StackPanel>
+        <Border Background="#FFFBEB" BorderBrush="#FDE68A" BorderThickness="1" CornerRadius="12" Padding="14,10" Margin="0,0,0,14"
+                Visibility="{Binding IsStoreProfileReadOnly, Converter={StaticResource BoolToVis}}">
+            <StackPanel Orientation="Horizontal">
+                <ui:SymbolIcon Symbol="Info24" FontSize="16" Foreground="#D97706" Margin="0,0,8,0"/>
+                <TextBlock Text="Thông tin pháp lý &amp; cấu hình gốc của cửa hàng (Tên, MST, Hotline, Địa chỉ, Múi giờ, Tiền tệ) chỉ Chủ chuỗi (Owner) mới được sửa. Quản lý chi nhánh vẫn có thể chỉnh sửa Email liên hệ và cấu hình Máy in / WiFi."
+                           FontSize="12.5" Foreground="#92400E" TextWrapping="Wrap"/>
+            </StackPanel>
+        </Border>
+
         <!-- ════════════════════ 1. THÔNG TIN CỬA HÀNG & DOANH NGHIỆP ════════════════════ -->
         <Border Background="{StaticResource CardBackgroundBrush}"
                 BorderBrush="{StaticResource InputBorderBrush}"
@@ -46,6 +55,7 @@
                                 </Grid.ColumnDefinitions>
                                 <ui:SymbolIcon Grid.Column="0" Symbol="BuildingShop24" FontSize="16" Foreground="#94A3B8" Margin="0,0,10,0"/>
                                 <TextBox Grid.Column="1" Text="{Binding StoreName, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                         IsReadOnly="{Binding IsStoreProfileReadOnly}"
                                          Style="{StaticResource CleanTextBoxStyle}" FontSize="13.5" VerticalAlignment="Center"/>
                             </Grid>
                         </Border>
@@ -60,6 +70,7 @@
                                 </Grid.ColumnDefinitions>
                                 <ui:SymbolIcon Grid.Column="0" Symbol="Call24" FontSize="16" Foreground="#94A3B8" Margin="0,0,10,0"/>
                                 <TextBox Grid.Column="1" Text="{Binding Phone, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                         IsReadOnly="{Binding IsStoreProfileReadOnly}"
                                          Style="{StaticResource CleanTextBoxStyle}" FontSize="13.5" VerticalAlignment="Center"/>
                             </Grid>
                         </Border>
@@ -74,6 +85,7 @@
                                 </Grid.ColumnDefinitions>
                                 <ui:SymbolIcon Grid.Column="0" Symbol="Location24" FontSize="16" Foreground="#94A3B8" Margin="0,0,10,0"/>
                                 <TextBox Grid.Column="1" Text="{Binding StoreAddress, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                         IsReadOnly="{Binding IsStoreProfileReadOnly}"
                                          Style="{StaticResource CleanTextBoxStyle}" FontSize="13.5" VerticalAlignment="Center"/>
                             </Grid>
                         </Border>
@@ -91,6 +103,7 @@
                                 </Grid.ColumnDefinitions>
                                 <ui:SymbolIcon Grid.Column="0" Symbol="DocumentText24" FontSize="16" Foreground="#94A3B8" Margin="0,0,10,0"/>
                                 <TextBox Grid.Column="1" Text="{Binding TaxCode, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                         IsReadOnly="{Binding IsStoreProfileReadOnly}"
                                          Style="{StaticResource CleanTextBoxStyle}" FontSize="13.5" VerticalAlignment="Center"/>
                             </Grid>
                         </Border>
@@ -165,6 +178,7 @@
                         <TextBlock Text="{Binding Loc[settings.timezone]}" Margin="0,0,0,6" FontSize="13" FontWeight="SemiBold" Foreground="#334155"/>
                         <Border Background="#F8FAFC" BorderBrush="{StaticResource InputBorderBrush}" BorderThickness="1" CornerRadius="10" Height="46" Padding="12,0">
                             <TextBox Text="{Binding Timezone, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                     IsReadOnly="{Binding IsStoreProfileReadOnly}"
                                      Style="{StaticResource CleanTextBoxStyle}" FontSize="13.5" VerticalAlignment="Center"/>
                         </Border>
                         <TextBlock Text="Asia/Ho_Chi_Minh (GMT+7)" FontSize="12" Foreground="#94A3B8" Margin="0,6,0,0"/>
@@ -175,6 +189,7 @@
                         <TextBlock Text="{Binding Loc[settings.currency]}" Margin="0,0,0,6" FontSize="13" FontWeight="SemiBold" Foreground="#334155"/>
                         <Border Background="#F8FAFC" BorderBrush="{StaticResource InputBorderBrush}" BorderThickness="1" CornerRadius="10" Height="46" Padding="12,0">
                             <TextBox Text="{Binding CurrencyCode, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                     IsReadOnly="{Binding IsStoreProfileReadOnly}"
                                      Style="{StaticResource CleanTextBoxStyle}" FontSize="13.5" VerticalAlignment="Center"/>
                         </Border>
                         <TextBlock Text="ISO-4217 (VND - ₫)" FontSize="12" Foreground="#94A3B8" Margin="0,6,0,0"/>

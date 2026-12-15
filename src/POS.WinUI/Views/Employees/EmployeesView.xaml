@@ -1,8 +1,4 @@
-<UserControl x:Class="POS.WinUI.Views.Employees.EmployeesView"
- xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
- xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml" xmlns:shared="clr-namespace:POS.WinUI.Views.Shared"
- xmlns:local="clr-namespace:POS.WinUI.Views.Employees" xmlns:auth="clr-namespace:POS.WinUI.Resources.Markup"
- Loaded="OnLoaded" SizeChanged="OnSizeChanged" PreviewKeyDown="OnPreviewKeyDown">
+<UserControl xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:operations="clr-namespace:POS.WinUI.Views.Shared" xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml" xmlns:shared="clr-namespace:POS.WinUI.Views.Shared" xmlns:local="clr-namespace:POS.WinUI.Views.Employees" xmlns:auth="clr-namespace:POS.WinUI.Resources.Markup" x:Class="POS.WinUI.Views.Employees.EmployeesView" Loaded="OnLoaded" SizeChanged="OnSizeChanged" PreviewKeyDown="OnPreviewKeyDown">
  <UserControl.InputBindings><KeyBinding Key="F2" Command="{Binding SaveProfileCommand}"/><KeyBinding Key="F5" Command="{Binding RefreshCommand}"/></UserControl.InputBindings>
  <UserControl.Resources>
   <Style x:Key="Card" TargetType="Border"><Setter Property="Background" Value="{StaticResource CardBackgroundBrush}"/><Setter Property="BorderBrush" Value="{StaticResource InputBorderBrush}"/><Setter Property="BorderThickness" Value="1"/><Setter Property="CornerRadius" Value="16"/></Style>
@@ -42,7 +38,7 @@
       <StackPanel><TextBlock Text="{Binding Title}" FontSize="24" FontWeight="Bold" TextWrapping="Wrap" Foreground="{StaticResource TextPrimaryBrush}"/>
        <TextBlock Text="{Binding Subtitle}" FontSize="12" TextWrapping="Wrap" Foreground="{StaticResource TextMutedBrush}" Margin="0,4,0,0"/></StackPanel>
      </DockPanel>
-     <WrapPanel x:Name="HeaderActions" Grid.Column="1" VerticalAlignment="Center" HorizontalAlignment="Right">
+     <WrapPanel x:Name="HeaderActions" Grid.Column="1" VerticalAlignment="Center" HorizontalAlignment="Right" Visibility="{Binding Sections.IsNative, FallbackValue=Visible, Converter={StaticResource BoolToVis}}">
       <Button Command="{Binding RefreshCommand}" Style="{StaticResource OutlineButtonStyle}" Height="44" Padding="16,0" Margin="0,0,8,0" AutomationProperties.Name="Refresh" ToolTip="{Binding Loc[employees.reload_employees_from_api]}">
        <StackPanel Orientation="Horizontal">
         <ui:SymbolIcon Symbol="ArrowClockwise24" FontSize="16" Margin="0,0,8,0" VerticalAlignment="Center" RenderTransformOrigin="0.5,0.5">
@@ -60,7 +56,7 @@
       </Button>
      </WrapPanel>
     </Grid>
-    <Grid x:Name="Body">
+    <operations:SectionTabs DataContext="{Binding Sections}" Margin="0,0,0,16" x:Name="ModuleTabs"/><StackPanel Visibility="{Binding Sections.IsNative, FallbackValue=Visible, Converter={StaticResource BoolToVis}}"><Grid x:Name="Body">
      <Grid.RowDefinitions><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
      <Grid.ColumnDefinitions><ColumnDefinition x:Name="ListColumn" Width="360"/><ColumnDefinition x:Name="DetailColumn" Width="*"/></Grid.ColumnDefinitions>
      <Border x:Name="ListCard" Style="{StaticResource Card}" Margin="0,0,16,0">
@@ -69,11 +65,11 @@
        <StackPanel Margin="16">
         <DockPanel Margin="0,0,0,12"><TextBlock DockPanel.Dock="Right" Text="{Binding TotalCount, StringFormat={}{0} results}" FontSize="12" Foreground="{StaticResource TextMutedBrush}" HorizontalAlignment="Right"/><TextBlock Text="{Binding Loc[employees.employees]}" FontSize="16" FontWeight="Bold" Foreground="{StaticResource TextPrimaryBrush}"/></DockPanel>
         <Grid><Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
-         <shared:TextInputField Text="{Binding Search, UpdateSourceTrigger=PropertyChanged}" PlaceholderText="{Binding Loc[employees.name_or_phone]}" Icon="Search24" Height="44" ShowClearButton="True" AutomationProperties.Name="Search employees by name or phone"/>
+         <operations:TextInputField Text="{Binding Search, UpdateSourceTrigger=PropertyChanged}" PlaceholderText="{Binding Loc[employees.name_or_phone]}" Icon="Search24" Height="44" ShowClearButton="True" AutomationProperties.Name="Search employees by name or phone"/>
          <StackPanel Grid.Column="1" Orientation="Horizontal" Margin="8,0,0,0">
-          <shared:IconFilter Label="{Binding Loc[employees.branch]}" Icon="BuildingShop24" ItemsSource="{Binding Branches}" Value="{Binding BranchId, Mode=TwoWay}" IsApplied="{Binding HasBranchFilter}"/>
-          <shared:IconFilter Label="{Binding Loc[employees.role]}" Icon="ShieldCheckmark24" ItemsSource="{Binding Roles}" Value="{Binding RoleId, Mode=TwoWay}" IsApplied="{Binding HasRoleFilter}" Margin="4,0,0,0"/>
-          <shared:IconFilter Label="{Binding Loc[employees.status]}" Icon="CheckmarkCircle24" ItemsSource="{Binding Statuses}" Value="{Binding ActiveStatus, Mode=TwoWay}" IsApplied="{Binding HasStatusFilter}" Margin="4,0,0,0"/>
+          <operations:IconFilter Label="{Binding Loc[employees.branch]}" Icon="BuildingShop24" ItemsSource="{Binding Branches}" Value="{Binding BranchId, Mode=TwoWay}" IsApplied="{Binding HasBranchFilter}"/>
+          <operations:IconFilter Label="{Binding Loc[employees.role]}" Icon="ShieldCheckmark24" ItemsSource="{Binding Roles}" Value="{Binding RoleId, Mode=TwoWay}" IsApplied="{Binding HasRoleFilter}" Margin="4,0,0,0"/>
+          <operations:IconFilter Label="{Binding Loc[employees.status]}" Icon="CheckmarkCircle24" ItemsSource="{Binding Statuses}" Value="{Binding ActiveStatus, Mode=TwoWay}" IsApplied="{Binding HasStatusFilter}" Margin="4,0,0,0"/>
          </StackPanel>
         </Grid>
        </StackPanel>
@@ -162,12 +158,10 @@
                           <DockPanel Margin="0,0,0,12">
                             <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
                               <!-- Badge Toàn quyền hoặc x/y quyền -->
-                              <Border Background="#ECFDF5" BorderBrush="#A7F3D0" BorderThickness="1" CornerRadius="6" Padding="8,4" 
-                                      Visibility="{Binding IsFullAccess, Converter={StaticResource BoolToVis}}">
+                              <Border Background="#ECFDF5" BorderBrush="#A7F3D0" BorderThickness="1" CornerRadius="6" Padding="8,4" Visibility="{Binding IsFullAccess, Converter={StaticResource BoolToVis}}">
                                 <TextBlock Text="Toàn quyền phân hệ" FontSize="11" FontWeight="Bold" Foreground="#047857"/>
                               </Border>
-                              <Border Background="#F1F5F9" CornerRadius="6" Padding="8,4" Margin="6,0,0,0"
-                                      Visibility="{Binding IsFullAccess, Converter={StaticResource InverseBoolToVis}}">
+                              <Border Background="#F1F5F9" CornerRadius="6" Padding="8,4" Margin="6,0,0,0" Visibility="{Binding IsFullAccess, Converter={StaticResource InverseBoolToVis}}">
                                 <TextBlock Text="{Binding SummaryText}" FontSize="11" FontWeight="Bold" Foreground="#475569"/>
                               </Border>
                             </StackPanel>
@@ -189,8 +183,7 @@
                             </ItemsControl.ItemsPanel>
                             <ItemsControl.ItemTemplate>
                               <DataTemplate>
-                                <Border Background="#F0FDF4" BorderBrush="#BBF7D0" BorderThickness="1" CornerRadius="8" Padding="10,6" Margin="0,0,8,8"
-                                        ToolTip="{Binding Description}">
+                                <Border Background="#F0FDF4" BorderBrush="#BBF7D0" BorderThickness="1" CornerRadius="8" Padding="10,6" Margin="0,0,8,8" ToolTip="{Binding Description}">
                                   <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                                     <ui:SymbolIcon Symbol="CheckmarkCircle24" FontSize="14" Foreground="#16A34A" Margin="0,0,6,0"/>
                                     <TextBlock Text="{Binding Name}" FontSize="12" FontWeight="SemiBold" Foreground="#15803D"/>
@@ -201,8 +194,7 @@
                           </ItemsControl>
 
                           <!-- Khi không có quyền nào trong module -->
-                          <Border Background="#F8FAFC" BorderBrush="#E2E8F0" BorderThickness="1" CornerRadius="8" Padding="12,8"
-                                  Visibility="{Binding HasGrantedPermissions, Converter={StaticResource InverseBoolToVis}}">
+                          <Border Background="#F8FAFC" BorderBrush="#E2E8F0" BorderThickness="1" CornerRadius="8" Padding="12,8" Visibility="{Binding HasGrantedPermissions, Converter={StaticResource InverseBoolToVis}}">
                             <StackPanel Orientation="Horizontal">
                               <ui:SymbolIcon Symbol="Prohibited24" FontSize="14" Foreground="#94A3B8" Margin="0,0,8,0" VerticalAlignment="Center"/>
                               <TextBlock Text="Vai trò này không được cấp quyền nào trong phân hệ này" FontSize="12" Foreground="#94A3B8" FontStyle="Italic" VerticalAlignment="Center"/>
@@ -227,7 +219,7 @@
       </Grid>
      </Border>
     </Grid>
-   </StackPanel>
+   </StackPanel><ContentControl Content="{Binding Sections.ActiveWorkspace}" Visibility="{Binding Sections.IsWorkspace, Converter={StaticResource BoolToVis}}" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch" MinHeight="480"/></StackPanel>
   </ScrollViewer>
   <!-- ════════════════════ MODAL POPUP: THÊM NHÂN VIÊN MỚI ════════════════════ -->
   <Grid x:Name="CreateOverlay" Visibility="{Binding NewEmployee, Converter={StaticResource NullOrEmptyToVis}}" KeyboardNavigation.TabNavigation="Cycle" Panel.ZIndex="1000">
@@ -235,9 +227,7 @@
     <Border Background="#66000000" MouseDown="OnBackdropCloseNewEmployee"/>
 
     <!-- Dialog Card nằm chính giữa -->
-    <Border Width="780" MaxHeight="680" VerticalAlignment="Center" HorizontalAlignment="Center"
-            Background="#FFFFFF" BorderBrush="#E2E8F0" BorderThickness="1" CornerRadius="18" Padding="24,20"
-            MouseDown="OnCardMouseDown">
+    <Border Width="780" MaxHeight="680" VerticalAlignment="Center" HorizontalAlignment="Center" Background="#FFFFFF" BorderBrush="#E2E8F0" BorderThickness="1" CornerRadius="18" Padding="24,20" MouseDown="OnCardMouseDown">
       <Border.Effect>
         <DropShadowEffect BlurRadius="32" ShadowDepth="10" Direction="270" Color="#000000" Opacity="0.3"/>
       </Border.Effect>
@@ -263,8 +253,7 @@
               <TextBlock Text="Tạo tài khoản và thiết lập quyền truy cập cho nhân viên điểm bán" FontSize="12.5" Foreground="#64748B" Margin="0,2,0,0"/>
             </StackPanel>
           </StackPanel>
-          <Button Grid.Column="1" Command="{Binding CloseNewEmployeeCommand}"
-                  Width="34" Height="34" Background="Transparent" BorderThickness="0" Cursor="Hand">
+          <Button Grid.Column="1" Command="{Binding CloseNewEmployeeCommand}" Width="34" Height="34" Background="Transparent" BorderThickness="0" Cursor="Hand">
             <ui:SymbolIcon Symbol="Dismiss24" FontSize="18" Foreground="#64748B"/>
           </Button>
         </Grid>
@@ -297,9 +286,7 @@
     <Border Background="#66000000" MouseDown="OnBackdropCloseCredential"/>
 
     <!-- Dialog Card nằm chính giữa -->
-    <Border Width="460" VerticalAlignment="Center" HorizontalAlignment="Center"
-            Background="#FFFFFF" BorderBrush="#E2E8F0" BorderThickness="1" CornerRadius="18" Padding="28"
-            MouseDown="OnCardMouseDown">
+    <Border Width="460" VerticalAlignment="Center" HorizontalAlignment="Center" Background="#FFFFFF" BorderBrush="#E2E8F0" BorderThickness="1" CornerRadius="18" Padding="28" MouseDown="OnCardMouseDown">
       <Border.Effect>
         <DropShadowEffect BlurRadius="30" ShadowDepth="10" Direction="270" Color="#000000" Opacity="0.3"/>
       </Border.Effect>
@@ -319,21 +306,17 @@
               <TextBlock Text="{Binding CredentialSubtitle}" FontSize="12.5" Foreground="#64748B" Margin="0,2,0,0" TextWrapping="Wrap"/>
             </StackPanel>
           </StackPanel>
-          <Button Grid.Column="1" Command="{Binding CloseCredentialCommand}"
-                  Width="32" Height="32" Background="Transparent" BorderThickness="0" Cursor="Hand">
+          <Button Grid.Column="1" Command="{Binding CloseCredentialCommand}" Width="32" Height="32" Background="Transparent" BorderThickness="0" Cursor="Hand">
             <ui:SymbolIcon Symbol="Dismiss24" FontSize="16" Foreground="#64748B"/>
           </Button>
         </Grid>
 
         <!-- Input label -->
-        <TextBlock Text="Nhập mã PIN mới (đúng 6 chữ số):" FontSize="13" FontWeight="SemiBold" Foreground="#334155" Margin="0,0,0,6"
-                   Visibility="{Binding IsPinReset, Converter={StaticResource BoolToVis}}"/>
-        <TextBlock Text="Nhập mật khẩu mới (tối thiểu 6 ký tự):" FontSize="13" FontWeight="SemiBold" Foreground="#334155" Margin="0,0,0,6"
-                   Visibility="{Binding IsPinReset, Converter={StaticResource InverseBoolToVis}}"/>
+        <TextBlock Text="Nhập mã PIN mới (đúng 6 chữ số):" FontSize="13" FontWeight="SemiBold" Foreground="#334155" Margin="0,0,0,6" Visibility="{Binding IsPinReset, Converter={StaticResource BoolToVis}}"/>
+        <TextBlock Text="Nhập mật khẩu mới (tối thiểu 6 ký tự):" FontSize="13" FontWeight="SemiBold" Foreground="#334155" Margin="0,0,0,6" Visibility="{Binding IsPinReset, Converter={StaticResource InverseBoolToVis}}"/>
 
         <!-- PasswordBox -->
-        <PasswordBox x:Name="CredentialInput" Height="44" PasswordChanged="OnCredentialChanged" 
-                     FontSize="15" Padding="12,0" AutomationProperties.Name="New credential"/>
+        <PasswordBox x:Name="CredentialInput" Height="44" PasswordChanged="OnCredentialChanged" FontSize="15" Padding="12,0" AutomationProperties.Name="New credential"/>
 
         <!-- Error notice -->
         <Border Style="{StaticResource Error}" Margin="0,12,0,0" Visibility="{Binding CredentialError, Converter={StaticResource NullOrEmptyToVis}}">
@@ -356,6 +339,6 @@
   <Border Background="{StaticResource CardBackgroundBrush}" BorderBrush="{StaticResource InputBorderBrush}" BorderThickness="1" CornerRadius="12" Padding="16" HorizontalAlignment="Center" VerticalAlignment="Top" Visibility="{Binding IsSaving, Converter={StaticResource BoolToVis}}" Panel.ZIndex="90">
    <StackPanel Orientation="Horizontal"><ui:ProgressRing Width="20" Height="20" IsIndeterminate="True"/><TextBlock Text="{Binding Loc[employees.saving]}" Margin="12,0,0,0" VerticalAlignment="Center" AutomationProperties.LiveSetting="Polite"/></StackPanel>
   </Border>
-  <shared:ToastNotification Message="{Binding ToastMessage}" ToastType="{Binding ToastType}" VerticalAlignment="Top" HorizontalAlignment="Center" Panel.ZIndex="100"/>
+  <operations:ToastNotification Message="{Binding ToastMessage}" ToastType="{Binding ToastType}" VerticalAlignment="Top" HorizontalAlignment="Center" Panel.ZIndex="100"/>
  </Grid>
-</UserControl>
+ </UserControl>

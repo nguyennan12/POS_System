@@ -1,0 +1,298 @@
+<UserControl xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
+             xmlns:auth="clr-namespace:POS.WinUI.Resources.Markup"
+             x:Class="POS.WinUI.Views.Operations.OrganizationWorkspaceView">
+    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Padding="0,0,4,0">
+        <StackPanel Margin="0,0,0,16">
+            <ProgressBar Height="3" IsIndeterminate="True" Margin="0,0,0,12" Visibility="{Binding IsLoading, Converter={StaticResource BoolToVis}}"/>
+
+            <Border Background="{StaticResource DangerBgBrush}" BorderBrush="{StaticResource DangerBorderBrush}" BorderThickness="1" CornerRadius="10" Padding="14,10" Margin="0,0,0,12" Visibility="{Binding Error, Converter={StaticResource NullOrEmptyToVis}}">
+                <StackPanel Orientation="Horizontal">
+                    <ui:SymbolIcon Symbol="ErrorCircle24" FontSize="16" Foreground="{StaticResource DangerTextBrush}" Margin="0,0,8,0" VerticalAlignment="Center"/>
+                    <TextBlock Text="{Binding Error}" Foreground="{StaticResource DangerTextBrush}" FontSize="13" TextWrapping="Wrap" VerticalAlignment="Center"/>
+                </StackPanel>
+            </Border>
+
+            <Border Background="#ECFDF5" BorderBrush="#A7F3D0" BorderThickness="1" CornerRadius="10" Padding="14,10" Margin="0,0,0,12" Visibility="{Binding ToastMessage, Converter={StaticResource NullOrEmptyToVis}}">
+                <StackPanel Orientation="Horizontal">
+                    <ui:SymbolIcon Symbol="CheckmarkCircle24" FontSize="16" Foreground="#059669" Margin="0,0,8,0" VerticalAlignment="Center"/>
+                    <TextBlock Text="{Binding ToastMessage}" Foreground="#065F46" FontSize="13" FontWeight="SemiBold" TextWrapping="Wrap" VerticalAlignment="Center"/>
+                </StackPanel>
+            </Border>
+
+            <StackPanel IsEnabled="{Binding CanInteract}">
+                <!-- 1. STORES LIST -->
+                <Border Style="{StaticResource WorkspaceCard}">
+                    <StackPanel>
+                        <DockPanel Margin="0,0,0,12">
+                            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                                <Button Content="Xem quầy / Nhân viên" Command="{Binding DetailsCommand}" Style="{StaticResource WorkspaceOutlineButton}" Margin="0,0,8,0"/>
+                                <Button Content="Đổi trạng thái" Command="{Binding ToggleStatusCommand}" Style="{StaticResource WorkspaceOutlineButton}" Margin="0,0,8,0" Visibility="{auth:HasPermission 'stores:manage'}"/>
+                                <Button Command="{Binding NewStoreCommand}" Style="{StaticResource WorkspacePrimaryButton}" Visibility="{auth:HasPermission 'stores:manage'}">
+                                    <StackPanel Orientation="Horizontal">
+                                        <ui:SymbolIcon Symbol="Add24" FontSize="15" Margin="0,0,6,0"/>
+                                        <TextBlock Text="Thêm chi nhánh"/>
+                                    </StackPanel>
+                                </Button>
+                            </StackPanel>
+                            <StackPanel>
+                                <TextBlock Text="Danh sách chi nhánh" Style="{StaticResource WorkspaceHeading}"/>
+                                <TextBlock Text="Chọn một chi nhánh để xem danh sách quầy thu ngân và phân công quản lý." Style="{StaticResource WorkspaceSubheading}" Margin="0"/>
+                            </StackPanel>
+                        </DockPanel>
+
+                        <Grid>
+                            <DataGrid ItemsSource="{Binding Stores}" SelectedItem="{Binding SelectedStore, Mode=TwoWay}" SelectionChanged="StoresGrid_OnSelectionChanged" Style="{StaticResource WorkspaceTable}" IsEnabled="{Binding CanChangeContext}" MinHeight="170" MaxHeight="260">
+                                <DataGrid.Columns>
+                                    <DataGridTextColumn Header="Chi nhánh" Binding="{Binding Name}" Width="1.6*" FontWeight="SemiBold"/>
+                                    <DataGridTextColumn Header="Địa chỉ" Binding="{Binding Address}" Width="2*"/>
+                                    <DataGridTextColumn Header="Điện thoại" Binding="{Binding Phone}" Width="130"/>
+                                    <DataGridTemplateColumn Header="Trạng thái" Width="135">
+                                        <DataGridTemplateColumn.CellTemplate>
+                                            <DataTemplate>
+                                                <Border CornerRadius="6" Padding="8,3" HorizontalAlignment="Left">
+                                                    <Border.Style>
+                                                        <Style TargetType="Border">
+                                                            <Setter Property="Background" Value="#ECFDF5"/>
+                                                            <Style.Triggers>
+                                                                <DataTrigger Binding="{Binding IsActive}" Value="False">
+                                                                    <Setter Property="Background" Value="#FEF2F2"/>
+                                                                </DataTrigger>
+                                                            </Style.Triggers>
+                                                        </Style>
+                                                    </Border.Style>
+                                                    <TextBlock FontSize="11.5" FontWeight="Bold">
+                                                        <TextBlock.Style>
+                                                            <Style TargetType="TextBlock">
+                                                                <Setter Property="Text" Value="Đang hoạt động"/>
+                                                                <Setter Property="Foreground" Value="#059669"/>
+                                                                <Style.Triggers>
+                                                                    <DataTrigger Binding="{Binding IsActive}" Value="False">
+                                                                        <Setter Property="Text" Value="Ngừng hoạt động"/>
+                                                                        <Setter Property="Foreground" Value="#DC2626"/>
+                                                                    </DataTrigger>
+                                                                </Style.Triggers>
+                                                            </Style>
+                                                        </TextBlock.Style>
+                                                    </TextBlock>
+                                                </Border>
+                                            </DataTemplate>
+                                        </DataGridTemplateColumn.CellTemplate>
+                                    </DataGridTemplateColumn>
+                                </DataGrid.Columns>
+                            </DataGrid>
+                            <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Margin="0,36,0,0" IsHitTestVisible="False">
+                                <StackPanel.Style>
+                                    <Style TargetType="StackPanel">
+                                        <Setter Property="Visibility" Value="Collapsed"/>
+                                        <Style.Triggers>
+                                            <MultiDataTrigger>
+                                                <MultiDataTrigger.Conditions>
+                                                    <Condition Binding="{Binding Stores.Count}" Value="0"/>
+                                                    <Condition Binding="{Binding IsLoading}" Value="False"/>
+                                                </MultiDataTrigger.Conditions>
+                                                <Setter Property="Visibility" Value="Visible"/>
+                                            </MultiDataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </StackPanel.Style>
+                                <TextBlock Text="Chưa có chi nhánh nào" FontSize="12.5" FontWeight="SemiBold" Foreground="#475569"/>
+                            </StackPanel>
+                        </Grid>
+                    </StackPanel>
+                </Border>
+
+                <!-- CREATE NEW STORE DRAWER -->
+                <Border Style="{StaticResource WorkspaceCard}" Visibility="{Binding IsEditing, Converter={StaticResource BoolToVis}}">
+                    <StackPanel>
+                        <DockPanel Margin="0,0,0,12">
+                            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Visibility="{auth:HasPermission 'stores:manage'}">
+                                <Button Command="{Binding SaveStoreCommand}" Style="{StaticResource WorkspacePrimaryButton}" Margin="0,0,8,0">
+                                    <StackPanel Orientation="Horizontal">
+                                        <ui:SymbolIcon Symbol="Save24" FontSize="15" Margin="0,0,6,0"/>
+                                        <TextBlock Text="Lưu chi nhánh"/>
+                                    </StackPanel>
+                                </Button>
+                                <Button Content="Hủy" Command="{Binding CancelCommand}" Style="{StaticResource WorkspaceOutlineButton}"/>
+                            </StackPanel>
+                            <StackPanel>
+                                <TextBlock Text="Tạo chi nhánh mới" Style="{StaticResource WorkspaceHeading}"/>
+                                <TextBlock Text="Điền thông tin chi nhánh mới để khởi tạo hoạt động." Style="{StaticResource WorkspaceSubheading}" Margin="0"/>
+                            </StackPanel>
+                        </DockPanel>
+
+                        <Grid IsEnabled="{Binding IsEditing}">
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="10"/>
+                                <RowDefinition Height="Auto"/>
+                            </Grid.RowDefinitions>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="12"/>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="12"/>
+                                <ColumnDefinition Width="*"/>
+                            </Grid.ColumnDefinitions>
+
+                            <StackPanel Grid.Row="0" Grid.Column="0">
+                                <TextBlock Text="Tên chi nhánh *" Style="{StaticResource WorkspaceLabel}"/>
+                                <TextBox Text="{Binding StoreName, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource WorkspaceInput}"/>
+                            </StackPanel>
+                            <StackPanel Grid.Row="0" Grid.Column="2">
+                                <TextBlock Text="Điện thoại" Style="{StaticResource WorkspaceLabel}"/>
+                                <TextBox Text="{Binding StorePhone, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource WorkspaceInput}"/>
+                            </StackPanel>
+                            <StackPanel Grid.Row="0" Grid.Column="4">
+                                <TextBlock Text="Địa chỉ" Style="{StaticResource WorkspaceLabel}"/>
+                                <TextBox Text="{Binding StoreAddress, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource WorkspaceInput}"/>
+                            </StackPanel>
+
+                            <StackPanel Grid.Row="2" Grid.Column="0">
+                                <TextBlock Text="Múi giờ *" Style="{StaticResource WorkspaceLabel}"/>
+                                <TextBox Text="{Binding Timezone, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource WorkspaceInput}"/>
+                            </StackPanel>
+                            <StackPanel Grid.Row="2" Grid.Column="2">
+                                <TextBlock Text="Tiền tệ *" Style="{StaticResource WorkspaceLabel}"/>
+                                <TextBox Text="{Binding Currency, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource WorkspaceInput}"/>
+                            </StackPanel>
+                        </Grid>
+                    </StackPanel>
+                </Border>
+
+                <!-- 2. TWO-COLUMN: REGISTERS & MANAGER ASSIGNMENT -->
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="1.25*"/>
+                        <ColumnDefinition Width="14"/>
+                        <ColumnDefinition Width="0.9*"/>
+                    </Grid.ColumnDefinitions>
+
+                    <!-- LEFT: REGISTERS -->
+                    <Border Grid.Column="0" Style="{StaticResource WorkspaceCard}" VerticalAlignment="Top">
+                        <StackPanel>
+                            <TextBlock Text="Quầy thu ngân của chi nhánh" Style="{StaticResource WorkspaceHeading}"/>
+                            <TextBlock Text="Danh sách quầy POS thuộc chi nhánh đang chọn." Style="{StaticResource WorkspaceSubheading}"/>
+
+                            <Grid Margin="0,0,0,14">
+                                <DataGrid ItemsSource="{Binding Registers}" Style="{StaticResource WorkspaceTable}" MinHeight="160" MaxHeight="240">
+                                    <DataGrid.Columns>
+                                        <DataGridTextColumn Header="Tên quầy" Binding="{Binding Name}" Width="1.5*" FontWeight="SemiBold"/>
+                                        <DataGridTextColumn Header="Mã quầy" Binding="{Binding Code}" Width="110" FontWeight="Bold"/>
+                                        <DataGridTemplateColumn Header="Trạng thái" Width="130">
+                                            <DataGridTemplateColumn.CellTemplate>
+                                                <DataTemplate>
+                                                    <Border CornerRadius="6" Padding="8,3" HorizontalAlignment="Left">
+                                                        <Border.Style>
+                                                            <Style TargetType="Border">
+                                                                <Setter Property="Background" Value="#ECFDF5"/>
+                                                                <Style.Triggers>
+                                                                    <DataTrigger Binding="{Binding IsActive}" Value="False">
+                                                                        <Setter Property="Background" Value="#FEF2F2"/>
+                                                                    </DataTrigger>
+                                                                </Style.Triggers>
+                                                            </Style>
+                                                        </Border.Style>
+                                                        <TextBlock FontSize="11.5" FontWeight="Bold">
+                                                            <TextBlock.Style>
+                                                                <Style TargetType="TextBlock">
+                                                                    <Setter Property="Text" Value="Hoạt động"/>
+                                                                    <Setter Property="Foreground" Value="#059669"/>
+                                                                    <Style.Triggers>
+                                                                        <DataTrigger Binding="{Binding IsActive}" Value="False">
+                                                                            <Setter Property="Text" Value="Khóa"/>
+                                                                            <Setter Property="Foreground" Value="#DC2626"/>
+                                                                        </DataTrigger>
+                                                                    </Style.Triggers>
+                                                                </Style>
+                                                            </TextBlock.Style>
+                                                        </TextBlock>
+                                                    </Border>
+                                                </DataTemplate>
+                                            </DataGridTemplateColumn.CellTemplate>
+                                        </DataGridTemplateColumn>
+                                    </DataGrid.Columns>
+                                </DataGrid>
+                                <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Margin="0,32,0,0" IsHitTestVisible="False">
+                                    <StackPanel.Style>
+                                        <Style TargetType="StackPanel">
+                                            <Setter Property="Visibility" Value="Collapsed"/>
+                                            <Style.Triggers>
+                                                <MultiDataTrigger>
+                                                    <MultiDataTrigger.Conditions>
+                                                        <Condition Binding="{Binding Registers.Count}" Value="0"/>
+                                                        <Condition Binding="{Binding IsLoading}" Value="False"/>
+                                                    </MultiDataTrigger.Conditions>
+                                                    <Setter Property="Visibility" Value="Visible"/>
+                                                </MultiDataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </StackPanel.Style>
+                                    <TextBlock Text="Chi nhánh chưa có quầy thu ngân" FontSize="12" FontWeight="SemiBold" Foreground="#64748B" HorizontalAlignment="Center"/>
+                                </StackPanel>
+                            </Grid>
+
+                            <Border Background="#F8FAFC" BorderBrush="#E2E8F0" BorderThickness="1" CornerRadius="10" Padding="14" Visibility="{auth:HasPermission 'stores:manage'}">
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="1.2*"/>
+                                        <ColumnDefinition Width="10"/>
+                                        <ColumnDefinition Width="1*"/>
+                                        <ColumnDefinition Width="10"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel Grid.Column="0">
+                                        <TextBlock Text="Tên quầy *" Style="{StaticResource WorkspaceLabel}"/>
+                                        <TextBox Text="{Binding RegisterName, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource WorkspaceInput}"/>
+                                    </StackPanel>
+                                    <StackPanel Grid.Column="2">
+                                        <TextBlock Text="Mã quầy *" Style="{StaticResource WorkspaceLabel}"/>
+                                        <TextBox Text="{Binding RegisterCode, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource WorkspaceInput}"/>
+                                    </StackPanel>
+                                    <Button Grid.Column="4" Command="{Binding AddRegisterCommand}" Style="{StaticResource WorkspacePrimaryButton}" VerticalAlignment="Bottom">
+                                        <StackPanel Orientation="Horizontal">
+                                            <ui:SymbolIcon Symbol="Add24" FontSize="15" Margin="0,0,6,0"/>
+                                            <TextBlock Text="Thêm quầy"/>
+                                        </StackPanel>
+                                    </Button>
+                                </Grid>
+                            </Border>
+                        </StackPanel>
+                    </Border>
+
+                    <!-- RIGHT: ASSIGN STORE MANAGER -->
+                    <Border Grid.Column="2" Style="{StaticResource WorkspaceCard}" VerticalAlignment="Top" Visibility="{auth:HasPermission 'stores:manage'}">
+                        <StackPanel>
+                            <TextBlock Text="Phân công quản lý chi nhánh" Style="{StaticResource WorkspaceHeading}"/>
+                            <TextBlock Text="Chọn chi nhánh ở bảng trên, sau đó chọn nhân viên quản lý để gán quyền phụ trách chi nhánh. Máy chủ sẽ kiểm tra điều kiện vai trò trước khi xác nhận." Style="{StaticResource WorkspaceSubheading}"/>
+
+                            <TextBlock Text="Nhân viên được phân công" Style="{StaticResource WorkspaceLabel}"/>
+                            <ComboBox ItemsSource="{Binding Employees}" SelectedItem="{Binding SelectedEmployee, Mode=TwoWay}" Style="{StaticResource WorkspaceCombo}" Margin="0,0,0,14">
+                                <ComboBox.ItemTemplate>
+                                    <DataTemplate>
+                                        <TextBlock>
+                                            <Run Text="{Binding Name}" FontWeight="SemiBold"/>
+                                            <Run Text=" — "/>
+                                            <Run Text="{Binding Username}"/>
+                                            <Run Text=" ("/>
+                                            <Run Text="{Binding RoleName}"/>
+                                            <Run Text=")"/>
+                                        </TextBlock>
+                                    </DataTemplate>
+                                </ComboBox.ItemTemplate>
+                            </ComboBox>
+
+                            <Button Command="{Binding AssignCommand}" Style="{StaticResource WorkspacePrimaryButton}" HorizontalAlignment="Right">
+                                <StackPanel Orientation="Horizontal">
+                                    <ui:SymbolIcon Symbol="PersonAdd24" FontSize="15" Margin="0,0,6,0"/>
+                                    <TextBlock Text="Phân công quản lý"/>
+                                </StackPanel>
+                            </Button>
+                        </StackPanel>
+                    </Border>
+                </Grid>
+            </StackPanel>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>
