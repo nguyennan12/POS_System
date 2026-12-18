@@ -3,6 +3,7 @@ using POS.Application.Abstractions.Excel;
 using POS.Application.Abstractions.Messaging;
 using POS.Application.Abstractions.Persistence;
 using POS.Application.Abstractions.Reports;
+using POS.Application.UseCases.Stores.Errors;
 using POS.Contracts.V1.Reports;
 using POS.Domain.Common;
 
@@ -10,24 +11,31 @@ namespace POS.Application.UseCases.Reports.Commands.ExportReport;
 
 public class ExportReportCommandHandler : ICommandHandler<ExportReportCommand, ExportReportJobResponse>
 {
+    private static readonly TimeSpan VietnamOffset = TimeSpan.FromHours(7);
     private readonly IReportRepository _reportRepository;
     private readonly IExcelExporter _excelExporter;
     private readonly IReportExportJobStore _jobStore;
     private readonly ICurrentUser _currentUser;
     private readonly IEmployeeRepository _employeeRepository;
+    private readonly IPermissionRepository? _permissionRepository;
+    private readonly IShiftRepository? _shiftRepository;
 
     public ExportReportCommandHandler(
         IReportRepository reportRepository,
         IExcelExporter excelExporter,
         IReportExportJobStore jobStore,
         ICurrentUser currentUser,
-        IEmployeeRepository employeeRepository)
+        IEmployeeRepository employeeRepository,
+        IPermissionRepository? permissionRepository = null,
+        IShiftRepository? shiftRepository = null)
     {
         _reportRepository = reportRepository;
         _excelExporter = excelExporter;
         _jobStore = jobStore;
         _currentUser = currentUser;
         _employeeRepository = employeeRepository;
+        _permissionRepository = permissionRepository;
+        _shiftRepository = shiftRepository;
     }
 
     public async Task<Result<ExportReportJobResponse>> Handle(
@@ -35,11 +43,12 @@ public class ExportReportCommandHandler : ICommandHandler<ExportReportCommand, E
         CancellationToken cancellationToken)
     {
         var jobId = Guid.NewGuid();
-        _jobStore.CreateJob(jobId);
 
         try
         {
-            var p = command.Params ?? new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+            var p = command.Params is not null
+                ? new Dictionary<string, string>(command.Params, StringComparer.OrdinalIgnoreCase)
+                : new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
 
             DateTimeOffset? from = null;
             if (p.TryGetValue("from", out var fromStr) && DateTimeOffset.TryParse(fromStr, out var parsedFrom))
@@ -83,21 +92,37 @@ public class ExportReportCommandHandler : ICommandHandler<ExportReportCommand, E
                 limit = parsedLimit;
             }
 
-            // Enforce store scope for non-chain-owners
+            var reportType = (command.Type ?? string.Empty).Trim().ToLowerInvariant();
+            POS.Domain.Employees.Employee? currentEmployee = null;
+
+            // Enforce store scope and report-view permission for authenticated callers
             if (_currentUser.EmployeeId.HasValue)
             {
-                var currentEmployee = await _employeeRepository.GetByIdAsync(_currentUser.EmployeeId.Value, cancellationToken);
+                currentEmployee = await _employeeRepository.GetByIdAsync(_currentUser.EmployeeId.Value, cancellationToken);
                 if (currentEmployee != null && !currentEmployee.IsChainOwner)
                 {
                     storeId = currentEmployee.StoreId;
+
+                    if (_permissionRepository is not null)
+                    {
+                        var requiredViewPermission = reportType is "inventory" or "slow-moving"
+                            ? "reports:inventory_view"
+                            : "reports:revenue_view";
+                        var codes = await _permissionRepository.GetPermissionCodesAsync(currentEmployee.RoleId, cancellationToken);
+                        if (!codes.Contains(requiredViewPermission, StringComparer.OrdinalIgnoreCase))
+                        {
+                            return new Error(ErrorType.Forbidden, "Authorization.Forbidden", "Bạn không có quyền xuất loại báo cáo này.");
+                        }
+                    }
                 }
             }
+
+            _jobStore.CreateJob(jobId, _currentUser.EmployeeId, storeId);
 
             byte[] fileBytes;
             string fileName;
             const string contentType = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
-
-            var reportType = command.Type.ToLowerInvariant();
+            var stamp = DateTimeOffset.UtcNow.ToOffset(VietnamOffset).ToString("yyyyMMdd_HHmmss");
 
             switch (reportType)
             {
@@ -113,13 +138,13 @@ public class ExportReportCommandHandler : ICommandHandler<ExportReportCommand, E
                         options.TotalRowLabel = "Tổng cộng";
                         options.TotalRowLabelColumnIndex = 0;
                         options.AddColumn("Kỳ / Ngày", x => x.Period, width: 16);
-                        options.AddColumn("Doanh thu", x => x.Revenue, numberFormat: "#,##0", isTotalColumn: true);
-                        options.AddColumn("Giảm giá", x => x.Discount, numberFormat: "#,##0", isTotalColumn: true);
-                        options.AddColumn("Tiền thuế", x => x.Tax, numberFormat: "#,##0", isTotalColumn: true);
-                        options.AddColumn("Doanh thu thuần", x => x.NetRevenue, numberFormat: "#,##0", isTotalColumn: true);
-                        options.AddColumn("Số đơn hàng", x => x.OrderCount, numberFormat: "#,##0", isTotalColumn: true);
+                        options.AddColumn("Doanh thu", x => x.Revenue, numberFormat: "#,##0", width: 18, isTotalColumn: true);
+                        options.AddColumn("Giảm giá", x => x.Discount, numberFormat: "#,##0", width: 16, isTotalColumn: true);
+                        options.AddColumn("Tiền thuế", x => x.Tax, numberFormat: "#,##0", width: 16, isTotalColumn: true);
+                        options.AddColumn("Thực thu (gồm VAT)", x => x.NetRevenue, numberFormat: "#,##0", width: 20, isTotalColumn: true);
+                        options.AddColumn("Số đơn hàng", x => x.OrderCount, numberFormat: "#,##0", width: 14, isTotalColumn: true);
                     });
-                    fileName = $"BaoCao_DoanhThu_{DateTime.UtcNow:yyyyMMdd_HHmmss}.xlsx";
+                    fileName = $"BaoCao_DoanhThu_{stamp}.xlsx";
                     break;
                 }
 
@@ -137,11 +162,11 @@ public class ExportReportCommandHandler : ICommandHandler<ExportReportCommand, E
                         options.AddColumn("Mã SKU", x => x.SkuCode, width: 18);
                         options.AddColumn("Tên sản phẩm", x => x.ProductName, width: 32);
                         options.AddColumn("Danh mục", x => x.CategoryName, width: 22);
-                        options.AddColumn("Tồn kho", x => x.QtyOnHand, numberFormat: "#,##0.##", isTotalColumn: true);
-                        options.AddColumn("Giá vốn", x => x.CostPrice, numberFormat: "#,##0");
-                        options.AddColumn("Giá trị tồn", x => x.StockValue, numberFormat: "#,##0", isTotalColumn: true);
+                        options.AddColumn("Tồn kho", x => x.QtyOnHand, numberFormat: "#,##0.##", width: 14, isTotalColumn: true);
+                        options.AddColumn("Giá vốn", x => x.CostPrice, numberFormat: "#,##0", width: 16);
+                        options.AddColumn("Giá trị tồn", x => x.StockValue, numberFormat: "#,##0", width: 18, isTotalColumn: true);
                     });
-                    fileName = $"BaoCao_TonKho_{DateTime.UtcNow:yyyyMMdd_HHmmss}.xlsx";
+                    fileName = $"BaoCao_TonKho_{stamp}.xlsx";
                     break;
                 }
 
@@ -158,10 +183,10 @@ public class ExportReportCommandHandler : ICommandHandler<ExportReportCommand, E
                         options.TotalRowLabelColumnIndex = 0;
                         options.AddColumn("Mã SKU", x => x.SkuCode, width: 18);
                         options.AddColumn("Tên sản phẩm", x => x.ProductName, width: 32);
-                        options.AddColumn("Số lượng bán", x => x.QuantitySold, numberFormat: "#,##0.##", isTotalColumn: true);
-                        options.AddColumn("Doanh thu", x => x.TotalRevenue, numberFormat: "#,##0", isTotalColumn: true);
+                        options.AddColumn("Số lượng bán", x => x.QuantitySold, numberFormat: "#,##0.##", width: 16, isTotalColumn: true);
+                        options.AddColumn("Doanh thu", x => x.TotalRevenue, numberFormat: "#,##0", width: 18, isTotalColumn: true);
                     });
-                    fileName = $"BaoCao_TopBanChay_{DateTime.UtcNow:yyyyMMdd_HHmmss}.xlsx";
+                    fileName = $"BaoCao_TopBanChay_{stamp}.xlsx";
                     break;
                 }
 
@@ -178,11 +203,11 @@ public class ExportReportCommandHandler : ICommandHandler<ExportReportCommand, E
                         options.TotalRowLabelColumnIndex = 0;
                         options.AddColumn("Mã SKU", x => x.SkuCode, width: 18);
                         options.AddColumn("Tên sản phẩm", x => x.ProductName, width: 32);
-                        options.AddColumn("Số lượng tồn", x => x.QtyOnHand, numberFormat: "#,##0.##", isTotalColumn: true);
-                        options.AddColumn("Số ngày không bán", x => x.DaysWithoutSale, numberFormat: "#,##0");
-                        options.AddColumn("Ngày bán cuối", x => x.LastSoldAt.HasValue ? x.LastSoldAt.Value.ToString("dd/MM/yyyy HH:mm") : "Chưa từng bán", width: 22);
+                        options.AddColumn("Số lượng tồn", x => x.QtyOnHand, numberFormat: "#,##0.##", width: 16, isTotalColumn: true);
+                        options.AddColumn("Số ngày không bán", x => x.DaysWithoutSale, numberFormat: "#,##0", width: 20);
+                        options.AddColumn("Ngày bán cuối", x => x.LastSoldAt.HasValue ? x.LastSoldAt.Value.ToOffset(VietnamOffset).ToString("dd/MM/yyyy HH:mm") : "Chưa từng bán", width: 22);
                     });
-                    fileName = $"BaoCao_HangChamBan_{DateTime.UtcNow:yyyyMMdd_HHmmss}.xlsx";
+                    fileName = $"BaoCao_HangChamBan_{stamp}.xlsx";
                     break;
                 }
 
@@ -192,6 +217,16 @@ public class ExportReportCommandHandler : ICommandHandler<ExportReportCommand, E
                     {
                         _jobStore.FailJob(jobId, "Cần cung cấp tham số shiftId để xuất báo cáo ca.");
                         return new Error(ErrorType.Validation, "Export.MissingShiftId", "Cần cung cấp tham số shiftId để xuất báo cáo ca.");
+                    }
+
+                    if (currentEmployee != null && !currentEmployee.IsChainOwner && _shiftRepository is not null)
+                    {
+                        var shift = await _shiftRepository.GetByIdAsync(shiftId, cancellationToken);
+                        if (shift != null && shift.StoreId != currentEmployee.StoreId)
+                        {
+                            _jobStore.FailJob(jobId, StoreErrors.StoreAccessDenied.Message!);
+                            return StoreErrors.StoreAccessDenied;
+                        }
                     }
 
                     var report = await _reportRepository.GetShiftReportAsync(shiftId, cancellationToken);
@@ -213,11 +248,11 @@ public class ExportReportCommandHandler : ICommandHandler<ExportReportCommand, E
                         options.AddColumn("Khách hàng", x => x.CustomerName ?? "Khách vãng lai", width: 24);
                         options.AddColumn("Số điện thoại", x => x.CustomerPhone ?? "-", width: 16);
                         options.AddColumn("Trạng thái", x => x.Status, width: 14);
-                        options.AddColumn("Tổng tiền", x => x.GrandTotal, numberFormat: "#,##0", isTotalColumn: true);
-                        options.AddColumn("Số món", x => x.TotalItems, numberFormat: "#,##0", isTotalColumn: true);
-                        options.AddColumn("Thời gian", x => x.CreatedAt.ToString("dd/MM/yyyy HH:mm"), width: 20);
+                        options.AddColumn("Tổng tiền", x => x.GrandTotal, numberFormat: "#,##0", width: 18, isTotalColumn: true);
+                        options.AddColumn("Số món", x => x.TotalItems, numberFormat: "#,##0", width: 12, isTotalColumn: true);
+                        options.AddColumn("Thời gian", x => x.CreatedAt.ToOffset(VietnamOffset).ToString("dd/MM/yyyy HH:mm"), width: 20);
                     });
-                    fileName = $"BaoCao_Ca_{DateTime.UtcNow:yyyyMMdd_HHmmss}.xlsx";
+                    fileName = $"BaoCao_Ca_{stamp}.xlsx";
                     break;
                 }
 

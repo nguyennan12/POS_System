@@ -232,7 +232,7 @@
                         </Grid>
 
                         <!-- Visual Top Selling Bars -->
-                        <Border Background="#FAFBFD" BorderBrush="#F1F5F9" BorderThickness="1" CornerRadius="12" Padding="14,12" Margin="0,0,0,14">
+                        <Border Background="#FAFBFD" BorderBrush="#F1F5F9" BorderThickness="1" CornerRadius="12" Padding="14,12" Margin="0,0,0,14" Visibility="{Binding HasTopSellingBars, Converter={StaticResource BoolToVis}}">
                             <ItemsControl ItemsSource="{Binding TopSellingBars}">
                                 <ItemsControl.ItemTemplate>
                                     <DataTemplate>
@@ -250,7 +250,7 @@
                                                 <TextBlock Text="{Binding ProductName}" FontSize="12" FontWeight="SemiBold" Foreground="#0F172A" TextTrimming="CharacterEllipsis"/>
                                                 <TextBlock Text="{Binding DetailLabel}" FontSize="10.5" Foreground="#64748B"/>
                                             </StackPanel>
-                                            <Border Grid.Column="2" Height="8" Width="{Binding BarWidth}" HorizontalAlignment="Left" CornerRadius="4" Background="#ED7A1C" VerticalAlignment="Center"/>
+                                            <ProgressBar Grid.Column="2" Value="{Binding BarPercent}" Maximum="100" Height="8" Foreground="#ED7A1C" Background="#F1F5F9" BorderThickness="0" VerticalAlignment="Center"/>
                                             <TextBlock Grid.Column="3" Text="{Binding RevenueFormatted}" FontSize="12.5" FontWeight="Bold" Foreground="#0F172A" Margin="10,0,0,0" VerticalAlignment="Center"/>
                                         </Grid>
                                     </DataTemplate>
@@ -263,7 +263,7 @@
                                 <DataGrid.Columns>
                                     <DataGridTextColumn Header="Mã SKU" Binding="{Binding SkuCode}" Width="150" FontWeight="SemiBold"/>
                                     <DataGridTextColumn Header="Tên sản phẩm" Binding="{Binding ProductName}" Width="2*"/>
-                                    <DataGridTextColumn Header="Số lượng bán" Binding="{Binding QuantitySold, StringFormat='{}{0:N0}'}" Width="140" FontWeight="Bold"/>
+                                    <DataGridTextColumn Header="Số lượng bán" Binding="{Binding QuantitySold, StringFormat='{}{0:0.##}'}" Width="140" FontWeight="Bold"/>
                                     <DataGridTextColumn Header="Doanh thu (đ)" Binding="{Binding TotalRevenue, StringFormat='{}{0:N0} đ'}" Width="180" FontWeight="Bold"/>
                                 </DataGrid.Columns>
                             </DataGrid>
@@ -322,7 +322,7 @@
                         </Grid>
 
                         <!-- Visual Slow Moving Bars -->
-                        <Border Background="#FAFBFD" BorderBrush="#F1F5F9" BorderThickness="1" CornerRadius="12" Padding="14,12" Margin="0,0,0,14">
+                        <Border Background="#FAFBFD" BorderBrush="#F1F5F9" BorderThickness="1" CornerRadius="12" Padding="14,12" Margin="0,0,0,14" Visibility="{Binding HasSlowMovingBars, Converter={StaticResource BoolToVis}}">
                             <ItemsControl ItemsSource="{Binding SlowMovingBars}">
                                 <ItemsControl.ItemTemplate>
                                     <DataTemplate>
@@ -340,7 +340,7 @@
                                                 <TextBlock Text="{Binding ProductName}" FontSize="12" FontWeight="SemiBold" Foreground="#0F172A" TextTrimming="CharacterEllipsis"/>
                                                 <TextBlock Text="{Binding StockLabel}" FontSize="10.5" Foreground="#64748B"/>
                                             </StackPanel>
-                                            <Border Grid.Column="2" Height="8" Width="{Binding BarWidth}" HorizontalAlignment="Left" CornerRadius="4" Background="#F59E0B" VerticalAlignment="Center"/>
+                                            <ProgressBar Grid.Column="2" Value="{Binding BarPercent}" Maximum="100" Height="8" Foreground="#F59E0B" Background="#F1F5F9" BorderThickness="0" VerticalAlignment="Center"/>
                                             <TextBlock Grid.Column="3" Text="{Binding DaysLabel}" FontSize="12" FontWeight="Bold" Foreground="#B45309" Margin="10,0,0,0" VerticalAlignment="Center"/>
                                         </Grid>
                                     </DataTemplate>
@@ -395,24 +395,29 @@
                                 <ColumnDefinition Width="*"/>
                                 <ColumnDefinition Width="10"/>
                                 <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="10"/>
+                                <ColumnDefinition Width="*"/>
                             </Grid.ColumnDefinitions>
                             <Border Grid.Column="0" Background="#F8FAFC" BorderBrush="#E2E8F0" BorderThickness="1" CornerRadius="8" Padding="10,8">
-                                <StackPanel><TextBlock Text="Đầu ca" FontSize="11" Foreground="#64748B"/><TextBlock Text="{Binding ShiftSummary.OpeningCash, StringFormat='{}{0:N0} đ'}" FontSize="13.5" FontWeight="Bold" Margin="0,2,0,0"/></StackPanel>
+                                <StackPanel><TextBlock Text="Đầu ca" FontSize="11" Foreground="#64748B"/><TextBlock Text="{Binding ShiftSummary.OpeningCash, StringFormat='{}{0:N0} đ', TargetNullValue='—'}" FontSize="13.5" FontWeight="Bold" Margin="0,2,0,0"/></StackPanel>
                             </Border>
                             <Border Grid.Column="2" Background="#F8FAFC" BorderBrush="#E2E8F0" BorderThickness="1" CornerRadius="8" Padding="10,8">
-                                <StackPanel><TextBlock Text="Thu tiền mặt" FontSize="11" Foreground="#64748B"/><TextBlock Text="{Binding ShiftSummary.TotalCashSales, StringFormat='{}{0:N0} đ'}" FontSize="13.5" FontWeight="Bold" Margin="0,2,0,0"/></StackPanel>
+                                <StackPanel><TextBlock Text="Thu tiền mặt" FontSize="11" Foreground="#64748B"/><TextBlock Text="{Binding ShiftSummary.TotalCashSales, StringFormat='{}{0:N0} đ', TargetNullValue='—'}" FontSize="13.5" FontWeight="Bold" Margin="0,2,0,0"/></StackPanel>
                             </Border>
                             <Border Grid.Column="4" Background="#F8FAFC" BorderBrush="#E2E8F0" BorderThickness="1" CornerRadius="8" Padding="10,8">
-                                <StackPanel><TextBlock Text="Thu thẻ" FontSize="11" Foreground="#64748B"/><TextBlock Text="{Binding ShiftSummary.TotalCardSales, StringFormat='{}{0:N0} đ'}" FontSize="13.5" FontWeight="Bold" Margin="0,2,0,0"/></StackPanel>
+                                <StackPanel><TextBlock Text="Thu thẻ" FontSize="11" Foreground="#64748B"/><TextBlock Text="{Binding ShiftSummary.TotalCardSales, StringFormat='{}{0:N0} đ', TargetNullValue='—'}" FontSize="13.5" FontWeight="Bold" Margin="0,2,0,0"/></StackPanel>
                             </Border>
                             <Border Grid.Column="6" Background="#F8FAFC" BorderBrush="#E2E8F0" BorderThickness="1" CornerRadius="8" Padding="10,8">
-                                <StackPanel><TextBlock Text="Thu QR" FontSize="11" Foreground="#64748B"/><TextBlock Text="{Binding ShiftSummary.TotalQrSales, StringFormat='{}{0:N0} đ'}" FontSize="13.5" FontWeight="Bold" Margin="0,2,0,0"/></StackPanel>
+                                <StackPanel><TextBlock Text="Thu QR" FontSize="11" Foreground="#64748B"/><TextBlock Text="{Binding ShiftSummary.TotalQrSales, StringFormat='{}{0:N0} đ', TargetNullValue='—'}" FontSize="13.5" FontWeight="Bold" Margin="0,2,0,0"/></StackPanel>
                             </Border>
-                            <Border Grid.Column="8" Background="#F8FAFC" BorderBrush="#E2E8F0" BorderThickness="1" CornerRadius="8" Padding="10,8">
-                                <StackPanel><TextBlock Text="Thực đếm" FontSize="11" Foreground="#64748B"/><TextBlock Text="{Binding ShiftSummary.ActualCash, StringFormat='{}{0:N0} đ'}" FontSize="13.5" FontWeight="Bold" Margin="0,2,0,0"/></StackPanel>
+                            <Border Grid.Column="8" Background="#EFF6FF" BorderBrush="#BFDBFE" BorderThickness="1" CornerRadius="8" Padding="10,8">
+                                <StackPanel><TextBlock Text="Tiền mặt kỳ vọng" FontSize="11" Foreground="#1D4ED8"/><TextBlock Text="{Binding ShiftSummary.ExpectedCash, StringFormat='{}{0:N0} đ', TargetNullValue='—'}" FontSize="13.5" FontWeight="Bold" Foreground="#1E40AF" Margin="0,2,0,0"/></StackPanel>
                             </Border>
-                            <Border Grid.Column="10" Background="#FFF7ED" BorderBrush="{StaticResource PrimaryBorderBrush}" BorderThickness="1" CornerRadius="8" Padding="10,8">
-                                <StackPanel><TextBlock Text="Chênh lệch" FontSize="11" Foreground="{StaticResource PrimaryBrush}"/><TextBlock Text="{Binding ShiftSummary.Difference, StringFormat='{}{0:N0} đ'}" FontSize="13.5" FontWeight="Bold" Foreground="{StaticResource PrimaryBrush}" Margin="0,2,0,0"/></StackPanel>
+                            <Border Grid.Column="10" Background="#F8FAFC" BorderBrush="#E2E8F0" BorderThickness="1" CornerRadius="8" Padding="10,8">
+                                <StackPanel><TextBlock Text="Thực đếm" FontSize="11" Foreground="#64748B"/><TextBlock Text="{Binding ShiftSummary.ActualCash, StringFormat='{}{0:N0} đ', TargetNullValue='Chưa đóng ca'}" FontSize="13.5" FontWeight="Bold" Margin="0,2,0,0"/></StackPanel>
+                            </Border>
+                            <Border Grid.Column="12" Background="#FFF7ED" BorderBrush="{StaticResource PrimaryBorderBrush}" BorderThickness="1" CornerRadius="8" Padding="10,8">
+                                <StackPanel><TextBlock Text="Chênh lệch" FontSize="11" Foreground="{StaticResource PrimaryBrush}"/><TextBlock Text="{Binding ShiftSummary.Difference, StringFormat='{}{0:N0} đ', TargetNullValue='—'}" FontSize="13.5" FontWeight="Bold" Foreground="{StaticResource PrimaryBrush}" Margin="0,2,0,0"/></StackPanel>
                             </Border>
                         </Grid>
 
@@ -456,8 +461,8 @@
                         <Grid>
                             <DataGrid ItemsSource="{Binding ShiftOrders}" Style="{StaticResource WorkspaceTable}" MinHeight="200" MaxHeight="380">
                                 <DataGrid.Columns>
-                                    <DataGridTextColumn Header="Đơn hàng" Binding="{Binding Id}" Width="2*"/>
-                                    <DataGridTextColumn Header="Khách hàng" Binding="{Binding CustomerName}" Width="*"/>
+                                    <DataGridTextColumn Header="Mã đơn" Binding="{Binding Id}" Width="2*"/>
+                                    <DataGridTextColumn Header="Khách hàng" Binding="{Binding CustomerName, TargetNullValue='Khách vãng lai'}" Width="*"/>
                                     <DataGridTextColumn Header="Trạng thái" Binding="{Binding Status}" Width="120"/>
                                     <DataGridTextColumn Header="Tổng tiền" Binding="{Binding GrandTotal, StringFormat='{}{0:N0} đ'}" Width="140" FontWeight="Bold"/>
                                     <DataGridTextColumn Header="Ngày tạo" Binding="{Binding CreatedAt, Converter={StaticResource WorkspaceDate}}" Width="150"/>

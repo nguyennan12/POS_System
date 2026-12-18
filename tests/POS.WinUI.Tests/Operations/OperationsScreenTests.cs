@@ -197,6 +197,38 @@ public sealed class OperationsScreenTests
         Assert.Contains("limit=7", urls[0].Query); Assert.Contains("days=45", urls[1].Query);
     }
 
+    [Fact]
+    public async Task Advanced_reports_load_when_owner_selects_all_stores_without_store_id()
+    {
+        var session = new SessionService();
+        session.SetSession("token", "refresh", Guid.NewGuid().ToString(), "Owner", "Owner", string.Empty, "Tất cả chi nhánh", isChainOwner: true);
+        var requestedUrls = new List<string>();
+        using var http = Client((request, _) =>
+        {
+            var path = request.RequestUri!.AbsolutePath;
+            requestedUrls.Add(path);
+            if (path.EndsWith("/categories"))
+                return Task.FromResult(new HttpResponseMessage(HttpStatusCode.BadRequest) { Content = new StringContent("{\"error\":{\"message\":\"Thiếu ngữ cảnh cửa hàng.\"}}") });
+            if (path.EndsWith("/employees"))
+                return Task.FromResult(Ok(new PagedResponse<POS.Contracts.V1.Employees.EmployeeResponse>([], 1, 100, 0)));
+            if (path.EndsWith("/top-selling"))
+                return Task.FromResult(Ok<IReadOnlyList<TopSellingProductItem>>([new(Guid.NewGuid(), "SKU1", "SP Test", 5, 100_000m)]));
+            return Task.FromResult(Ok<IReadOnlyList<TopSellingProductItem>>([]));
+        });
+
+        using var vm = new AdvancedReportsWorkspaceViewModel(
+            new(http, session), new(http, session), new(http, session), new(http, session), new(http, session), session);
+        vm.ShowTypeSelector = false;
+        vm.ReportType = "top-selling";
+
+        await vm.InitializeAsync();
+
+        Assert.Null(vm.Error);
+        Assert.Single(vm.TopSelling);
+        Assert.DoesNotContain("/api/v1/categories", requestedUrls);
+        Assert.Contains("/api/v1/reports/top-selling", requestedUrls);
+    }
+
     private sealed class Dialogs : IConfirmDialogService
     {
         public Task<bool> ShowConfirmAsync(ConfirmDialogOptions options) => Task.FromResult(true);

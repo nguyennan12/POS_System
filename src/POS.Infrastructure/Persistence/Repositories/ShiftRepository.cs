@@ -49,6 +49,34 @@ public class ShiftRepository(AppDbContext context) : IShiftRepository
                 cancellationToken);
     }
 
+    public async Task<IReadOnlyList<Shift>> GetByDateRangeAsync(
+        Guid? storeId,
+        DateTime? fromUtc,
+        DateTime? toUtc,
+        int limit = 200,
+        CancellationToken cancellationToken = default)
+    {
+        var take = Math.Clamp(limit, 1, 500);
+        var query = context.Shifts.AsNoTracking()
+            .Include(s => s.Employee)
+            .Include(s => s.Register)
+            .AsQueryable();
+
+        if (storeId.HasValue)
+            query = query.Where(s => s.StoreId == storeId.Value);
+
+        if (fromUtc.HasValue)
+            query = query.Where(s => s.OpenedAt >= fromUtc.Value);
+
+        if (toUtc.HasValue)
+            query = query.Where(s => s.OpenedAt <= toUtc.Value);
+
+        return await query
+            .OrderByDescending(s => s.OpenedAt)
+            .Take(take)
+            .ToListAsync(cancellationToken);
+    }
+
     public async Task AddAsync(Shift shift, CancellationToken cancellationToken = default)
     {
         await context.Shifts.AddAsync(shift, cancellationToken);

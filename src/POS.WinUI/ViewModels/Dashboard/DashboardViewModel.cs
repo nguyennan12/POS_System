@@ -1,6 +1,7 @@
 using System;
 using System.Collections.ObjectModel;
 using System.Linq;
+using System.Threading;
 using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
@@ -30,6 +31,9 @@ public sealed partial class DashboardViewModel : ManagementTabViewModelBase
 {
     private readonly ReportApiClient _reportApiClient;
     private readonly StoreApiClient _storeApiClient;
+    private CancellationTokenSource? _dashboardRequest;
+    private bool _suppressStoreReload;
+    private bool _isInitialized;
 
     public override string TabId => "Dashboard";
     public override string Title => Loc["dashboard.title"];
@@ -39,8 +43,27 @@ public sealed partial class DashboardViewModel : ManagementTabViewModelBase
     [ObservableProperty]
     private int _selectedDays = 7;
 
+    public bool Is7DaysSelected => SelectedDays == 7;
+    public bool Is14DaysSelected => SelectedDays == 14;
+    public bool Is30DaysSelected => SelectedDays == 30;
+
+    partial void OnSelectedDaysChanged(int value)
+    {
+        OnPropertyChanged(nameof(Is7DaysSelected));
+        OnPropertyChanged(nameof(Is14DaysSelected));
+        OnPropertyChanged(nameof(Is30DaysSelected));
+    }
+
     [ObservableProperty]
     private StoreItem? _selectedStore;
+
+    partial void OnSelectedStoreChanged(StoreItem? value)
+    {
+        if (!_suppressStoreReload && _isInitialized)
+        {
+            _ = LoadDashboardAsync();
+        }
+    }
 
     [ObservableProperty]
     private ObservableCollection<StoreItem> _stores = new();
@@ -95,6 +118,7 @@ public sealed partial class DashboardViewModel : ManagementTabViewModelBase
     private async Task InitializeAsync()
     {
         await LoadStoresAsync();
+        _isInitialized = true;
         await LoadDashboardAsync();
     }
 
@@ -107,13 +131,28 @@ public sealed partial class DashboardViewModel : ManagementTabViewModelBase
                 var response = await _storeApiClient.GetAllAsync();
                 if (response?.Success == true && response.Data != null)
                 {
-                    Stores.Clear();
-                    Stores.Add(new StoreItem { Id = Guid.Empty, Name = "Tất cả chi nhánh" });
-                    foreach (var s in response.Data)
+                    _suppressStoreReload = true;
+                    try
                     {
-                        Stores.Add(new StoreItem { Id = s.Id, Name = s.Name });
+                        Stores.Clear();
+                        Stores.Add(new StoreItem { Id = Guid.Empty, Name = "Tất cả chi nhánh" });
+                        StoreItem? matched = null;
+                        foreach (var s in response.Data)
+                        {
+                            var item = new StoreItem { Id = s.Id, Name = s.Name };
+                            Stores.Add(item);
+                            if (!string.IsNullOrWhiteSpace(CurrentStoreId) &&
+                                s.Id.ToString().Equals(CurrentStoreId, StringComparison.OrdinalIgnoreCase))
+                            {
+                                matched = item;
+                            }
+                        }
+                        SelectedStore = matched ?? Stores.FirstOrDefault();
                     }
-                    SelectedStore = Stores.FirstOrDefault();
+                    finally
+                    {
+                        _suppressStoreReload = false;
+                    }
                 }
             }
         }
@@ -126,22 +165,36 @@ public sealed partial class DashboardViewModel : ManagementTabViewModelBase
     [RelayCommand]
     public async Task LoadDashboardAsync()
     {
-        if (IsLoading) return;
+        if (!HasPermission("reports:dashboard_view"))
+        {
+            ShowError("Bạn không có quyền xem Dashboard tổng quan.");
+            return;
+        }
+
+        _dashboardRequest?.Cancel();
+        _dashboardRequest?.Dispose();
+        var requestCts = _dashboardRequest = new CancellationTokenSource();
+        var ct = requestCts.Token;
+
         IsLoading = true;
 
         try
         {
             Guid? storeId = null;
-            if (SelectedStore != null && SelectedStore.Id != Guid.Empty)
+            if (SelectedStore != null)
             {
-                storeId = SelectedStore.Id;
+                if (SelectedStore.Id != Guid.Empty)
+                {
+                    storeId = SelectedStore.Id;
+                }
             }
-            else if (!IsOwner && !string.IsNullOrWhiteSpace(CurrentStoreId) && Guid.TryParse(CurrentStoreId, out var parsedStoreId))
+            else if (!string.IsNullOrWhiteSpace(CurrentStoreId) && Guid.TryParse(CurrentStoreId, out var parsedStoreId))
             {
                 storeId = parsedStoreId;
             }
 
-            var response = await _reportApiClient.GetDashboardSummaryAsync(storeId, SelectedDays);
+            var response = await _reportApiClient.GetDashboardSummaryAsync(storeId, SelectedDays, ct);
+            ct.ThrowIfCancellationRequested();
             if (response?.Success == true && response.Data != null)
             {
                 var data = response.Data;
@@ -188,16 +241,23 @@ public sealed partial class DashboardViewModel : ManagementTabViewModelBase
             }
             else
             {
-                ShowError(response?.Message ?? "Không thể tải số liệu tổng quan Dashboard.");
+                ShowError(response?.Error?.Message ?? response?.Message ?? "Không thể tải số liệu tổng quan Dashboard.");
             }
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested)
+        {
         }
         catch (Exception ex)
         {
-            ShowError($"Lỗi khi nạp dữ liệu Dashboard: {ex.Message}");
+            if (!ct.IsCancellationRequested)
+                ShowError($"Lỗi khi nạp dữ liệu Dashboard: {ex.Message}");
         }
         finally
         {
-            IsLoading = false;
+            if (ReferenceEquals(_dashboardRequest, requestCts))
+            {
+                IsLoading = false;
+            }
         }
     }
 
@@ -216,5 +276,13 @@ public sealed partial class DashboardViewModel : ManagementTabViewModelBase
     public async Task OnStoreChangedAsync()
     {
         await LoadDashboardAsync();
+    }
+
+    public override void Dispose()
+    {
+        _dashboardRequest?.Cancel();
+        _dashboardRequest?.Dispose();
+        _dashboardRequest = null;
+        base.Dispose();
     }
 }

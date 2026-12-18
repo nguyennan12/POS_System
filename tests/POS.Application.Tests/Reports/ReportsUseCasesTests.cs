@@ -513,4 +513,105 @@ public class ReportsUseCasesTests
         validator.Validate(new GetDashboardSummaryQuery(null, 6)).IsValid.Should().BeFalse();
         validator.Validate(new GetDashboardSummaryQuery(null, 31)).IsValid.Should().BeFalse();
     }
+
+    [Fact]
+    public void ExportReportCommandValidator_ShouldHandleNullValues_AndRejectPdf()
+    {
+        var validator = new ExportReportCommandValidator();
+
+        validator.Validate(new ExportReportCommand(null!, null!)).IsValid.Should().BeFalse();
+        validator.Validate(new ExportReportCommand("revenue", "pdf")).IsValid.Should().BeFalse();
+        validator.Validate(new ExportReportCommand("revenue", "excel")).IsValid.Should().BeTrue();
+    }
+
+    [Fact]
+    public async Task ExportReport_ShouldParseCaseInsensitiveParams()
+    {
+        var storeId = Guid.NewGuid();
+        var from = DateTimeOffset.Parse("2026-10-01T00:00:00+07:00");
+        var to = DateTimeOffset.Parse("2026-10-15T23:59:59+07:00");
+        _excelExporter.Export(Arg.Any<IEnumerable<RevenueByPeriodItem>>(), Arg.Any<Action<ExcelExportOptions<RevenueByPeriodItem>>>())
+            .Returns([1, 2, 3]);
+        _reportRepository.GetRevenueReportAsync(from, to, storeId, null, Arg.Any<CancellationToken>())
+            .Returns(new RevenueReportResponse(0, 0, 0, 0, 0, []));
+
+        var handler = new ExportReportCommandHandler(
+            _reportRepository, _excelExporter, _jobStore, _currentUser, _employeeRepository);
+
+        var command = new ExportReportCommand("revenue", "xlsx", new Dictionary<string, string>
+        {
+            ["From"] = from.ToString("O"),
+            ["To"] = to.ToString("O"),
+            ["StoreId"] = storeId.ToString()
+        });
+
+        var result = await handler.Handle(command, CancellationToken.None);
+
+        result.IsSuccess.Should().BeTrue();
+        await _reportRepository.Received(1).GetRevenueReportAsync(from, to, storeId, null, Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task ExportReport_RevenueWithoutRevenuePermission_ShouldReturnForbidden()
+    {
+        var employeeId = Guid.NewGuid();
+        var roleId = Guid.NewGuid();
+        var storeId = Guid.NewGuid();
+        _currentUser.EmployeeId.Returns(employeeId);
+
+        var staff = new Employee("Staff", "staff01", "hash", "pin", roleId, isChainOwner: false, storeId: storeId, id: employeeId);
+        _employeeRepository.GetByIdAsync(employeeId, Arg.Any<CancellationToken>()).Returns(staff);
+
+        var permissionRepo = Substitute.For<IPermissionRepository>();
+        permissionRepo.GetPermissionCodesAsync(roleId, Arg.Any<CancellationToken>())
+            .Returns(["reports:inventory_view", "reports:export"]);
+
+        var handler = new ExportReportCommandHandler(
+            _reportRepository, _excelExporter, _jobStore, _currentUser, _employeeRepository, permissionRepo);
+
+        var result = await handler.Handle(new ExportReportCommand("revenue", "xlsx"), CancellationToken.None);
+
+        result.IsFailure.Should().BeTrue();
+        result.Error.Type.Should().Be(ErrorType.Forbidden);
+    }
+
+    [Fact]
+    public async Task GetShiftReport_WhenNonOwnerRequestsForeignStoreShift_ShouldReturnForbidden()
+    {
+        var employeeId = Guid.NewGuid();
+        var userStoreId = Guid.NewGuid();
+        var foreignStoreId = Guid.NewGuid();
+        _currentUser.EmployeeId.Returns(employeeId);
+
+        var staff = new Employee("Manager", "mgr01", "hash", "pin", Guid.NewGuid(), isChainOwner: false, storeId: userStoreId, id: employeeId);
+        _employeeRepository.GetByIdAsync(employeeId, Arg.Any<CancellationToken>()).Returns(staff);
+
+        var foreignShift = Shift.Open(foreignStoreId, Guid.NewGuid(), Guid.NewGuid(), 100_000m);
+        var shiftRepo = Substitute.For<IShiftRepository>();
+        shiftRepo.GetByIdAsync(foreignShift.Id, Arg.Any<CancellationToken>()).Returns(foreignShift);
+
+        var handler = new GetShiftReportQueryHandler(_reportRepository, _currentUser, _employeeRepository, shiftRepo);
+
+        var result = await handler.Handle(new GetShiftReportQuery(foreignShift.Id), CancellationToken.None);
+
+        result.IsFailure.Should().BeTrue();
+        result.Error.Type.Should().Be(ErrorType.Forbidden);
+    }
+
+    [Fact]
+    public void ReportQueryValidators_ShouldEnforceValidRanges()
+    {
+        var revValidator = new GetRevenueReportQueryValidator();
+        revValidator.Validate(new GetRevenueReportQuery(DateTimeOffset.UtcNow, DateTimeOffset.UtcNow.AddDays(-1))).IsValid.Should().BeFalse();
+        revValidator.Validate(new GetRevenueReportQuery(DateTimeOffset.UtcNow.AddDays(-1), DateTimeOffset.UtcNow)).IsValid.Should().BeTrue();
+
+        var topValidator = new GetTopSellingReportQueryValidator();
+        topValidator.Validate(new GetTopSellingReportQuery(Limit: 0)).IsValid.Should().BeFalse();
+        topValidator.Validate(new GetTopSellingReportQuery(Limit: 101)).IsValid.Should().BeFalse();
+        topValidator.Validate(new GetTopSellingReportQuery(Limit: 20)).IsValid.Should().BeTrue();
+
+        var slowValidator = new GetSlowMovingReportQueryValidator();
+        slowValidator.Validate(new GetSlowMovingReportQuery(Days: 0)).IsValid.Should().BeFalse();
+        slowValidator.Validate(new GetSlowMovingReportQuery(Days: 30)).IsValid.Should().BeTrue();
+    }
 }

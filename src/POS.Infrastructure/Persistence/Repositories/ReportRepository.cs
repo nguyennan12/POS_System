@@ -32,8 +32,22 @@ public class ReportRepository : IReportRepository
         Guid? employeeId,
         CancellationToken cancellationToken = default)
     {
-        var fromUtc = from?.UtcDateTime ?? DateTime.UtcNow.Date.AddDays(-30);
-        var toUtc = to?.UtcDateTime ?? DateTime.UtcNow;
+        var (timezone, _) = await ResolveStoreTimeZoneAsync(storeId, cancellationToken);
+        var nowUtc = DateTime.UtcNow;
+        var todayLocal = TimeZoneInfo.ConvertTimeFromUtc(nowUtc, timezone).Date;
+        var fromUtc = from?.UtcDateTime ?? TimeZoneInfo.ConvertTimeToUtc(todayLocal.AddDays(-29), timezone);
+        var toUtc = to?.UtcDateTime ?? nowUtc;
+
+        if (fromUtc > toUtc)
+        {
+            return new RevenueReportResponse(
+                TotalRevenue: 0m,
+                TotalDiscount: 0m,
+                TotalTax: 0m,
+                NetRevenue: 0m,
+                TotalOrders: 0,
+                Periods: Array.Empty<RevenueByPeriodItem>());
+        }
 
         var query = _context.Orders.AsNoTracking()
             .Where(o => o.PaidAt != null && o.Status == OrderStatus.Paid);
@@ -62,7 +76,7 @@ public class ReportRepository : IReportRepository
             .ToListAsync(cancellationToken);
 
         var periods = orderRecords
-            .GroupBy(o => o.PaidAt.ToString("yyyy-MM-dd"))
+            .GroupBy(o => TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(o.PaidAt, DateTimeKind.Utc), timezone).ToString("yyyy-MM-dd"))
             .OrderBy(g => g.Key)
             .Select(g => new RevenueByPeriodItem(
                 Period: g.Key,
@@ -170,27 +184,72 @@ public class ReportRepository : IReportRepository
 
         var entries = await query.ToListAsync(cancellationToken);
 
-        var items = entries
-            .Select(e =>
-            {
-                var costPrice = e.AverageCost > 0 ? e.AverageCost : (e.Sku?.CostPrice ?? 0);
-                var stockValue = e.QtyOnHand * costPrice;
+        List<InventoryReportItem> items;
+        int outOfStockCount;
+        int lowStockCount;
 
-                return new InventoryReportItem(
-                    SkuId: e.SkuId,
-                    SkuCode: e.Sku?.SkuCode ?? string.Empty,
-                    ProductName: e.Sku?.Product?.Name ?? string.Empty,
-                    CategoryName: e.Sku?.Product?.Category?.Name ?? string.Empty,
-                    QtyOnHand: e.QtyOnHand,
-                    CostPrice: costPrice,
-                    StockValue: stockValue);
-            })
-            .ToList();
+        if (storeId.HasValue)
+        {
+            items = entries
+                .Select(e =>
+                {
+                    var costPrice = e.AverageCost > 0 ? e.AverageCost : (e.Sku?.CostPrice ?? 0);
+                    var stockValue = e.QtyOnHand * costPrice;
+
+                    return new InventoryReportItem(
+                        SkuId: e.SkuId,
+                        SkuCode: e.Sku?.SkuCode ?? string.Empty,
+                        ProductName: e.Sku?.Product?.Name ?? string.Empty,
+                        CategoryName: e.Sku?.Product?.Category?.Name ?? string.Empty,
+                        QtyOnHand: e.QtyOnHand,
+                        CostPrice: costPrice,
+                        StockValue: stockValue);
+                })
+                .OrderBy(i => i.ProductName, StringComparer.OrdinalIgnoreCase)
+                .ThenBy(i => i.SkuCode, StringComparer.OrdinalIgnoreCase)
+                .ToList();
+
+            outOfStockCount = entries.Count(e => e.QtyOnHand <= 0);
+            lowStockCount = entries.Count(e => e.QtyOnHand > 0 && e.QtyOnHand <= e.MinStock);
+        }
+        else
+        {
+            var aggregated = entries
+                .GroupBy(e => e.SkuId)
+                .Select(g =>
+                {
+                    var first = g.First();
+                    var qtyOnHand = g.Sum(x => x.QtyOnHand);
+                    var stockValue = g.Sum(x => x.QtyOnHand * (x.AverageCost > 0 ? x.AverageCost : (x.Sku?.CostPrice ?? 0)));
+                    var costPrice = qtyOnHand > 0
+                        ? Math.Round(stockValue / qtyOnHand, 2)
+                        : (first.AverageCost > 0 ? first.AverageCost : (first.Sku?.CostPrice ?? 0));
+                    var minStock = g.Sum(x => x.MinStock);
+
+                    return new
+                    {
+                        Item = new InventoryReportItem(
+                            SkuId: first.SkuId,
+                            SkuCode: first.Sku?.SkuCode ?? string.Empty,
+                            ProductName: first.Sku?.Product?.Name ?? string.Empty,
+                            CategoryName: first.Sku?.Product?.Category?.Name ?? string.Empty,
+                            QtyOnHand: qtyOnHand,
+                            CostPrice: costPrice,
+                            StockValue: stockValue),
+                        MinStock = minStock
+                    };
+                })
+                .OrderBy(x => x.Item.ProductName, StringComparer.OrdinalIgnoreCase)
+                .ThenBy(x => x.Item.SkuCode, StringComparer.OrdinalIgnoreCase)
+                .ToList();
+
+            items = aggregated.Select(x => x.Item).ToList();
+            outOfStockCount = aggregated.Count(x => x.Item.QtyOnHand <= 0);
+            lowStockCount = aggregated.Count(x => x.Item.QtyOnHand > 0 && x.Item.QtyOnHand <= x.MinStock);
+        }
 
         var totalSkus = items.Count;
         var totalStockValue = items.Sum(i => i.StockValue);
-        var outOfStockCount = entries.Count(e => e.QtyOnHand <= 0);
-        var lowStockCount = entries.Count(e => e.QtyOnHand > 0 && e.QtyOnHand <= e.MinStock);
 
         return new InventoryReportResponse(
             TotalSkus: totalSkus,
@@ -237,9 +296,25 @@ public class ReportRepository : IReportRepository
             })
             .ToDictionaryAsync(x => x.SkuId, x => x.LastSoldAt, cancellationToken);
 
+        var groupedStock = stockEntries
+            .GroupBy(e => e.SkuId)
+            .Select(g =>
+            {
+                var first = g.First();
+                return new
+                {
+                    SkuId = g.Key,
+                    SkuCode = first.Sku?.SkuCode ?? string.Empty,
+                    ProductName = first.Sku?.Product?.Name ?? string.Empty,
+                    QtyOnHand = g.Sum(x => x.QtyOnHand),
+                    SkuCreatedAt = first.Sku?.CreatedAt ?? nowUtc
+                };
+            })
+            .ToList();
+
         var slowMovingItems = new List<SlowMovingItemResponse>();
 
-        foreach (var entry in stockEntries)
+        foreach (var entry in groupedStock)
         {
             lastSales.TryGetValue(entry.SkuId, out var lastSoldAt);
 
@@ -250,20 +325,19 @@ public class ReportRepository : IReportRepository
             }
             else
             {
-                // Never sold: calculate days since SKU creation
-                var daysSinceCreation = Math.Max(0, (int)(nowUtc - (entry.Sku?.CreatedAt ?? nowUtc)).TotalDays);
-                daysWithoutSale = Math.Max(daysThreshold, daysSinceCreation);
+                // Never sold: calculate actual days since SKU creation (do not inflate new SKUs to threshold)
+                daysWithoutSale = Math.Max(0, (int)(nowUtc - entry.SkuCreatedAt).TotalDays);
             }
 
             if (daysWithoutSale >= daysThreshold)
             {
                 slowMovingItems.Add(new SlowMovingItemResponse(
                     SkuId: entry.SkuId,
-                    SkuCode: entry.Sku?.SkuCode ?? string.Empty,
-                    ProductName: entry.Sku?.Product?.Name ?? string.Empty,
+                    SkuCode: entry.SkuCode,
+                    ProductName: entry.ProductName,
                     QtyOnHand: entry.QtyOnHand,
                     DaysWithoutSale: daysWithoutSale,
-                    LastSoldAt: lastSoldAt.HasValue ? new DateTimeOffset(lastSoldAt.Value, TimeSpan.Zero) : null
+                    LastSoldAt: lastSoldAt.HasValue ? new DateTimeOffset(DateTime.SpecifyKind(lastSoldAt.Value, DateTimeKind.Utc), TimeSpan.Zero) : null
                 ));
             }
         }
@@ -294,7 +368,7 @@ public class ReportRepository : IReportRepository
         var shiftSummary = new ShiftSummaryResponse(
             ShiftId: shift.Id,
             RegisterId: shift.RegisterId,
-            RegisterName: shift.Register?.Name ?? "Quáº§y",
+            RegisterName: shift.Register?.Name ?? "Quầy",
             EmployeeId: shift.EmployeeId,
             EmployeeName: shift.Employee?.Name ?? string.Empty,
             OpeningCash: shift.OpeningCash,
@@ -344,14 +418,7 @@ public class ReportRepository : IReportRepository
         var nowUtc = DateTime.UtcNow;
         // Store-local calendar days are used for the dashboard. A chain-wide view
         // uses the system's Vietnam timezone as the common reporting calendar.
-        var timezoneId = storeId.HasValue
-            ? await _context.Stores.AsNoTracking().Where(s => s.Id == storeId.Value)
-                .Select(s => s.Timezone).FirstOrDefaultAsync(cancellationToken)
-            : "Asia/Ho_Chi_Minh";
-        TimeZoneInfo timezone;
-        try { timezone = TimeZoneInfo.FindSystemTimeZoneById(string.IsNullOrWhiteSpace(timezoneId) ? "Asia/Ho_Chi_Minh" : timezoneId); }
-        catch (TimeZoneNotFoundException) { timezone = TimeZoneInfo.Utc; }
-        catch (InvalidTimeZoneException) { timezone = TimeZoneInfo.Utc; }
+        var (timezone, ianaId) = await ResolveStoreTimeZoneAsync(storeId, cancellationToken);
         var todayLocal = TimeZoneInfo.ConvertTimeFromUtc(nowUtc, timezone).Date;
         var chartStartLocal = todayLocal.AddDays(-(chartDays - 1));
         var fetchStartUtc = TimeZoneInfo.ConvertTimeToUtc(chartStartLocal.AddDays(-1), timezone);
@@ -367,7 +434,7 @@ public class ReportRepository : IReportRepository
             GROUP BY ((paid_at AT TIME ZONE {0})::date)::timestamp
             """;
         var dailyQuery = _context.Database.SqlQueryRaw<DashboardDailyAggregate>(
-            sql, timezone.Id, (object?)storeId, fetchStartUtc, tomorrowStartUtc);
+            sql, ianaId, (object?)storeId, fetchStartUtc, tomorrowStartUtc);
         var dailyRows = await dailyQuery.ToListAsync(cancellationToken);
         var dailyByDate = dailyRows.ToDictionary(x => DateOnly.FromDateTime(x.Day), x => x);
         var todayDate = DateOnly.FromDateTime(todayLocal);
@@ -442,5 +509,43 @@ public class ReportRepository : IReportRepository
             RevenueChart: chartItems,
             TopSellingProducts: topSelling,
             Alerts: alerts);
+    }
+
+    private async Task<(TimeZoneInfo TimeZone, string IanaId)> ResolveStoreTimeZoneAsync(
+        Guid? storeId,
+        CancellationToken cancellationToken)
+    {
+        var configuredId = storeId.HasValue
+            ? await _context.Stores.AsNoTracking()
+                .Where(s => s.Id == storeId.Value)
+                .Select(s => s.Timezone)
+                .FirstOrDefaultAsync(cancellationToken)
+            : "Asia/Ho_Chi_Minh";
+
+        var candidate = string.IsNullOrWhiteSpace(configuredId) ? "Asia/Ho_Chi_Minh" : configuredId.Trim();
+        TimeZoneInfo timezone;
+        try
+        {
+            timezone = TimeZoneInfo.FindSystemTimeZoneById(candidate);
+        }
+        catch (Exception ex) when (ex is TimeZoneNotFoundException or InvalidTimeZoneException)
+        {
+            timezone = TimeZoneInfo.CreateCustomTimeZone(
+                "Asia/Ho_Chi_Minh",
+                TimeSpan.FromHours(7),
+                "Indochina Time",
+                "Indochina Time");
+        }
+
+        var ianaId = TimeZoneInfo.TryConvertWindowsIdToIanaId(timezone.Id, out var converted)
+            ? converted
+            : timezone.Id;
+
+        if (string.IsNullOrWhiteSpace(ianaId) || ianaId.Contains(' '))
+        {
+            ianaId = "Asia/Ho_Chi_Minh";
+        }
+
+        return (timezone, ianaId);
     }
 }

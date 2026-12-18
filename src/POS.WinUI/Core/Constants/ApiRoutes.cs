@@ -28,6 +28,7 @@ public static class ApiRoutes
 
   public static class Shifts
   {
+    public const string Base = "api/v1/shifts";
     public const string Open = "api/v1/shifts/open";
     public const string Current = "api/v1/shifts/current";
     public static string GetById(Guid id) => $"api/v1/shifts/{id}";

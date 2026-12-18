@@ -8,6 +8,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using Microsoft.Win32;
 using POS.Contracts.V1.Reports;
 using POS.WinUI.Core.ApiClients;
 using POS.WinUI.Core.Models;
@@ -22,6 +23,7 @@ namespace POS.WinUI.ViewModels.Reports;
 /// </summary>
 public sealed partial class ReportsViewModel : ManagementTabViewModelBase
 {
+    private static readonly TimeSpan VietnamOffset = TimeSpan.FromHours(7);
     private readonly ReportApiClient _reportApiClient;
     private readonly StoreApiClient _storeApiClient;
 
@@ -44,7 +46,7 @@ public sealed partial class ReportsViewModel : ManagementTabViewModelBase
                 SelectedReportType = 0;
                 OnPropertyChanged(nameof(IsRevenueTab));
                 OnPropertyChanged(nameof(IsInventoryTab));
-                _ = LoadCurrentReportAsync();
+                if (_isInitialized) _ = LoadCurrentReportAsync();
             }
         }
     }
@@ -59,17 +61,27 @@ public sealed partial class ReportsViewModel : ManagementTabViewModelBase
                 SelectedReportType = 1;
                 OnPropertyChanged(nameof(IsRevenueTab));
                 OnPropertyChanged(nameof(IsInventoryTab));
-                _ = LoadCurrentReportAsync();
+                if (_isInitialized) _ = LoadCurrentReportAsync();
             }
         }
     }
 
     // ── Date Filters ────────────────────────────────────────────────────────
     [ObservableProperty]
-    private DateTime _fromDate = DateTime.Today.AddDays(-30);
+    private DateTime? _fromDate = DateTime.Today.AddDays(-29);
 
     [ObservableProperty]
-    private DateTime _toDate = DateTime.Today;
+    private DateTime? _toDate = DateTime.Today;
+
+    partial void OnFromDateChanged(DateTime? value)
+    {
+        if (!_suppressFilterReload) ActivePreset = string.Empty;
+    }
+
+    partial void OnToDateChanged(DateTime? value)
+    {
+        if (!_suppressFilterReload) ActivePreset = string.Empty;
+    }
 
     // ── Store Filters ───────────────────────────────────────────────────────
     [ObservableProperty]
@@ -127,8 +139,13 @@ public sealed partial class ReportsViewModel : ManagementTabViewModelBase
     [ObservableProperty]
     private bool _isExporting;
 
+    public bool CanExport => !IsExporting && HasPermission("reports:export");
+
+    partial void OnIsExportingChanged(bool value) => OnPropertyChanged(nameof(CanExport));
+
     private CancellationTokenSource? _reportRequest;
     private bool _isInitialized;
+    private bool _suppressFilterReload;
 
     public bool HasNoPeriods => !IsLoading && Periods.Count == 0;
     public bool HasNoInventoryItems => !IsLoading && InventoryItems.Count == 0;
@@ -140,7 +157,13 @@ public sealed partial class ReportsViewModel : ManagementTabViewModelBase
     {
         _reportApiClient = reportApiClient;
         _storeApiClient = storeApiClient;
-        _filterEmployees = employees; _filterCategories = categories;
+        _filterEmployees = employees;
+        _filterCategories = categories;
+
+        if (!HasPermission("reports:revenue_view") && HasPermission("reports:inventory_view"))
+        {
+            _selectedReportType = 1;
+        }
 
         _ = InitializeAsync();
     }
@@ -162,13 +185,28 @@ public sealed partial class ReportsViewModel : ManagementTabViewModelBase
                 var response = await _storeApiClient.GetAllAsync();
                 if (response?.Success == true && response.Data != null)
                 {
-                    Stores.Clear();
-                    Stores.Add(new StoreItem { Id = Guid.Empty, Name = "Tất cả chi nhánh" });
-                    foreach (var s in response.Data)
+                    _suppressFilterReload = true;
+                    try
                     {
-                        Stores.Add(new StoreItem { Id = s.Id, Name = s.Name });
+                        Stores.Clear();
+                        Stores.Add(new StoreItem { Id = Guid.Empty, Name = "Tất cả chi nhánh" });
+                        StoreItem? matched = null;
+                        foreach (var s in response.Data)
+                        {
+                            var item = new StoreItem { Id = s.Id, Name = s.Name };
+                            Stores.Add(item);
+                            if (!string.IsNullOrWhiteSpace(CurrentStoreId) &&
+                                s.Id.ToString().Equals(CurrentStoreId, StringComparison.OrdinalIgnoreCase))
+                            {
+                                matched = item;
+                            }
+                        }
+                        SelectedStore = matched ?? Stores.FirstOrDefault();
                     }
-                    SelectedStore = Stores.FirstOrDefault();
+                    finally
+                    {
+                        _suppressFilterReload = false;
+                    }
                 }
             }
         }
@@ -201,36 +239,105 @@ public sealed partial class ReportsViewModel : ManagementTabViewModelBase
     public async Task SetPresetPeriodAsync(string preset)
     {
         var today = DateTime.Today;
-        switch (preset?.ToLower())
+        _suppressFilterReload = true;
+        try
         {
-            case "today":
-                ActivePreset = "today";
-                FromDate = today;
-                ToDate = today;
-                break;
-            case "7days":
-                ActivePreset = "7days";
-                FromDate = today.AddDays(-6);
-                ToDate = today;
-                break;
-            case "30days":
-                ActivePreset = "30days";
-                FromDate = today.AddDays(-29);
-                ToDate = today;
-                break;
-            case "thismonth":
-                ActivePreset = "thisMonth";
-                FromDate = new DateTime(today.Year, today.Month, 1);
-                ToDate = today;
-                break;
+            switch (preset?.ToLower())
+            {
+                case "today":
+                    ActivePreset = "today";
+                    FromDate = today;
+                    ToDate = today;
+                    break;
+                case "7days":
+                    ActivePreset = "7days";
+                    FromDate = today.AddDays(-6);
+                    ToDate = today;
+                    break;
+                case "30days":
+                    ActivePreset = "30days";
+                    FromDate = today.AddDays(-29);
+                    ToDate = today;
+                    break;
+                case "thismonth":
+                    ActivePreset = "thisMonth";
+                    FromDate = new DateTime(today.Year, today.Month, 1);
+                    ToDate = today;
+                    break;
+            }
+        }
+        finally
+        {
+            _suppressFilterReload = false;
         }
 
         await LoadCurrentReportAsync();
     }
 
+    private void ClearRevenueData()
+    {
+        TotalRevenue = 0;
+        TotalDiscount = 0;
+        TotalTax = 0;
+        NetRevenue = 0;
+        TotalOrders = 0;
+        OnPropertyChanged(nameof(TotalRevenueFormatted));
+        OnPropertyChanged(nameof(TotalDiscountFormatted));
+        OnPropertyChanged(nameof(TotalTaxFormatted));
+        OnPropertyChanged(nameof(NetRevenueFormatted));
+        Periods.Clear();
+        OnPropertyChanged(nameof(HasPeriods));
+        OnPropertyChanged(nameof(HasNoPeriods));
+        RebuildRevenueAnalytics();
+    }
+
+    private void ClearInventoryData()
+    {
+        TotalSkus = 0;
+        TotalStockValue = 0;
+        OutOfStockCount = 0;
+        LowStockCount = 0;
+        OnPropertyChanged(nameof(TotalStockValueFormatted));
+        InventoryItems.Clear();
+        OnPropertyChanged(nameof(HasInventoryItems));
+        OnPropertyChanged(nameof(HasNoInventoryItems));
+        RebuildInventoryAnalytics();
+    }
+
+    private Guid? ResolveEffectiveStoreId()
+    {
+        if (SelectedStore != null)
+        {
+            return SelectedStore.Id != Guid.Empty ? SelectedStore.Id : null;
+        }
+
+        if (!string.IsNullOrWhiteSpace(CurrentStoreId) && Guid.TryParse(CurrentStoreId, out var parsedStoreId))
+        {
+            return parsedStoreId;
+        }
+
+        return null;
+    }
+
     [RelayCommand]
     public async Task LoadCurrentReportAsync()
     {
+        var requiredPermission = IsRevenueTab ? "reports:revenue_view" : "reports:inventory_view";
+        if (!HasPermission(requiredPermission))
+        {
+            if (IsRevenueTab) ClearRevenueData();
+            else ClearInventoryData();
+            ShowError("Bạn không có quyền xem loại báo cáo này.");
+            return;
+        }
+
+        if (IsRevenueTab && (!FromDate.HasValue || !ToDate.HasValue || FromDate.Value.Date > ToDate.Value.Date))
+        {
+            ClearRevenueData();
+            ShowError("Khoảng ngày không hợp lệ. Ngày bắt đầu phải nhỏ hơn hoặc bằng ngày kết thúc.");
+            return;
+        }
+
         _reportRequest?.Cancel();
         _reportRequest?.Dispose();
         var requestCts = _reportRequest = new CancellationTokenSource();
@@ -242,22 +349,14 @@ public sealed partial class ReportsViewModel : ManagementTabViewModelBase
 
         try
         {
-            Guid? storeId = null;
-            if (SelectedStore != null && SelectedStore.Id != Guid.Empty)
-            {
-                storeId = SelectedStore.Id;
-            }
-            else if (!IsOwner && !string.IsNullOrWhiteSpace(CurrentStoreId) && Guid.TryParse(CurrentStoreId, out var parsedStoreId))
-            {
-                storeId = parsedStoreId;
-            }
+            var storeId = ResolveEffectiveStoreId();
 
             if (IsRevenueTab)
             {
                 var employeeId = ReportEmployee is { Id: var eid } && eid != Guid.Empty ? eid : (Guid?)null;
                 var request = new RevenueReportFilterRequest(
-                    From: new DateTimeOffset(FromDate.Date, TimeSpan.FromHours(7)),
-                    To: new DateTimeOffset(ToDate.Date.AddDays(1).AddTicks(-1), TimeSpan.FromHours(7)),
+                    From: new DateTimeOffset(FromDate!.Value.Date, VietnamOffset),
+                    To: new DateTimeOffset(ToDate!.Value.Date.AddDays(1).AddTicks(-1), VietnamOffset),
                     StoreId: storeId, EmployeeId: employeeId);
 
                 var response = await _reportApiClient.GetRevenueReportAsync(request, ct);
@@ -286,7 +385,8 @@ public sealed partial class ReportsViewModel : ManagementTabViewModelBase
                 }
                 else
                 {
-                    ShowError(response?.Message ?? "Không thể tải báo cáo doanh thu.");
+                    ClearRevenueData();
+                    ShowError(response?.Error?.Message ?? response?.Message ?? "Không thể tải báo cáo doanh thu.");
                 }
             }
             else
@@ -315,7 +415,8 @@ public sealed partial class ReportsViewModel : ManagementTabViewModelBase
                 }
                 else
                 {
-                    ShowError(response?.Message ?? "Không thể tải báo cáo tồn kho.");
+                    ClearInventoryData();
+                    ShowError(response?.Error?.Message ?? response?.Message ?? "Không thể tải báo cáo tồn kho.");
                 }
             }
         }
@@ -325,7 +426,11 @@ public sealed partial class ReportsViewModel : ManagementTabViewModelBase
         catch (Exception ex)
         {
             if (!ct.IsCancellationRequested)
+            {
+                if (IsRevenueTab) ClearRevenueData();
+                else ClearInventoryData();
                 ShowError($"Lỗi khi tải báo cáo: {ex.Message}");
+            }
         }
         finally
         {
@@ -342,21 +447,38 @@ public sealed partial class ReportsViewModel : ManagementTabViewModelBase
     public async Task ExportExcelAsync()
     {
         if (IsExporting) return;
+        if (!HasPermission("reports:export"))
+        {
+            ShowError("Bạn không có quyền xuất báo cáo.");
+            return;
+        }
+
+        if (IsRevenueTab && (!FromDate.HasValue || !ToDate.HasValue || FromDate.Value.Date > ToDate.Value.Date))
+        {
+            ShowError("Khoảng ngày không hợp lệ. Ngày bắt đầu phải nhỏ hơn hoặc bằng ngày kết thúc.");
+            return;
+        }
+
+        var type = IsRevenueTab ? "revenue" : "inventory";
+        var downloadsDir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Downloads");
+        var dialog = new SaveFileDialog
+        {
+            Filter = "Excel (*.xlsx)|*.xlsx",
+            FileName = $"BaoCao_{type}_{DateTime.Now:yyyyMMdd_HHmmss}.xlsx",
+            AddExtension = true,
+            DefaultExt = ".xlsx",
+            InitialDirectory = Directory.Exists(downloadsDir)
+                ? downloadsDir
+                : Environment.GetFolderPath(Environment.SpecialFolder.Desktop)
+        };
+        if (dialog.ShowDialog() != true) return;
+
         IsExporting = true;
 
         try
         {
-            Guid? storeId = null;
-            if (SelectedStore != null && SelectedStore.Id != Guid.Empty)
-            {
-                storeId = SelectedStore.Id;
-            }
-            else if (!IsOwner && !string.IsNullOrWhiteSpace(CurrentStoreId) && Guid.TryParse(CurrentStoreId, out var parsedStoreId))
-            {
-                storeId = parsedStoreId;
-            }
+            var storeId = ResolveEffectiveStoreId();
 
-            var type = IsRevenueTab ? "revenue" : "inventory";
             var parameters = new Dictionary<string, string>();
             if (IsRevenueTab && ReportEmployee is { Id: var eid } && eid != Guid.Empty) parameters["employeeId"] = eid.ToString();
             if (IsInventoryTab && ReportCategory is { Id: var cid } && cid != Guid.Empty) parameters["categoryId"] = cid.ToString();
@@ -367,8 +489,8 @@ public sealed partial class ReportsViewModel : ManagementTabViewModelBase
 
             if (IsRevenueTab)
             {
-                parameters["from"] = new DateTimeOffset(FromDate.Date, TimeSpan.FromHours(7)).ToString("o");
-                parameters["to"] = new DateTimeOffset(ToDate.Date.AddDays(1).AddTicks(-1), TimeSpan.FromHours(7)).ToString("o");
+                parameters["from"] = new DateTimeOffset(FromDate!.Value.Date, VietnamOffset).ToString("o");
+                parameters["to"] = new DateTimeOffset(ToDate!.Value.Date.AddDays(1).AddTicks(-1), VietnamOffset).ToString("o");
             }
 
             var exportRequest = new ExportReportRequest(
@@ -384,8 +506,8 @@ public sealed partial class ReportsViewModel : ManagementTabViewModelBase
                 var jobId = jobResponse.Data.JobId;
                 byte[]? fileBytes = null;
 
-                // Poll for completion (up to 15 seconds)
-                for (int i = 0; i < 15; i++)
+                // Poll for completion (up to 30 seconds)
+                for (int i = 0; i < 30; i++)
                 {
                     var statusResponse = await _reportApiClient.GetExportJobStatusAsync(jobId);
                     if (statusResponse?.Success == true && statusResponse.Data != null)
@@ -407,22 +529,12 @@ public sealed partial class ReportsViewModel : ManagementTabViewModelBase
 
                 if (fileBytes != null && fileBytes.Length > 0)
                 {
-                    var downloadsPath = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
-                    downloadsPath = Path.Combine(downloadsPath, "Downloads");
-                    if (!Directory.Exists(downloadsPath))
-                    {
-                        downloadsPath = Environment.GetFolderPath(Environment.SpecialFolder.Desktop);
-                    }
-
-                    var fileName = $"BaoCao_{type}_{DateTime.Now:yyyyMMdd_HHmmss}.xlsx";
-                    var fullPath = Path.Combine(downloadsPath, fileName);
-                    await File.WriteAllBytesAsync(fullPath, fileBytes);
-
-                    ShowSuccess($"Xuất file Excel thành công! Lưu tại:\n{fullPath}");
+                    await File.WriteAllBytesAsync(dialog.FileName, fileBytes);
+                    ShowSuccess($"Xuất file Excel thành công! Lưu tại:\n{dialog.FileName}");
 
                     try
                     {
-                        Process.Start(new ProcessStartInfo(fullPath) { UseShellExecute = true });
+                        Process.Start(new ProcessStartInfo(dialog.FileName) { UseShellExecute = true });
                     }
                     catch
                     {
@@ -436,7 +548,7 @@ public sealed partial class ReportsViewModel : ManagementTabViewModelBase
             }
             else
             {
-                ShowError(jobResponse?.Message ?? "Không thể yêu cầu xuất file báo cáo.");
+                ShowError(jobResponse?.Error?.Message ?? jobResponse?.Message ?? "Không thể yêu cầu xuất file báo cáo.");
             }
         }
         catch (Exception ex)

@@ -16,12 +16,12 @@ using POS.WinUI.Core.Services;
 namespace POS.WinUI.ViewModels.Operations;
 
 public sealed record ShiftChoice(Guid Id, string Name);
-public sealed record TopSellingBarItem(int Rank, string SkuCode, string ProductName, decimal QuantitySold, decimal TotalRevenue, double BarWidth)
+public sealed record TopSellingBarItem(int Rank, string SkuCode, string ProductName, decimal QuantitySold, decimal TotalRevenue, double BarPercent)
 {
     public string RevenueFormatted => $"{TotalRevenue:N0} đ";
-    public string DetailLabel => $"{SkuCode} • SL: {QuantitySold:N0}";
+    public string DetailLabel => $"{SkuCode} • SL: {QuantitySold:0.##}";
 }
-public sealed record SlowMovingBarItem(int Rank, string SkuCode, string ProductName, decimal QtyOnHand, int DaysWithoutSale, double BarWidth)
+public sealed record SlowMovingBarItem(int Rank, string SkuCode, string ProductName, decimal QtyOnHand, int DaysWithoutSale, double BarPercent)
 {
     public string DaysLabel => $"{DaysWithoutSale} ngày chưa bán";
     public string StockLabel => $"{SkuCode} • Tồn: {QtyOnHand:0.##}";
@@ -29,6 +29,8 @@ public sealed record SlowMovingBarItem(int Rank, string SkuCode, string ProductN
 public sealed partial class AdvancedReportsWorkspaceViewModel(ReportApiClient reports, CategoryApiClient categories,
     EmployeeApiClient employees, OrderApiClient orders, ShiftApiClient shifts, SessionService session) : ApiWorkspaceViewModel(session)
 {
+    private static readonly TimeSpan VietnamOffset = TimeSpan.FromHours(7);
+
     public override string TabId => "AdvancedReports";
     public override string Title => "Báo cáo chi tiết";
     public override string Subtitle => "Doanh thu theo nhân viên, tồn theo danh mục, bán chạy, bán chậm và báo cáo ca";
@@ -45,7 +47,7 @@ public sealed partial class AdvancedReportsWorkspaceViewModel(ReportApiClient re
     public ObservableCollection<SlowMovingBarItem> SlowMovingBars { get; } = [];
     [ObservableProperty] private string _reportType = "";
     [ObservableProperty] private bool _showTypeSelector = true;
-    [ObservableProperty] private DateTime? _from = DateTime.Today.AddDays(-30);
+    [ObservableProperty] private DateTime? _from = DateTime.Today.AddDays(-29);
     [ObservableProperty] private DateTime? _to = DateTime.Today;
     [ObservableProperty] private EmployeeResponse? _employee;
     [ObservableProperty] private CategoryResponse? _category;
@@ -62,15 +64,16 @@ public sealed partial class AdvancedReportsWorkspaceViewModel(ReportApiClient re
     [ObservableProperty] private double _shiftCashSharePercent;
     [ObservableProperty] private double _shiftCardSharePercent;
     [ObservableProperty] private double _shiftQrSharePercent;
-    private int _shiftPage = 1;
+    public bool HasTopSellingBars => TopSellingBars.Count > 0;
+    public bool HasSlowMovingBars => SlowMovingBars.Count > 0;
     public bool IsRevenue => ReportType == "revenue";
     public bool IsInventory => ReportType == "inventory";
     public bool IsTopSelling => ReportType == "top-selling";
     public bool IsSlowMoving => ReportType == "slow-moving";
     public bool IsShift => ReportType == "shift";
     public bool UsesDateRange => IsRevenue || IsTopSelling || IsShift;
-    partial void OnFromChanged(DateTime? value) { ResetShifts(); ClearResults(); }
-    partial void OnToChanged(DateTime? value) { ResetShifts(); ClearResults(); }
+    partial void OnFromChanged(DateTime? value) { ResetShiftsList(); ClearResults(); }
+    partial void OnToChanged(DateTime? value) { ResetShiftsList(); ClearResults(); }
     partial void OnEmployeeChanged(EmployeeResponse? value) => ClearResults();
     partial void OnCategoryChanged(CategoryResponse? value) => ClearResults();
     partial void OnShiftChanged(ShiftChoice? value)
@@ -98,31 +101,55 @@ public sealed partial class AdvancedReportsWorkspaceViewModel(ReportApiClient re
         var types = new List<Choice>();
         if (HasPermission("reports:revenue_view")) { types.Add(new("revenue", "Doanh thu")); types.Add(new("top-selling", "Bán chạy")); }
         if (HasPermission("reports:inventory_view")) { types.Add(new("inventory", "Tồn kho")); types.Add(new("slow-moving", "Bán chậm")); }
-        if (HasPermission("shifts:read") && HasPermission("reports:revenue_view") && HasPermission("orders:read")) types.Add(new("shift", "Báo cáo ca"));
+        if (HasPermission("shifts:read") && HasPermission("reports:revenue_view")) types.Add(new("shift", "Báo cáo ca"));
         Require(types.Count > 0, "Bạn chưa được cấp quyền xem báo cáo.");
-        var people = new List<EmployeeResponse>();
-        if (HasPermission("employees:read"))
-        {
-            for (var page = 1; ; page++)
-            {
-                var result = await employees.GetAllAsync(new(StoreId: StoreId, PageNumber: page, PageSize: 100), ct);
-                people.AddRange(result.Items); if (page * 100 >= result.TotalCount) break;
-            }
-        }
-        var categoryItems = new List<CategoryResponse>();
-        if (HasPermission("categories:read") && HasPermission("reports:inventory_view"))
-        {
-            var categoryResult = await categories.GetCategoriesTreeAsync(StoreId, ct);
-            Require(categoryResult is { Success: true, Data: not null }, "Không tải được danh mục lọc báo cáo.");
-            categoryItems.AddRange(categoryResult!.Data!);
-        }
-        ct.ThrowIfCancellationRequested(); Replace(ReportTypes, types); Replace(Employees, people); Categories.Clear();
-        void AddCategories(IEnumerable<CategoryResponse> items) { foreach (var item in items) { Categories.Add(item); if (item.SubCategories != null) AddCategories(item.SubCategories); } }
-        AddCategories(categoryItems); Employee = null; Category = null; Shifts.Clear(); Shift = null;
+
+        // Populate ReportTypes and choose initial type BEFORE optional filter dropdown fetches
+        Replace(ReportTypes, types);
         var initialType = !string.IsNullOrWhiteSpace(ReportType) && types.Any(t => t.Code == ReportType)
             ? ReportType
             : types[0].Code;
         ReportType = initialType;
+
+        var people = new List<EmployeeResponse>();
+        if (HasPermission("employees:read"))
+        {
+            try
+            {
+                for (var page = 1; ; page++)
+                {
+                    var result = await employees.GetAllAsync(new(StoreId: StoreId, PageNumber: page, PageSize: 100), ct);
+                    people.AddRange(result.Items); if (page * 100 >= result.TotalCount) break;
+                }
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                // Optional employee dropdown failure must not block report data
+            }
+        }
+
+        var categoryItems = new List<CategoryResponse>();
+        if (StoreId.HasValue && HasPermission("categories:read") && HasPermission("reports:inventory_view"))
+        {
+            try
+            {
+                var categoryResult = await categories.GetCategoriesTreeAsync(StoreId, ct);
+                if (categoryResult is { Success: true, Data: not null })
+                    categoryItems.AddRange(categoryResult.Data);
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                // Optional category dropdown failure must not block report data
+            }
+        }
+
+        ct.ThrowIfCancellationRequested();
+        Replace(Employees, people);
+        Categories.Clear();
+        void AddCategories(IEnumerable<CategoryResponse> items) { foreach (var item in items) { Categories.Add(item); if (item.SubCategories != null) AddCategories(item.SubCategories); } }
+        AddCategories(categoryItems);
+        Employee = null; Category = null; Shifts.Clear(); Shift = null;
+
         if (initialType == "shift")
             await FindShiftsCoreAsync(ct);
         else
@@ -132,9 +159,13 @@ public sealed partial class AdvancedReportsWorkspaceViewModel(ReportApiClient re
     {
         if (UsesDateRange) Require(From.HasValue && To.HasValue && From.Value.Date <= To.Value.Date, "Chọn khoảng ngày hợp lệ.");
         var days = 30; var limit = 10;
-        if (IsSlowMoving) Require(int.TryParse(Days, out days) && days > 0, "Số ngày bán chậm phải lớn hơn 0.");
+        if (IsSlowMoving) Require(int.TryParse(Days, out days) && days > 0 && days <= 3650, "Số ngày bán chậm phải từ 1 đến 3650.");
         if (IsTopSelling) Require(int.TryParse(Limit, out limit) && limit > 0 && limit <= 100, "Số sản phẩm bán chạy phải từ 1 đến 100.");
-        return (new DateTimeOffset((From ?? DateTime.Today).Date), new DateTimeOffset((To ?? DateTime.Today).Date.AddDays(1).AddTicks(-1)), days, limit);
+        return (
+            new DateTimeOffset((From ?? DateTime.Today).Date, VietnamOffset),
+            new DateTimeOffset((To ?? DateTime.Today).Date.AddDays(1).AddTicks(-1), VietnamOffset),
+            days,
+            limit);
     }
     private void RequireReportPermission()
     {
@@ -148,7 +179,7 @@ public sealed partial class AdvancedReportsWorkspaceViewModel(ReportApiClient re
         {
             var result = await reports.GetRevenueReportAsync(new(f.From, f.To, StoreId, Employee?.Id), ct);
             Require(result is { Success: true, Data: not null }, "Không tải được doanh thu."); ct.ThrowIfCancellationRequested(); Replace(Revenue, result!.Data!.Periods);
-            Summary = $"{result.Data.TotalOrders} đơn — Doanh thu thuần: {result.Data.NetRevenue:N0} đ";
+            Summary = $"{result.Data.TotalOrders} đơn — Thực thu: {result.Data.NetRevenue:N0} đ";
         }
         else if (IsInventory)
         {
@@ -182,55 +213,35 @@ public sealed partial class AdvancedReportsWorkspaceViewModel(ReportApiClient re
 
     private async Task FindShiftsCoreAsync(CancellationToken ct)
     {
-        Require(StoreId.HasValue, "Chọn cửa hàng.");
         var f = Filters();
-        var result = await orders.GetOrdersAsync(new(StoreId: StoreId, From: f.From, To: f.To, PageNumber: _shiftPage, PageSize: 100), ct);
-        Require(result is { Success: true, Data: not null }, "Không tra được ca từ danh sách đơn.");
+        var result = await shifts.GetShiftsAsync(StoreId, f.From, f.To, 200, ct);
+        Require(result is { Success: true, Data: not null }, "Không tải được danh sách ca làm việc.");
 
-        var choices = new List<ShiftChoice>();
-        foreach (var id in result!.Data!.Items.Select(o => o.ShiftId).Distinct().Where(id => id != Guid.Empty && Shifts.All(s => s.Id != id)))
-        {
-            try
-            {
-                var detail = await shifts.GetShiftByIdAsync(id, ct);
-                if (detail is { Success: true, Data: not null })
-                    choices.Add(new(id, $"{detail.Data.OpenedAt.LocalDateTime:dd/MM/yyyy HH:mm} — {detail.Data.RegisterName} — {detail.Data.EmployeeName}"));
-            }
-            catch (Exception ex) when (ex is HttpRequestException or InvalidOperationException)
-            {
-                // Skip shifts that no longer exist or belong outside query scope.
-            }
-        }
-
-        try
-        {
-            var current = await shifts.GetCurrentShiftAsync(StoreId!.Value, ct: ct);
-            if (current is { Success: true, Data: not null } && Shifts.All(s => s.Id != current.Data.ShiftId) && choices.All(s => s.Id != current.Data.ShiftId))
-                choices.Insert(0, new(current.Data.ShiftId, $"Ca đang mở — {current.Data.RegisterName} — {current.Data.EmployeeName}"));
-        }
-        catch (Exception ex) when (ex is HttpRequestException or InvalidOperationException)
-        {
-            // No open shift on the store right now (404 / Shift.NotFound) is normal when viewing historical closed shifts.
-        }
+        var choices = result!.Data!
+            .Select(s => new ShiftChoice(
+                s.Id,
+                $"{(s.Status == "Open" ? "[Đang mở] " : string.Empty)}{s.OpenedAt.ToOffset(VietnamOffset):dd/MM/yyyy HH:mm} — {s.RegisterName} — {s.EmployeeName}"))
+            .ToList();
 
         ct.ThrowIfCancellationRequested();
+        Shifts.Clear();
         foreach (var choice in choices) Shifts.Add(choice);
-        if (_shiftPage * 100 < result.Data.TotalCount) _shiftPage++;
 
-        if (Shift == null && Shifts.Count > 0)
+        if (Shifts.Count > 0)
         {
             Shift = Shifts[0];
             await LoadReportAsync(ct);
             return;
         }
 
-        ShowInfo(Shifts.Count == 0
-            ? "Không có ca làm việc nào trong khoảng ngày đã chọn."
-            : "Đã tải danh sách ca trong kỳ. Chọn ca để xem chi tiết hoặc bấm tải thêm.");
+        Shift = null;
+        Summary = "Không có ca làm việc nào trong khoảng ngày đã chọn.";
+        ShowInfo("Không có ca làm việc nào trong khoảng ngày đã chọn.");
     }
     [RelayCommand] private void ClearEmployee() => Employee = null;
     [RelayCommand] private void ClearCategory() => Category = null;
-    [RelayCommand] private void ResetShifts() { Shifts.Clear(); Shift = null; _shiftPage = 1; }
+    [RelayCommand] private Task ResetShiftsAsync() { ResetShiftsList(); return FindShiftsAsync(); }
+    private void ResetShiftsList() { Shifts.Clear(); Shift = null; }
     [RelayCommand] private Task ExportAsync() => RunAsync(async ct =>
     {
         RequireReportPermission(); var f = Filters();
@@ -262,6 +273,8 @@ public sealed partial class AdvancedReportsWorkspaceViewModel(ReportApiClient re
     {
         Revenue.Clear(); Inventory.Clear(); TopSelling.Clear(); SlowMoving.Clear(); ShiftOrders.Clear();
         TopSellingBars.Clear(); SlowMovingBars.Clear();
+        OnPropertyChanged(nameof(HasTopSellingBars));
+        OnPropertyChanged(nameof(HasSlowMovingBars));
         TopSellingTotalQty = "0"; TopSellingTotalRevenue = "0 đ"; TopSellingLeader = "—";
         SlowMovingTotalStock = "0"; SlowMovingMaxDays = "0 ngày";
         ShiftCashSharePercent = ShiftCardSharePercent = ShiftQrSharePercent = 0;
@@ -270,24 +283,33 @@ public sealed partial class AdvancedReportsWorkspaceViewModel(ReportApiClient re
     private void RebuildTopSellingAnalytics()
     {
         TopSellingBars.Clear();
-        if (TopSelling.Count == 0) return;
-        TopSellingTotalQty = TopSelling.Sum(x => x.QuantitySold).ToString("N0");
+        if (TopSelling.Count == 0)
+        {
+            OnPropertyChanged(nameof(HasTopSellingBars));
+            return;
+        }
+        TopSellingTotalQty = TopSelling.Sum(x => x.QuantitySold).ToString("0.##");
         TopSellingTotalRevenue = $"{TopSelling.Sum(x => x.TotalRevenue):N0} đ";
-        var top = TopSelling.OrderByDescending(x => x.TotalRevenue).Take(8).ToList();
+        var top = TopSelling.OrderByDescending(x => x.QuantitySold).ThenByDescending(x => x.TotalRevenue).Take(8).ToList();
         TopSellingLeader = top[0].ProductName;
-        var maxRev = Math.Max(1m, top[0].TotalRevenue);
+        var maxQty = Math.Max(1m, top[0].QuantitySold);
         for (var i = 0; i < top.Count; i++)
         {
             var item = top[i];
             TopSellingBars.Add(new(i + 1, item.SkuCode, item.ProductName, item.QuantitySold, item.TotalRevenue,
-                item.TotalRevenue <= 0 ? 12.0 : Math.Max(22.0, (double)(item.TotalRevenue / maxRev) * 280.0)));
+                item.QuantitySold <= 0 ? 4.0 : Math.Max(8.0, (double)(item.QuantitySold / maxQty) * 100.0)));
         }
+        OnPropertyChanged(nameof(HasTopSellingBars));
     }
     private void RebuildSlowMovingAnalytics()
     {
         SlowMovingBars.Clear();
-        if (SlowMoving.Count == 0) return;
-        SlowMovingTotalStock = SlowMoving.Sum(x => x.QtyOnHand).ToString("N0");
+        if (SlowMoving.Count == 0)
+        {
+            OnPropertyChanged(nameof(HasSlowMovingBars));
+            return;
+        }
+        SlowMovingTotalStock = SlowMoving.Sum(x => x.QtyOnHand).ToString("0.##");
         var top = SlowMoving.OrderByDescending(x => x.DaysWithoutSale).Take(8).ToList();
         SlowMovingMaxDays = $"{top[0].DaysWithoutSale:N0} ngày";
         var maxDays = Math.Max(1, top[0].DaysWithoutSale);
@@ -295,8 +317,9 @@ public sealed partial class AdvancedReportsWorkspaceViewModel(ReportApiClient re
         {
             var item = top[i];
             SlowMovingBars.Add(new(i + 1, item.SkuCode, item.ProductName, item.QtyOnHand, item.DaysWithoutSale,
-                Math.Max(22.0, (double)item.DaysWithoutSale / maxDays * 280.0)));
+                Math.Max(8.0, (double)item.DaysWithoutSale / maxDays * 100.0)));
         }
+        OnPropertyChanged(nameof(HasSlowMovingBars));
     }
     private void RebuildShiftPaymentMix()
     {
@@ -307,5 +330,5 @@ public sealed partial class AdvancedReportsWorkspaceViewModel(ReportApiClient re
         ShiftCardSharePercent = Math.Round((double)(ShiftSummary.TotalCardSales / total) * 100.0, 1);
         ShiftQrSharePercent = Math.Round((double)(ShiftSummary.TotalQrSales / total) * 100.0, 1);
     }
-    protected override void ClearContext() { Employees.Clear(); Categories.Clear(); Shifts.Clear(); Employee = null; Category = null; Shift = null; _shiftPage = 1; ClearResults(); }
+    protected override void ClearContext() { Employees.Clear(); Categories.Clear(); Shifts.Clear(); Employee = null; Category = null; Shift = null; ClearResults(); }
 }

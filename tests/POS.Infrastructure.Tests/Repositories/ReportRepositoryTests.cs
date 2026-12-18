@@ -71,4 +71,64 @@ public sealed class ReportRepositoryTests
         var item = result.Should().ContainSingle().Subject;
         item.SkuCode.Should().Be("SLOW"); item.DaysWithoutSale.Should().BeGreaterThanOrEqualTo(44);
     }
+
+    [PostgresFact]
+    public async Task GetRevenueReportAsync_ShouldGroupOrdersByStoreLocalDate()
+    {
+        await using var f = await PostgresRepositoryFixture.CreateAsync();
+        await using var db = f.Db();
+        var repo = new ReportRepository(db, new ShiftRepository(db));
+        var sku = f.AddSku(db, "TZ01", "Late Night Item", 50000);
+        // 2026-10-10 23:00 UTC == 2026-10-11 06:00 Asia/Ho_Chi_Minh (+07:00)
+        var utcPaidAt = new DateTime(2026, 10, 10, 23, 0, 0, DateTimeKind.Utc);
+        f.PaidOrder(db, sku, 1, utcPaidAt);
+        await db.SaveChangesAsync();
+        db.ChangeTracker.Clear();
+
+        var result = await repo.GetRevenueReportAsync(
+            new DateTimeOffset(2026, 10, 10, 0, 0, 0, TimeSpan.FromHours(7)),
+            new DateTimeOffset(2026, 10, 11, 23, 59, 59, TimeSpan.FromHours(7)),
+            f.Store.Id,
+            null);
+
+        result.TotalOrders.Should().Be(1);
+        result.Periods.Should().ContainSingle().Which.Period.Should().Be("2026-10-11");
+    }
+
+    [PostgresFact]
+    public async Task GetSlowMovingItemsAsync_ShouldNotFlagNewlyCreatedUnsoldSku()
+    {
+        await using var f = await PostgresRepositoryFixture.CreateAsync();
+        await using var db = f.Db();
+        var fresh = f.AddSku(db, "NEW01", "Fresh Product", 25000);
+        db.StockEntries.Add(new StockEntry(f.Store.Id, fresh.Id, 15));
+        await db.SaveChangesAsync();
+        db.ChangeTracker.Clear();
+
+        var result = await new ReportRepository(db, new ShiftRepository(db)).GetSlowMovingItemsAsync(30, f.Store.Id);
+
+        result.Should().BeEmpty();
+    }
+
+    [PostgresFact]
+    public async Task GetInventoryReportAsync_ChainWide_ShouldAggregateDuplicateSkusAcrossStores()
+    {
+        await using var f = await PostgresRepositoryFixture.CreateAsync();
+        await using var db = f.Db();
+        var sku = f.AddSku(db, "CHAIN01", "Shared Item", 20000, 10000);
+        var entry1 = new StockEntry(f.Store.Id, sku.Id, 0, minStock: 5);
+        entry1.IncreaseStock(10, 10000);
+        var entry2 = new StockEntry(f.OtherStore.Id, sku.Id, 0, minStock: 5);
+        entry2.IncreaseStock(6, 12000);
+        db.StockEntries.AddRange(entry1, entry2);
+        await db.SaveChangesAsync();
+        db.ChangeTracker.Clear();
+
+        var result = await new ReportRepository(db, new ShiftRepository(db)).GetInventoryReportAsync(null, null);
+
+        result.TotalSkus.Should().Be(1);
+        var item = result.Items.Should().ContainSingle().Subject;
+        item.QtyOnHand.Should().Be(16);
+        item.StockValue.Should().Be(172000);
+    }
 }
