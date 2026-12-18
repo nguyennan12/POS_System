@@ -188,11 +188,13 @@ public partial class PosCashierMainViewModel
         SyncToCfd();
     }
 
-    private void SyncToCfd()
+    private void SyncToCfd() => _ = SyncCartToCfdAsync();
+
+    private async Task SyncCartToCfdAsync()
     {
         if (CartItems.Count == 0)
         {
-            _ = _cfdSyncService.ShowStandbyAsync();
+            await _cfdSyncService.ShowStandbyAsync();
             return;
         }
 
@@ -226,6 +228,6 @@ public partial class PosCashierMainViewModel
             PointsToRedeem
         );
 
-        _ = _cfdSyncService.SyncCartAsync(dto);
+        await _cfdSyncService.SyncCartAsync(dto);
     }
 }

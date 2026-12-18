@@ -13,7 +13,7 @@ public sealed class GetInvoicePdfQueryHandler(ISender sender, IInvoicePdfRendere
 {
     public async Task<Result<InvoicePdfDto>> Handle(GetInvoicePdfQuery query, CancellationToken cancellationToken)
     {
-        var receipt = await sender.Send(new GetReceiptDataQuery(query.Id, Reprint: query.Reprint), cancellationToken);
+        var receipt = await sender.Send(new GetReceiptDataQuery(query.Id, query.PaperWidth, query.Reprint), cancellationToken);
         if (receipt.IsFailure) return receipt.Error;
         try
         {

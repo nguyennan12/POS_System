@@ -24,6 +24,43 @@ namespace POS.Application.Tests.Payments;
 public class QrPaymentTests
 {
     [Theory]
+    [InlineData(-1)]
+    [InlineData(0)]
+    [InlineData(101)]
+    [InlineData(10.5)]
+    public async Task Generate_rejects_invalid_requested_amount_without_expiring_current_qr(decimal amount)
+    {
+        var f = new Fixture(40);
+        var result = await f.Generator.Handle(new(f.Order.Id, "MoMo", amount), default);
+        Assert.Equal(PaymentErrors.InvalidAmount.Code, result.Error.Code);
+        Assert.Equal(PaymentStatus.Pending, f.Payment.Status);
+        await f.Orders.DidNotReceive().AddPaymentsAsync(Arg.Any<IEnumerable<Payment>>(), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task Generate_changed_allocation_expires_old_reference_and_never_records_cash()
+    {
+        var f = new Fixture(40);
+        Payment? added = null;
+        f.Orders.AddPaymentsAsync(Arg.Any<IEnumerable<Payment>>(), Arg.Any<CancellationToken>())
+            .Returns(call => { added = call.Arg<IEnumerable<Payment>>().Single(); f.Order.Payments.Add(added); return Task.CompletedTask; });
+        f.Payments.GetTrackedAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(_ => added);
+        f.Gateway.GenerateAsync(Arg.Any<Payment>(), Arg.Any<QrSessionDto>(), Arg.Any<CancellationToken>())
+            .Returns(call => Result<QrSessionDto>.Success(call.Arg<QrSessionDto>() with { QrCodeData = "replacement" }));
+
+        var result = await f.Generator.Handle(new(f.Order.Id, "MoMo", 60), default);
+        Assert.True(result.IsSuccess);
+        Assert.Equal(60, result.Value!.Amount);
+        Assert.Equal(PaymentStatus.Timeout, f.Payment.Status);
+        Assert.NotEqual(f.Payment.MerchantReference, added!.MerchantReference);
+        Assert.DoesNotContain(f.Order.Payments, p => p.Status == PaymentStatus.Success);
+        Assert.Equal(OrderStatus.Confirmed, f.Order.Status);
+        var retry = await f.Generator.Handle(new(f.Order.Id, "MoMo", 60), default);
+        Assert.Equal(added.Id, retry.Value!.PaymentId);
+        await f.Orders.Received(1).AddPaymentsAsync(Arg.Any<IEnumerable<Payment>>(), Arg.Any<CancellationToken>());
+    }
+
+    [Theory]
     [InlineData(40, OrderStatus.Confirmed)]
     [InlineData(100, OrderStatus.Paid)]
     public async Task Webhook_PreservesPartialSettlement_AndCompletesExactTotal(decimal amount, OrderStatus expected)

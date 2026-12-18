@@ -1,6 +1,4 @@
 using System;
-using System.Globalization;
-using System.Text.RegularExpressions;
 using CommunityToolkit.Mvvm.ComponentModel;
 using Wpf.Ui.Controls;
 
@@ -53,58 +51,45 @@ public partial class PosSplitPaymentItem : ObservableObject
 
     public Action? OnAmountChangedCallback { get; set; }
 
+    public bool HasInvalidAmount => !MoneyInput.TryParse(AmountInput, out _);
+    public bool HasInvalidCash => IsCash && !MoneyInput.TryParse(TenderedCashInput, out _);
+    public decimal CashShortage => IsCash ? Math.Max(0, Amount - TenderedCash) : 0;
+    public bool IsCashShort => CashShortage > 0;
+    public string CashBalanceLabel => IsCashShort ? "Còn thiếu: " : "Tiền thối lại: ";
+    public decimal CashBalanceAmount => IsCashShort ? CashShortage : ChangeAmount;
+
+    private void NotifyCashBalance()
+    {
+        ChangeAmount = Math.Max(0, TenderedCash - Amount);
+        OnPropertyChanged(nameof(CashShortage));
+        OnPropertyChanged(nameof(IsCashShort));
+        OnPropertyChanged(nameof(CashBalanceLabel));
+        OnPropertyChanged(nameof(CashBalanceAmount));
+    }
+
+    partial void OnAmountChanged(decimal value)
+    {
+        NotifyCashBalance();
+        OnAmountChangedCallback?.Invoke();
+    }
+
+    partial void OnTenderedCashChanged(decimal value)
+    {
+        NotifyCashBalance();
+        OnAmountChangedCallback?.Invoke();
+    }
+
     partial void OnAmountInputChanged(string value)
     {
-        if (string.IsNullOrWhiteSpace(value))
-        {
-            _amount = 0;
-            OnPropertyChanged(nameof(Amount));
-            OnAmountChangedCallback?.Invoke();
-            return;
-        }
-
-        var cleanDigits = Regex.Replace(value, @"[^\d]", "");
-        if (decimal.TryParse(cleanDigits, out var parsed))
-        {
-            _amount = parsed;
-            OnPropertyChanged(nameof(Amount));
-        }
-        else
-        {
-            _amount = 0;
-            OnPropertyChanged(nameof(Amount));
-        }
-
-        if (IsCash)
-        {
-            ChangeAmount = Math.Max(0, TenderedCash - Amount);
-        }
-
+        Amount = MoneyInput.TryParse(value, out var parsed) ? parsed : 0;
+        OnPropertyChanged(nameof(HasInvalidAmount));
         OnAmountChangedCallback?.Invoke();
     }
 
     partial void OnTenderedCashInputChanged(string value)
     {
-        if (string.IsNullOrWhiteSpace(value))
-        {
-            _tenderedCash = 0;
-            OnPropertyChanged(nameof(TenderedCash));
-            ChangeAmount = 0;
-            return;
-        }
-
-        var cleanDigits = Regex.Replace(value, @"[^\d]", "");
-        if (decimal.TryParse(cleanDigits, out var parsed))
-        {
-            _tenderedCash = parsed;
-            OnPropertyChanged(nameof(TenderedCash));
-            ChangeAmount = Math.Max(0, TenderedCash - Amount);
-        }
-        else
-        {
-            _tenderedCash = 0;
-            OnPropertyChanged(nameof(TenderedCash));
-            ChangeAmount = 0;
-        }
+        TenderedCash = MoneyInput.TryParse(value, out var parsed) ? parsed : 0;
+        OnPropertyChanged(nameof(HasInvalidCash));
+        OnAmountChangedCallback?.Invoke();
     }
 }

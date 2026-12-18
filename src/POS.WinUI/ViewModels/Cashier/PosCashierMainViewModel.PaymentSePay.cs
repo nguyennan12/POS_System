@@ -23,12 +23,17 @@ public partial class PosCashierMainViewModel
     public bool HasSavedSePayOrder => _localDeviceSettingsService.GetPendingBankOrder(_sessionService.EmployeeId).HasValue;
     private bool _sePayCompleting;
     private bool _sePaySandbox = true;
-    public bool CanEditSePaySelection => !_sePayOrderId.HasValue && !IsProcessingCheckout && !_bankQrAutoCreating;
+    public bool CanEditSePaySelection => SePayAlreadyPaid == 0 && !IsProcessingCheckout && !_bankQrAutoCreating && !_sePayCompleting;
     private bool _bankQrAutoCreating;
     private string _qrMethod = "BankTransfer";
     private DateTimeOffset _sePayExpiresAt;
     [ObservableProperty] private decimal _sePayOrderTotal;
-    [ObservableProperty] private decimal _sePayAlreadyPaid;
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CanEditSePaySelection))]
+    private decimal _sePayAlreadyPaid;
+
+    partial void OnSePayAlreadyPaidChanged(decimal value) => NotifyCashBalance();
+    partial void OnSePayOrderTotalChanged(decimal value) => NotifyCashBalance();
 
     [RelayCommand]
     private async Task ResumeSePayOrderAsync()
@@ -40,42 +45,71 @@ public partial class PosCashierMainViewModel
             var response = await _orderApiClient.GetOrderByIdAsync(id.Value);
             if (response?.Data is not { } order) throw new InvalidOperationException("Không thể tải đơn đang chờ từ máy chủ.");
             if (order.StoreId.ToString() != _sessionService.StoreId) throw new InvalidOperationException("Đơn thuộc cửa hàng khác.");
+            if (order.Status == "Paid") { await FinishPaidOrderAsync(order.Id); return; }
+            if (order.Status == "Cancelled")
+            {
+                _sePayOrderId = null;
+                SePayAlreadyPaid = 0;
+                ResetDraft();
+                _localDeviceSettingsService.SavePendingBankOrder(null, _sessionService.EmployeeId);
+                IsPaymentModalOpen = false;
+                OnPropertyChanged(nameof(HasSavedSePayOrder));
+                ShowInfo("Đơn chờ đã được hủy trên máy chủ.");
+                return;
+            }
             if (!_sePayOrderId.HasValue && CartItems.Count > 0)
             {
                 ShowWarning("Có đơn chờ từ phiên trước. Hãy lưu/xóa giỏ cục bộ trước khi mở lại đơn chờ.");
                 return;
             }
-            if (CartItems.Count == 0)
-            {
-                foreach (var item in order.Items)
-                    CartItems.Add(new POS.WinUI.Core.Models.PosCartItem {
-                        SkuId = item.SkuId, Name = item.ProductName, Sku = item.SkuCode,
-                        Price = item.UnitPrice, Quantity = item.Qty, DiscountAmount = item.DiscountAmount });
-                SubTotal = order.Subtotal;
-                GrandTotal = order.GrandTotal;
-            }
+            CurrentDraftOrderId = order.Id;
+            SelectedCustomerId = order.CustomerId;
+            SelectedCustomerName = order.CustomerName ?? "Khách lẻ";
+            CustomerPhoneNumber = order.CustomerPhone ?? "";
+            HasSelectedCustomer = order.CustomerId.HasValue;
+            CurrentShiftId = order.ShiftId;
+            SyncCartFromOrder(order);
+            GrandTotal = order.GrandTotal;
+            await SyncCartToCfdAsync();
             _sePayOrderId = order.Id;
             OnPropertyChanged(nameof(CanEditSePaySelection));
             _qrMethod = order.Payments.LastOrDefault(p => p.Method is "BankTransfer" or "MoMo")?.Method ?? "BankTransfer";
-            SelectedPaymentMethod = _qrMethod;
             IsSplitPayment = false;
+            SelectedPaymentMethod = _qrMethod;
+            UpdatePaymentMethodInfo(_qrMethod);
+            SePayOrderTotal = order.GrandTotal;
+            SePayAlreadyPaid = order.Payments.Where(p => p.Status == "Success").Sum(p => p.Amount - (p.ChangeAmount ?? 0));
+            TenderedCashInput = Math.Max(0, SePayOrderTotal - SePayAlreadyPaid).ToString("N0", System.Globalization.CultureInfo.InvariantCulture);
             IsPaymentModalOpen = true;
             var paid = order.Payments.LastOrDefault(p => p.Method == _qrMethod && p.Status == "Success");
             if (paid is not null)
             {
+                if (order.Status != "Paid")
+                {
+                    IsSplitPayment = true;
+                    SplitPayments.Clear();
+                    foreach (var payment in order.Payments.Where(p => p.Status == "Success"))
+                        SplitPayments.Add(CreateSplitItem(payment.Method, payment.Amount - (payment.ChangeAmount ?? 0)));
+                    var remaining = order.GrandTotal - SePayAlreadyPaid;
+                    var cash = SplitPayments.FirstOrDefault(p => p.IsCash);
+                    if (cash is null) SplitPayments.Add(CreateSplitItem("Cash", remaining));
+                    else { cash.Amount += remaining; cash.AmountInput = cash.Amount.ToString("N0", System.Globalization.CultureInfo.InvariantCulture); }
+                    RecalculateSplitTotals();
+                }
                 _sePayPaymentId = paid.Id;
                 await ConfirmSePayPaidAsync();
                 return;
             }
-            if (order.Status == "Cancelled")
+            var existingQr = order.Payments.LastOrDefault(p => p.Method == _qrMethod && p.Status == "Pending");
+            if (SePayAlreadyPaid == 0 && existingQr is not null && existingQr.Amount < order.GrandTotal)
             {
-                _sePayOrderId = null;
-                _localDeviceSettingsService.SavePendingBankOrder(null, _sessionService.EmployeeId);
-                IsPaymentModalOpen = false;
-                OnPropertyChanged(nameof(HasSavedSePayOrder));
-                ShowInfo("Đơn chờ đã được hủy trên máy chủ."); return;
+                IsSplitPayment = true;
+                SplitPayments.Clear();
+                SplitPayments.Add(CreateSplitItem("Cash", order.GrandTotal - existingQr.Amount));
+                SplitPayments.Add(CreateSplitItem(_qrMethod, existingQr.Amount));
+                RecalculateSplitTotals();
             }
-            await StartSePayAsync(order.Id);
+            await StartSePayAsync(order.Id, amount: existingQr?.Amount);
         }
         catch (Exception ex) { ShowError(ex.Message); }
     }
@@ -105,10 +139,11 @@ public partial class PosCashierMainViewModel
     {
         if (_sePayOrderId is not { } id)
         {
-            if (IsSplitPayment || PointsDiscountAmount > 0) await ConfirmPaymentAsync();
-            else await GenerateDynamicQrsAsync();
+            await CreatePaymentSessionAsync(prepareQrOnly: true);
             return;
         }
+        if (IsProcessingCheckout || _bankQrAutoCreating || _sePayCompleting) return;
+        IsProcessingCheckout = true;
         try
         {
             if (_sePayPaymentId is { } paymentId)
@@ -116,9 +151,19 @@ public partial class PosCashierMainViewModel
                 var status = await _orderApiClient.GetBankPaymentAsync(paymentId);
                 if (status?.Data?.Status == "Success") { await ApplySePayStatusAsync(status.Data); return; }
             }
-            await StartSePayAsync(id);
+            decimal? amount = null;
+            if (IsSplitPayment && SePayAlreadyPaid == 0)
+            {
+                if (!IsSplitFullyAllocated || SplitPayments.Any(p => p.HasInvalidAmount))
+                { ShowWarning("Kiểm tra phân bổ thanh toán trước khi tạo lại QR."); return; }
+                amount = SplitPayments.FirstOrDefault(p => p.Method == _qrMethod)?.Amount;
+            }
+            var method = IsSplitPayment ? SplitPayments.FirstOrDefault(p => p.IsQrMethod)?.Method : SelectedPaymentMethod;
+            if (method is not ("BankTransfer" or "MoMo")) return;
+            await StartSePayAsync(id, method, amount);
         }
         catch (Exception ex) { SePayStatus = "Chưa thể tải QR/trạng thái. Đơn vẫn được giữ trên máy chủ."; ShowError(ex.Message); }
+        finally { IsProcessingCheckout = false; }
     }
 
     [RelayCommand]
@@ -136,11 +181,16 @@ public partial class PosCashierMainViewModel
     [RelayCommand]
     private void CopySePayDetails() => System.Windows.Clipboard.SetText($"{SePayBankName} | {SePayAccountNo} | {SePayAccountName} | {SePayAmount:N0} VND | {SePayTransferContent}");
 
-    private async Task StartSePayAsync(Guid orderId, string? method = null)
+    private async Task StartSePayAsync(Guid orderId, string? method = null, decimal? amount = null)
     {
+        _sePayMonitorCts?.Cancel();
+        SePayCodeImage = null;
+        MoMoQrCodeImage = null;
+        _sePayQrData = null;
+        SyncPaymentToCfd();
         SePayStatus = "Đang tạo mã QR từ máy chủ...";
         _qrMethod = method ?? _qrMethod;
-        var response = await _orderApiClient.GenerateQrAsync(orderId, _qrMethod);
+        var response = await _orderApiClient.GenerateQrAmountAsync(orderId, _qrMethod, amount);
         if (response?.Success != true || response.Data is null) throw new InvalidOperationException(response?.Error?.Message ?? "Không thể tạo mã QR chuyển khoản.");
         var qr = response.Data;
         _sePayPaymentId = qr.PaymentId;
@@ -191,7 +241,21 @@ public partial class PosCashierMainViewModel
             try
             {
             var order = await _orderApiClient.GetOrderByIdAsync(status.OrderId);
-            if (order?.Data?.Status != "Paid") { SePayStatus = "Đã nhận chuyển khoản. Đơn chưa thanh toán đủ."; return; }
+            if (order?.Data is not { } snapshot) throw new InvalidOperationException("Không thể kiểm tra đơn hàng.");
+            if (snapshot.Status != "Paid")
+            {
+                SePayOrderTotal = snapshot.GrandTotal;
+                SePayAlreadyPaid = snapshot.Payments.Where(p => p.Status == "Success").Sum(p => p.Amount - (p.ChangeAmount ?? 0));
+                SePayCodeImage = null;
+                MoMoQrCodeImage = null;
+                _sePayQrData = null;
+                SePayStatus = $"Đã nhận chuyển khoản. Còn thiếu {SePayOrderTotal - SePayAlreadyPaid:N0} đ. Xác nhận để thu phần còn lại.";
+                MoMoStatus = SePayStatus;
+                OnPropertyChanged(nameof(CanEditSePaySelection));
+                NotifyCashBalance();
+                SyncPaymentToCfd();
+                return;
+            }
             await FinishPaidOrderAsync(status.OrderId);
             }
             finally { _sePayCompleting = false; }
@@ -214,6 +278,8 @@ public partial class PosCashierMainViewModel
             OnPropertyChanged(nameof(HasSavedSePayOrder));
             _sePayMonitorCts?.Cancel();
             _sePayOrderId = null;
+            SePayAlreadyPaid = 0;
+            SePayOrderTotal = 0;
             _sePayPaymentId = null;
             SePayStatus = "Máy chủ đã xác nhận đơn thanh toán đủ.";
             SyncPaymentToCfd(isCompleted: true);
@@ -223,12 +289,12 @@ public partial class PosCashierMainViewModel
             QuickSelectCustomer("Retail");
             ShowSuccess("Đã thanh toán. Hóa đơn đã được lưu trên máy chủ.");
             _ = FetchProductsFromApiAsync();
-            if (ShouldPrintReceipt && !_sePaySandbox)
+            if (ShouldPrintReceipt && _receiptService is not null)
             {
                 try
                 {
-                    var service = Microsoft.Extensions.DependencyInjection.ServiceProviderServiceExtensions.GetRequiredService<POS.WinUI.Core.Services.PaidSaleReceiptService>(App.Services);
-                    await service.PrintAsync(orderId);
+                    var result = await _receiptService.PrintAsync(orderId);
+                    if (result.PdfPath is { } path) ShowSuccess($"Đã thanh toán. Hóa đơn PDF: {path}");
                 }
                 catch (Exception) { ShowWarning("Đơn đã thanh toán. Chưa in được hóa đơn; hãy in lại trong danh sách hóa đơn."); }
             }
@@ -247,7 +313,7 @@ public partial class PosCashierMainViewModel
             if (snapshot.Status == "Paid") { await FinishPaidOrderAsync(orderId); return; }
             var applied = snapshot.Payments.Where(p => p.Status == "Success").Sum(p => p.Amount - (p.ChangeAmount ?? 0));
             var remaining = snapshot.GrandTotal - applied;
-            if (remaining <= 0 || TenderedCash < remaining) { ShowWarning($"Cần thu đủ {remaining:N0} đ tiền mặt. Nhập số tiền khách đưa trước khi xác nhận."); return; }
+            if (HasInvalidCashInput || remaining <= 0 || TenderedCash < remaining) { ShowWarning($"Cần thu đủ {remaining:N0} đ tiền mặt. Nhập số tiền khách đưa trước khi xác nhận."); return; }
             var pending = snapshot.Payments.FirstOrDefault(p => p.Method == "BankTransfer" && p.Status == "Pending");
             if (pending is not null)
             {
@@ -268,7 +334,19 @@ public partial class PosCashierMainViewModel
     {
         if (!IsPaymentModalOpen || _bankQrAutoCreating || IsProcessingCheckout || _sePayCompleting) return;
         if (SelectedPaymentMethod != "BankTransfer" && !IsSePayInSplit) return;
-        if (_sePayOrderId.HasValue) return; // Existing sessions are refreshed explicitly; never reserve twice.
+        if (_sePayOrderId.HasValue)
+        {
+            var selectedAmount = IsSplitPayment ? SplitPayments.FirstOrDefault(p => p.Method == _qrMethod)?.Amount : GrandTotal;
+            if (SePayAlreadyPaid == 0 && selectedAmount != SePayAmount)
+            {
+                SePayCodeImage = null;
+                MoMoQrCodeImage = null;
+                _sePayQrData = null;
+                SePayStatus = "Số tiền đã đổi. Bấm Tạo lại mã để cập nhật QR.";
+                SyncPaymentToCfd();
+            }
+            return;
+        }
         if (IsSplitPayment || PointsDiscountAmount > 0)
         {
             SePayStatus = "Xác nhận phân bổ thanh toán để tạo mã QR.";

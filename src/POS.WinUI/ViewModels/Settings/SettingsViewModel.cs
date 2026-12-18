@@ -17,6 +17,7 @@ namespace POS.WinUI.ViewModels.Settings;
 /// </summary>
 public sealed partial class SettingsViewModel : ManagementTabViewModelBase
 {
+    private readonly IInvoiceOutputService? _invoiceOutput;
     private readonly StoreApiClient _storeApi;
     private readonly ConfigApiClient _configApi;
     private readonly LocalizationService _localization;
@@ -60,8 +61,9 @@ public sealed partial class SettingsViewModel : ManagementTabViewModelBase
         RegisterApiClient registerApi,
         IConfirmDialogService dialogs,
         LocalizationService localization,
-        SessionService sessionService) : base(sessionService)
+        SessionService sessionService, IInvoiceOutputService? invoiceOutput = null) : base(sessionService)
     {
+        _invoiceOutput = invoiceOutput;
         _storeApi = storeApi;
         _configApi = configApi;
         _scannerApi = scannerApi;

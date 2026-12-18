@@ -6,6 +6,7 @@ using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using POS.Contracts.V1.Registers;
+using POS.WinUI.Core.Models;
 using POS.Contracts.V1.Shifts;
 
 namespace POS.WinUI.ViewModels.Cashier;
@@ -282,10 +283,9 @@ public partial class PosCashierMainViewModel
             return;
         }
 
-        var cleaned = new string(OpeningCashInput.Where(char.IsDigit).ToArray());
-        if (!decimal.TryParse(cleaned, NumberStyles.Any, CultureInfo.InvariantCulture, out var openingCash) || openingCash < 0)
+        if (!MoneyInput.TryParse(OpeningCashInput, out var openingCash) || openingCash <= 0)
         {
-            ShiftModalErrorMessage = "Số tiền mặt đầu ca không hợp lệ.";
+            ShiftModalErrorMessage = "Số tiền mặt đầu ca phải là số dương.";
             return;
         }
 

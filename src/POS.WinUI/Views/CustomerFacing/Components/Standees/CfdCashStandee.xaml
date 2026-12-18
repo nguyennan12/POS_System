@@ -93,9 +93,9 @@
             </Border.Effect>
             <StackPanel HorizontalAlignment="Center">
                 <Border Background="#DCFCE7" CornerRadius="8" Padding="10,4" HorizontalAlignment="Center" Margin="0,0,0,6">
-                    <TextBlock Text="✨ TIỀN THỐI LẠI CHO QUÝ KHÁCH" FontSize="11" FontWeight="Black" Foreground="#15803D"/>
+                    <TextBlock Text="{Binding PaymentCashBalanceLabel}" FontSize="11" FontWeight="Black" Foreground="#15803D"/>
                 </Border>
-                <TextBlock Text="{Binding PaymentChangeAmount, StringFormat='{}{0:N0} đ'}" 
+                <TextBlock Text="{Binding PaymentCashBalanceAmount, StringFormat='{}{0:N0} đ'}"
                            FontSize="34" 
                            FontWeight="Black" 
                            Foreground="#16A34A" 

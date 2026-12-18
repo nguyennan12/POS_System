@@ -1,7 +1,10 @@
 using System;
 using System.Collections.ObjectModel;
+using System.Linq;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using POS.Contracts.V1.Orders;
+using POS.WinUI.Core.Services;
 
 namespace POS.WinUI.ViewModels.Settings;
 
@@ -21,15 +24,9 @@ public sealed partial class SettingsViewModel
     private double _previewWidth = 380;
 
     [ObservableProperty]
-    private string _selectedPort = "USB (COM3 - Máy in nhiệt ESC/POS)";
+    private string _selectedPort = "";
 
-    public ObservableCollection<string> AvailablePorts { get; } =
-    [
-        "USB (COM3 - Máy in nhiệt ESC/POS)",
-        "USB (COM1)",
-        "Mạng LAN (192.168.1.200:9100)",
-        "Máy in mặc định Windows (Default POS Printer)"
-    ];
+    public ObservableCollection<string> AvailablePorts { get; } = [];
 
     [ObservableProperty]
     private bool _autoPrintReceipt = true;
@@ -41,10 +38,10 @@ public sealed partial class SettingsViewModel
 
     // ── Tiêu đề và Chân trang hóa đơn ────────────────────────────────
     [ObservableProperty]
-    private string _receiptHeader = "CỬA HÀNG TRUNG TÂM\n123 Đường Nguyễn Huệ, Quận 1, TP. Hồ Chí Minh\nHotline: 0901 234 567\nChào mừng quý khách đến với OraPOS!";
+    private string _receiptHeader = "";
 
     [ObservableProperty]
-    private string _receiptFooter = "Cảm ơn và hẹn gặp lại quý khách!\nChúc quý khách một ngày tốt lành! 😊";
+    private string _receiptFooter = "";
 
     [ObservableProperty]
     private int _headerCharCount;
@@ -55,19 +52,21 @@ public sealed partial class SettingsViewModel
     partial void OnReceiptHeaderChanged(string value)
     {
         HeaderCharCount = value?.Length ?? 0;
+        OnPropertyChanged(nameof(PreviewReceipt));
     }
 
     partial void OnReceiptFooterChanged(string value)
     {
         FooterCharCount = value?.Length ?? 0;
+        OnPropertyChanged(nameof(PreviewReceipt));
     }
 
     // ── Mã QR WiFi trên hóa đơn ───────────────────────────────────────
     [ObservableProperty]
-    private string _wifiSsid = "OraPOS_Store_WiFi";
+    private string _wifiSsid = "";
 
     [ObservableProperty]
-    private string _wifiPassword = "matkhaucuahang";
+    private string _wifiPassword = "";
 
     [ObservableProperty]
     private bool _showWifiPassword;
@@ -77,10 +76,12 @@ public sealed partial class SettingsViewModel
         HeaderCharCount = ReceiptHeader.Length;
         FooterCharCount = ReceiptFooter.Length;
         ApplyPrinterModel("K80");
+        LoadPrinterNames();
     }
 
     private void ApplyPrinterModel(string model)
     {
+        model = model == "K58" ? "K58" : "K80";
         PrinterModel = model;
         if (model == "K58")
         {
@@ -94,6 +95,36 @@ public sealed partial class SettingsViewModel
             IsK58 = false;
             PreviewWidth = 380;
         }
+        OnPropertyChanged(nameof(PreviewReceipt));
+    }
+
+    public ReceiptDataResponse PreviewReceipt => new(StoreName, StoreAddress, Phone, "MAU-000123", "Thu ngân", DateTimeOffset.Now,
+        [new(Guid.Empty, Guid.Empty, "DEMO1", "Coca Cola 330ml", 2, 12000, 0, 0, 24000),
+         new(Guid.Empty, Guid.Empty, "DEMO2", "Bánh Croissant", 1, 15000, 0, 0, 15000)],
+        39000, 0, 0, 39000, 39000, 0, ReceiptHeader, ReceiptFooter)
+        { InvoiceNo = "MAU-000123", PaperWidth = IsK58 ? 58 : 80, WifiSsid = WifiSsid, WifiPassword = WifiPassword,
+          Payments = [new(Guid.Empty, "Cash", 39000, 0, null, "Success", DateTimeOffset.Now)] };
+
+    partial void OnWifiSsidChanged(string value) => OnPropertyChanged(nameof(PreviewReceipt));
+    partial void OnWifiPasswordChanged(string value) => OnPropertyChanged(nameof(PreviewReceipt));
+    partial void OnStoreNameChanged(string value) => OnPropertyChanged(nameof(PreviewReceipt));
+    partial void OnStoreAddressChanged(string value) => OnPropertyChanged(nameof(PreviewReceipt));
+    partial void OnPhoneChanged(string value) => OnPropertyChanged(nameof(PreviewReceipt));
+
+    private void LoadPrinterNames()
+    {
+        var previous = SelectedPort;
+        AvailablePorts.Clear();
+        try
+        {
+            foreach (var printer in _invoiceOutput?.GetPrinterNames() ?? [])
+                if (printer != InvoiceOutputService.ChoosePrinter && printer != InvoiceOutputService.SavePdfOption)
+                    AvailablePorts.Add(printer);
+        }
+        catch (Exception ex) { ShowWarning("Không đọc được máy in. Hóa đơn sẽ được lưu PDF. " + ex.Message); }
+        AvailablePorts.Add(InvoiceOutputService.SavePdfOption);
+        SelectedPort = AvailablePorts.Contains(previous) ? previous
+            : AvailablePorts.FirstOrDefault(InvoiceOutputService.IsPhysicalPrinter) ?? InvoiceOutputService.SavePdfOption;
     }
 
     [RelayCommand]
@@ -111,7 +142,8 @@ public sealed partial class SettingsViewModel
     [RelayCommand]
     private void RefreshPorts()
     {
-        ShowInfo("Đã quét lại danh sách cổng USB/COM và máy in kết nối.");
+        LoadPrinterNames();
+        ShowInfo("Đã cập nhật danh sách máy in Windows. Nếu không có máy in, hóa đơn sẽ được lưu PDF.");
     }
 
     [RelayCommand]

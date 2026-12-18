@@ -77,7 +77,7 @@
                 </StackPanel>
 
                 <!-- Tiện ích: Chia đều & Đặt lại -->
-                <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center" IsEnabled="{Binding CanEditSePaySelection}">
                     <Button Command="{Binding AutoSplitEquallyCommand}"
                             Style="{StaticResource SplitHeaderUtilityButtonStyle}"
                             ToolTip="Chia đều số tiền hóa đơn cho các phương thức đang chọn">

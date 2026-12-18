@@ -92,6 +92,12 @@ public sealed partial class CfdLiveCartViewModel : ObservableObject,
   public bool IsSplitMoMo => IsSplitPayment && string.Equals(ActiveSplitQrMethod, "MoMo", StringComparison.OrdinalIgnoreCase);
   public bool HasSplitCash => IsSplitPayment && SplitItems.Any(i => i.IsCash);
 
+  public decimal PaymentCashShortage => Math.Max(0,
+      (IsSplitPayment ? SplitItems.Where(i => i.IsCash).Sum(i => i.Amount) : PaymentGrandTotal) - PaymentTenderedCash);
+  public bool IsPaymentCashShort => PaymentCashShortage > 0;
+  public string PaymentCashBalanceLabel => IsPaymentCashShort ? "CÒN THIẾU" : "TIỀN THỐI LẠI CHO QUÝ KHÁCH";
+  public decimal PaymentCashBalanceAmount => IsPaymentCashShort ? PaymentCashShortage : PaymentChangeAmount;
+
   public bool HasPointsDiscount => PointsDiscount > 0 || PointsUsed > 0;
   public bool HasVoucherDiscount => VoucherDiscount > 0;
 
@@ -379,6 +385,10 @@ public sealed partial class CfdLiveCartViewModel : ObservableObject,
 
   private void NotifyPaymentMethodChanged()
   {
+    OnPropertyChanged(nameof(PaymentCashShortage));
+    OnPropertyChanged(nameof(IsPaymentCashShort));
+    OnPropertyChanged(nameof(PaymentCashBalanceLabel));
+    OnPropertyChanged(nameof(PaymentCashBalanceAmount));
     OnPropertyChanged(nameof(IsSePay));
     OnPropertyChanged(nameof(IsMoMo));
     OnPropertyChanged(nameof(IsCash));

@@ -8,7 +8,7 @@ namespace POS.Api.Mappings;
 
 public static class PaymentMapping
 {
-    public static GenerateQrPaymentCommand ToCommand(this GenerateQrPaymentRequest request) => new(request.OrderId, request.Method);
+    public static GenerateQrPaymentCommand ToCommand(this GenerateQrPaymentRequest request) => new(request.OrderId, request.Method, request.Amount);
 
     public static ProcessMomoWebhookCommand ToCommand(this MomoWebhookRequest r) => new(new(
         r.PartnerCode, r.OrderId, r.RequestId, r.Amount, r.OrderInfo, r.OrderType, r.TransId,

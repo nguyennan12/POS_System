@@ -32,14 +32,20 @@ public sealed class InvoiceApiClient(HttpClient http, SessionService session) : 
     public async Task<ReceiptDataResponse> GetReprintReceiptAsync(Guid id, int paperWidth, CancellationToken ct = default) =>
         RequireData(await GetAsync<ApiResponse<ReceiptDataResponse>>($"{Route}/{id}/receipt?reprint=true&paperWidth={paperWidth}", ct));
 
+    public async Task<ReceiptDataResponse> GetConfiguredReprintReceiptAsync(Guid id, CancellationToken ct = default) =>
+        RequireData(await GetAsync<ApiResponse<ReceiptDataResponse>>($"{Route}/{id}/receipt?reprint=true", ct));
+
     public async Task<InvoicePdfResponse> GetReprintPdfAsync(Guid id, CancellationToken ct = default) =>
         RequireData(await GetAsync<ApiResponse<InvoicePdfResponse>>($"{Route}/{id}/pdf?reprint=true", ct));
 
-    public async Task<byte[]> DownloadReprintPdfAsync(Guid id, CancellationToken ct = default)
+    public Task<byte[]> DownloadReprintPdfAsync(Guid id, CancellationToken ct = default) =>
+        DownloadReceiptPdfAsync(id, null, true, ct);
+
+    public async Task<byte[]> DownloadReceiptPdfAsync(Guid id, int? paperWidth, bool reprint, CancellationToken ct = default)
     {
         AttachToken();
         // Download through the authenticated API client, never launch an unauthenticated PdfUrl.
-        using var response = await _http.GetAsync($"{Route}/{id}/pdf?reprint=true&download=true", ct);
+        using var response = await _http.GetAsync($"{Route}/{id}/pdf?reprint={reprint.ToString().ToLowerInvariant()}&download=true" + (paperWidth.HasValue ? $"&paperWidth={paperWidth}" : ""), ct);
         await HandleFailureResponseAsync(response, ct);
         if (response.Content.Headers.ContentType?.MediaType != "application/pdf")
             throw new InvalidOperationException("API không trả về file PDF hợp lệ.");

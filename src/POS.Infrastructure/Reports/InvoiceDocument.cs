@@ -19,15 +19,14 @@ internal static class InvoiceDocument
             page.ContinuousSize(widthPoints);
             page.MarginHorizontal(isK58 ? 6 : 10);
             page.MarginVertical(8);
-            page.DefaultTextStyle(x => x.FontFamily(fontFamily).FontSize(isK58 ? 7.5f : 8.5f).LineHeight(1.3f).BreakAnywhere());
+            page.DefaultTextStyle(x => x.FontFamily(fontFamily).FontSize(isK58 ? 7.5f : 8.5f).LineHeight(1.3f));
 
             page.Content().Column(column =>
             {
                 // Dotted line helper
                 void DottedDivider()
                 {
-                    column.Item().PaddingVertical(3).AlignCenter().Text("- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -")
-                        .FontSize(7).FontColor("#CBD5E1");
+                    column.Item().PaddingVertical(5).LineHorizontal(0.5f).LineColor("#CBD5E1");
                 }
 
                 // 1. Tên cửa hàng & Thông tin
@@ -56,14 +55,10 @@ internal static class InvoiceDocument
                         .Text("BẢN SAO / REPRINT").Bold().FontSize(7.5f);
                 }
 
-                // Meta: Ngày giờ & Số HĐ
-                column.Item().PaddingTop(2).Row(row =>
-                {
-                    row.RelativeItem().Text("Ngày: " + ReceiptFormatting.Timestamp(invoice.IssuedAt))
-                        .FontSize(isK58 ? 6.5f : 7f).FontColor("#475569");
-                    row.AutoItem().Text("Số: " + ReceiptFormatting.Text(invoice.InvoiceNo))
-                        .Bold().FontSize(isK58 ? 6.5f : 7.5f);
-                });
+                column.Item().PaddingTop(2).Text("Ngày: " + ReceiptFormatting.Timestamp(invoice.IssuedAt))
+                    .FontSize(isK58 ? 6.5f : 7f).FontColor("#475569");
+                column.Item().Text("Số: " + ReceiptFormatting.Text(invoice.InvoiceNo))
+                    .Bold().FontSize(isK58 ? 6.5f : 7.5f);
 
                 // Keep cashier and buyer on separate lines so neither is clipped on narrow receipts.
                 column.Item().Text("Thu ngân: " + ReceiptFormatting.Text(receipt.CashierName))
@@ -93,11 +88,11 @@ internal static class InvoiceDocument
                 {
                     table.ColumnsDefinition(columns =>
                     {
-                        columns.ConstantColumn(isK58 ? 12 : 14); // #
+                        columns.ConstantColumn(isK58 ? 10 : 12); // #
                         columns.RelativeColumn(1f);              // Tên sản phẩm
-                        columns.ConstantColumn(isK58 ? 20 : 24); // SL
-                        columns.ConstantColumn(isK58 ? 42 : 50); // Đơn giá
-                        columns.ConstantColumn(isK58 ? 48 : 56); // Thành tiền
+                        columns.ConstantColumn(isK58 ? 15 : 21); // SL
+                        columns.ConstantColumn(isK58 ? 36 : 42); // Đơn giá
+                        columns.ConstantColumn(isK58 ? 40 : 48); // Thành tiền
                     });
 
                     table.Header(header =>
@@ -105,7 +100,7 @@ internal static class InvoiceDocument
                         header.Cell().PaddingBottom(2).Text("#").Bold().FontSize(isK58 ? 6.5f : 7.5f);
                         header.Cell().PaddingBottom(2).Text("Tên sản phẩm").Bold().FontSize(isK58 ? 6.5f : 7.5f);
                         header.Cell().PaddingBottom(2).AlignRight().Text("SL").Bold().FontSize(isK58 ? 6.5f : 7.5f);
-                        header.Cell().PaddingBottom(2).AlignRight().Text("Đơn giá").Bold().FontSize(isK58 ? 6.5f : 7.5f);
+                        header.Cell().PaddingBottom(2).PaddingRight(3).AlignRight().Text("Đơn giá").Bold().FontSize(isK58 ? 6.5f : 7.5f);
                         header.Cell().PaddingBottom(2).AlignRight().Text("Thành tiền").Bold().FontSize(isK58 ? 6.5f : 7.5f);
                     });
 
@@ -113,9 +108,9 @@ internal static class InvoiceDocument
                     foreach (var item in receipt.Items)
                     {
                         table.Cell().PaddingVertical(1).Text(idx.ToString()).FontSize(isK58 ? 6.5f : 7.5f).FontColor("#475569");
-                        table.Cell().PaddingVertical(1).Text(ReceiptFormatting.Text(item.ProductName)).FontSize(isK58 ? 6.5f : 7.5f);
+                        table.Cell().PaddingVertical(1).PaddingRight(3).Text(ReceiptFormatting.Text(item.ProductName)).FontSize(isK58 ? 6.5f : 7.5f);
                         table.Cell().PaddingVertical(1).AlignRight().Text(ReceiptFormatting.Quantity(item.Qty)).FontSize(isK58 ? 6.5f : 7.5f).FontColor("#475569");
-                        table.Cell().PaddingVertical(1).AlignRight().Text(ReceiptFormatting.Money(item.UnitPrice)).FontSize(isK58 ? 6.5f : 7.5f).FontColor("#475569");
+                        table.Cell().PaddingVertical(1).PaddingRight(3).AlignRight().Text(ReceiptFormatting.Money(item.UnitPrice)).FontSize(isK58 ? 6.5f : 7.5f).FontColor("#475569");
                         table.Cell().PaddingVertical(1).AlignRight().Text(ReceiptFormatting.Money(item.LineTotal)).Bold().FontSize(isK58 ? 6.5f : 7.5f);
                         idx++;
                     }
@@ -180,12 +175,12 @@ internal static class InvoiceDocument
                         c.Item().AlignCenter().Text("Quét mã tra cứu").FontSize(6).FontColor("#64748B");
                     });
 
-                    // Cột phải: WiFi Miễn Phí
-                    row.RelativeItem().Column(c =>
+                    // Only print WiFi details configured for this invoice's store.
+                    if (!string.IsNullOrWhiteSpace(invoice.WifiSsid)) row.RelativeItem().Column(c =>
                     {
                         c.Item().AlignCenter().Text("WiFi Miễn Phí").Bold().FontSize(isK58 ? 6.5f : 7.5f);
-                        c.Item().PaddingTop(2).AlignCenter().Text("Tên: OraPOS_Store_WiFi").FontSize(isK58 ? 6f : 7f).FontColor("#475569");
-                        c.Item().AlignCenter().Text("Pass: matkhaucuahang").FontSize(isK58 ? 6f : 7f).FontColor("#475569");
+                        c.Item().PaddingTop(2).AlignCenter().Text("Tên: " + ReceiptFormatting.Text(invoice.WifiSsid)).FontSize(isK58 ? 6f : 7f).FontColor("#475569");
+                        c.Item().AlignCenter().Text("Pass: " + ReceiptFormatting.Text(invoice.WifiPassword ?? "")).FontSize(isK58 ? 6f : 7f).FontColor("#475569");
                     });
                 });
 

@@ -53,6 +53,13 @@ public sealed partial class SettingsViewModel
         {
             if (Guid.TryParse(CurrentStoreId, out var storeGuid))
             {
+                ApplyPrinterModel("K80");
+                AutoPrintReceipt = true;
+                PrintCopies = 1;
+                WifiSsid = "";
+                WifiPassword = "";
+                ReceiptHeader = "";
+                ReceiptFooter = "";
                 // 1. Tải thông tin Store từ Backend Store API
                 var storeRes = await _storeApi.GetByIdAsync(storeGuid);
                 if (storeRes?.Success == true && storeRes.Data is { } s)
@@ -63,8 +70,8 @@ public sealed partial class SettingsViewModel
                     if (!string.IsNullOrWhiteSpace(s.TaxCode)) TaxCode = s.TaxCode;
                     if (!string.IsNullOrWhiteSpace(s.Timezone)) Timezone = s.Timezone;
                     if (!string.IsNullOrWhiteSpace(s.CurrencyCode)) CurrencyCode = s.CurrencyCode;
-                    if (!string.IsNullOrWhiteSpace(s.ReceiptHeader)) ReceiptHeader = s.ReceiptHeader;
-                    if (!string.IsNullOrWhiteSpace(s.ReceiptFooter)) ReceiptFooter = s.ReceiptFooter;
+                    ReceiptHeader = s.ReceiptHeader ?? "";
+                    ReceiptFooter = s.ReceiptFooter ?? "";
                 }
 
                 // 2. Tải cấu hình thiết bị từ SystemConfig
@@ -77,20 +84,17 @@ public sealed partial class SettingsViewModel
                     if (dict.TryGetValue("printer_model", out var model) && !string.IsNullOrWhiteSpace(model))
                         ApplyPrinterModel(model);
 
-                    if (dict.TryGetValue("printer_port", out var port) && !string.IsNullOrWhiteSpace(port))
-                        SelectedPort = port;
+                    SelectedPort = dict.GetValueOrDefault("printer_name") ?? dict.GetValueOrDefault("printer_port") ?? "";
+                    LoadPrinterNames();
 
                     if (dict.TryGetValue("auto_print", out var autoStr) && bool.TryParse(autoStr, out var autoP))
                         AutoPrintReceipt = autoP;
 
                     if (dict.TryGetValue("print_copies", out var copiesStr) && int.TryParse(copiesStr, out var copies))
-                        PrintCopies = copies;
+                        PrintCopies = Math.Clamp(copies, 1, 3);
 
-                    if (dict.TryGetValue("wifi_ssid", out var ssid) && !string.IsNullOrWhiteSpace(ssid))
-                        WifiSsid = ssid;
-
-                    if (dict.TryGetValue("wifi_password", out var pwd) && !string.IsNullOrWhiteSpace(pwd))
-                        WifiPassword = pwd;
+                    WifiSsid = dict.GetValueOrDefault("wifi_ssid") ?? "";
+                    WifiPassword = dict.GetValueOrDefault("wifi_password") ?? "";
                 }
             }
         }
@@ -175,7 +179,8 @@ public sealed partial class SettingsViewModel
                         ["business_email"] = BusinessEmail?.Trim() ?? string.Empty,
                         ["business_category"] = "Retail",
                         ["printer_model"] = PrinterModel ?? "K80",
-                        ["printer_port"] = SelectedPort ?? "USB (COM3)",
+                        ["printer_name"] = SelectedPort,
+                        ["printer_port"] = SelectedPort,
                         ["auto_print"] = AutoPrintReceipt.ToString().ToLowerInvariant(),
                         ["print_copies"] = PrintCopies.ToString(),
                         ["wifi_ssid"] = WifiSsid?.Trim() ?? string.Empty,

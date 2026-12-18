@@ -43,6 +43,7 @@ public sealed partial class OrdersViewModel : ManagementTabViewModelBase
     [ObservableProperty] private InvoiceViewItem? _selectedInvoice;
     [ObservableProperty] private InvoiceViewItem? _selectedDetail;
     [ObservableProperty] private InvoiceViewItem? _outputInvoice;
+    [ObservableProperty] private ReceiptDataResponse? _outputReceipt;
     [ObservableProperty] private bool _isDetailLoading;
     [ObservableProperty] private bool _isReprintOpen;
     [ObservableProperty] private bool _isOutputBusy;
@@ -71,7 +72,7 @@ public sealed partial class OrdersViewModel : ManagementTabViewModelBase
         ? (IsPreview ? "Mô phỏng xuất PDF" : "Lưu PDF bản sao") : (IsPreview ? "Mô phỏng lệnh in" : "In bản sao");
     public string OutputHint => IsPreview
         ? "Đây là bản xem thử frontend. Chưa gửi lệnh đến máy in và chưa tạo file PDF."
-        : IsPdfPreview ? "Chọn Lưu PDF bản sao để lưu file PDF A4 có dấu BẢN SAO / REPRINT."
+        : IsPdfPreview ? "Chọn Lưu PDF bản sao để lưu file PDF theo khổ giấy đã chọn có dấu BẢN SAO / REPRINT."
         : "Chọn In bản sao để gửi lệnh tới máy in đã chọn. Mọi bản in đều có dấu BẢN SAO / REPRINT.";
     public double ReceiptWidth => PaperWidth == 58 ? 240 : 300;
 
@@ -101,7 +102,11 @@ public sealed partial class OrdersViewModel : ManagementTabViewModelBase
         CloseReprintCommand.NotifyCanExecuteChanged();
     }
     partial void OnIsReprintOpenChanged(bool value) => ConfirmOutputCommand.NotifyCanExecuteChanged();
-    partial void OnPaperWidthChanged(int value) => OnPropertyChanged(nameof(ReceiptWidth));
+    partial void OnPaperWidthChanged(int value)
+    {
+        OnPropertyChanged(nameof(ReceiptWidth));
+        if (OutputReceipt is { } receipt) OutputReceipt = receipt with { PaperWidth = value };
+    }
     partial void OnIsPdfPreviewChanged(bool value)
     { OnPropertyChanged(nameof(DialogTitle)); OnPropertyChanged(nameof(DialogActionText)); OnPropertyChanged(nameof(OutputHint)); }
 
@@ -253,11 +258,44 @@ public sealed partial class OrdersViewModel : ManagementTabViewModelBase
             catch (Exception ex) { OutputError = "Không đọc được danh sách máy in: " + ex.Message; }
         }
         if (PrinterOptions.Count == 0) PrinterOptions.Add(IsPreview ? "Máy in tại quầy (minh họa)" : InvoiceOutputService.ChoosePrinter);
-        SelectedPrinter = PrinterOptions[0]; IsReprintOpen = true;
+        if (!PrinterOptions.Contains(InvoiceOutputService.SavePdfOption)) PrinterOptions.Add(InvoiceOutputService.SavePdfOption);
+        SelectedPrinter = PrinterOptions.FirstOrDefault(InvoiceOutputService.IsPhysicalPrinter) ?? InvoiceOutputService.SavePdfOption;
+        IsReprintOpen = true;
+        OutputReceipt = null;
+        if (IsPreview) OutputReceipt = CreatePreviewReceipt(OutputInvoice!);
+        else _ = LoadOutputReceiptAsync(OutputInvoice!);
     }
+
+    private ReceiptDataResponse CreatePreviewReceipt(InvoiceViewItem invoice) => new(
+        invoice.StoreName, invoice.StoreAddress, null, invoice.OrderNo, invoice.CashierName,
+        new DateTimeOffset(invoice.IssuedAt),
+        invoice.Items.Select(i => new OrderItemResponse(Guid.Empty, Guid.Empty, i.SkuCode, i.ProductName,
+            i.Quantity, i.UnitPrice, 0, 0, i.Total)).ToArray(),
+        invoice.Subtotal, invoice.Discount, invoice.Tax, invoice.GrandTotal, invoice.GrandTotal, 0, null, null)
+        { InvoiceId = invoice.Id, InvoiceNo = invoice.InvoiceNo, IsReprint = true, PaperWidth = PaperWidth,
+          BuyerName = invoice.BuyerName };
+
+    private async Task LoadOutputReceiptAsync(InvoiceViewItem invoice)
+    {
+        var context = _contextVersion;
+        IsOutputBusy = true;
+        try
+        {
+            var receipt = await _api!.GetConfiguredReprintReceiptAsync(invoice.Id);
+            RequireCopy(receipt, invoice.Id);
+            if (!_disposed && context == _contextVersion && IsReprintOpen && OutputInvoice?.Id == invoice.Id)
+            {
+                PaperWidth = receipt.PaperWidth == 58 ? 58 : 80;
+                OutputReceipt = receipt;
+            }
+        }
+        catch (Exception ex) { if (!_disposed && context == _contextVersion) OutputError = ex.Message; }
+        finally { if (!_disposed) IsOutputBusy = false; }
+    }
+
     private bool CanClose() => !IsOutputBusy;
     [RelayCommand(CanExecute = nameof(CanClose))] private void CloseReprint()
-    { IsReprintOpen = false; OutputInvoice = null; }
+    { IsReprintOpen = false; OutputInvoice = null; OutputReceipt = null; }
     private bool CanSubmit() => !_disposed && IsReprintOpen && OutputInvoice != null && !IsOutputBusy && CanRead;
     [RelayCommand(CanExecute = nameof(CanSubmit))]
     private async Task ConfirmOutputAsync()
@@ -280,20 +318,35 @@ public sealed partial class OrdersViewModel : ManagementTabViewModelBase
             {
                 var metadata = await _api!.GetReprintPdfAsync(invoice.Id, ct);
                 if (metadata.InvoiceId != invoice.Id) throw new InvalidOperationException("PDF không đúng hóa đơn.");
-                var bytes = await _api.DownloadReprintPdfAsync(invoice.Id, ct);
+                var bytes = await _api.DownloadReceiptPdfAsync(invoice.Id, PaperWidth, true, ct);
                 if (ct.IsCancellationRequested || context != _contextVersion || _disposed) return;
                 completed = _output!.SavePdf(bytes, metadata.InvoiceNo);
                 if (completed) ShowSuccess("Đã lưu PDF bản sao có dấu BẢN SAO / REPRINT.");
             }
             else
             {
-                var receipt = await _api!.GetReprintReceiptAsync(invoice.Id, PaperWidth, ct);
+                var receipt = OutputReceipt ?? await _api!.GetReprintReceiptAsync(invoice.Id, PaperWidth, ct);
+                receipt = receipt with { PaperWidth = PaperWidth };
                 if (ct.IsCancellationRequested || context != _contextVersion || _disposed) return;
                 RequireCopy(receipt, invoice.Id);
-                completed = _output!.PrintReceipt(receipt, SelectedPrinter, Copies);
-                if (completed) ShowSuccess("Đã gửi lệnh in bản sao tới máy in.");
+                var savePdf = !InvoiceOutputService.IsPhysicalPrinter(SelectedPrinter) && SelectedPrinter != InvoiceOutputService.ChoosePrinter;
+                completed = false;
+                if (!savePdf)
+                {
+                    try { completed = _output!.PrintReceipt(receipt, SelectedPrinter, Copies); }
+                    catch (Exception) { savePdf = true; }
+                }
+                if (savePdf)
+                {
+                    var bytes = await _api!.DownloadReceiptPdfAsync(invoice.Id, PaperWidth, true, ct);
+                    if (ct.IsCancellationRequested || context != _contextVersion || _disposed) return;
+                    var path = _output!.SaveReceiptPdf(bytes, invoice.InvoiceNo, true);
+                    completed = true;
+                    ShowSuccess("Đã lưu PDF bản sao: " + path);
+                }
+                else if (completed) ShowSuccess("Đã gửi lệnh in bản sao tới máy in.");
             }
-            if (completed) { IsReprintOpen = false; OutputInvoice = null; }
+            if (completed) { IsReprintOpen = false; OutputInvoice = null; OutputReceipt = null; }
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested) { }
         catch (Exception ex) { if (context == _contextVersion && !_disposed) OutputError = ex.Message; }

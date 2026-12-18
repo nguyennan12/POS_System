@@ -23,7 +23,8 @@ public static class InvoiceMapping
             BuyerName = dto.BuyerName, BuyerTaxCode = dto.BuyerTaxCode, BuyerAddress = dto.BuyerAddress,
             Payments = dto.Payments.Select(x => new OrderPaymentResponse(x.Id, x.Method,
                 x.Amount, x.ChangeAmount, x.TransactionRef, x.Status, x.PaidAt)).ToArray(),
-            IsReprint = dto.IsReprint, PaperWidth = dto.PaperWidth
+            IsReprint = dto.IsReprint, PaperWidth = dto.PaperWidth,
+            WifiSsid = dto.WifiSsid, WifiPassword = dto.WifiPassword
         };
     }
 }

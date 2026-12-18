@@ -15,6 +15,7 @@ namespace POS.WinUI.ViewModels.Cashier;
 
 public partial class PosCashierMainViewModel : ObservableObject
 {
+    private readonly IPaidSaleReceiptService? _receiptService;
     private readonly SessionService _sessionService;
     private readonly NetworkStatusService _networkStatusService;
     private readonly INavigationService _navigationService;
@@ -134,8 +135,10 @@ public partial class PosCashierMainViewModel : ObservableObject
         VoucherApiClient voucherApiClient,
         OrderApiClient orderApiClient,
         ProductApiClient productApiClient,
-        CashierScannerApiClient cashierScannerApiClient)
+        CashierScannerApiClient cashierScannerApiClient,
+        IPaidSaleReceiptService? receiptService = null)
     {
+        _receiptService = receiptService;
         _sessionService = sessionService;
         _localDeviceSettingsService = localDeviceSettingsService;
         _networkStatusService = networkStatusService;

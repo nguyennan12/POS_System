@@ -3,6 +3,7 @@ using System.Globalization;
 using System.Text.RegularExpressions;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using POS.WinUI.Core.Models;
 
 namespace POS.WinUI.ViewModels.Cashier;
 
@@ -59,7 +60,7 @@ public partial class PosCashierMainViewModel
     private void SelectPaymentMethod(string method)
     {
         if (string.IsNullOrWhiteSpace(method)) return;
-        if (_sePayOrderId.HasValue) { ShowWarning("Đơn đã gửi ngân hàng. Hãy kiểm tra trạng thái trước khi đổi phương thức."); return; }
+        if (!CanEditSePaySelection) { ShowWarning("Đơn đã thu tiền. Tiếp tục thanh toán phần còn thiếu theo phân bổ đã xác nhận."); return; }
 
         if (IsSplitPayment)
         {
@@ -246,41 +247,38 @@ public partial class PosCashierMainViewModel
     }
 
     // ── Cash Calculations ──
+    public bool HasInvalidCashInput => !MoneyInput.TryParse(TenderedCashInput, out _);
+    public decimal CashShortage => Math.Max(0, (IsSplitPayment
+        ? SplitPayments.FirstOrDefault(p => p.IsCash)?.Amount ?? 0
+        : _sePayOrderId.HasValue ? Math.Max(0, SePayOrderTotal - SePayAlreadyPaid) : GrandTotal) - TenderedCash);
+    public bool IsCashShort => CashShortage > 0;
+    public string CashBalanceLabel => IsCashShort ? "Khách còn thiếu" : "Tiền thối lại cho khách";
+    public decimal CashBalanceAmount => IsCashShort ? CashShortage : ChangeAmount;
+
+    private void NotifyCashBalance()
+    {
+        OnPropertyChanged(nameof(CashShortage));
+        OnPropertyChanged(nameof(IsCashShort));
+        OnPropertyChanged(nameof(CashBalanceLabel));
+        OnPropertyChanged(nameof(CashBalanceAmount));
+    }
+
+    partial void OnTenderedCashChanged(decimal value) => NotifyCashBalance();
+    partial void OnChangeAmountChanged(decimal value) => NotifyCashBalance();
+    partial void OnGrandTotalChanged(decimal value) => NotifyCashBalance();
+
     partial void OnTenderedCashInputChanged(string value)
     {
-        if (string.IsNullOrWhiteSpace(value))
+        TenderedCash = MoneyInput.TryParse(value, out var parsed) ? parsed : 0;
+        OnPropertyChanged(nameof(HasInvalidCashInput));
+        var due = _sePayOrderId.HasValue ? Math.Max(0, SePayOrderTotal - SePayAlreadyPaid) : GrandTotal;
+        if (IsSplitPayment && SplitPayments.FirstOrDefault(p => p.IsCash) is { } cashItem)
         {
-            TenderedCash = 0;
-            ChangeAmount = 0;
-            SyncPaymentToCfd();
-            return;
+            cashItem.TenderedCashInput = value;
+            due = cashItem.Amount;
         }
-
-        var cleanDigits = Regex.Replace(value, @"[^\d]", "");
-        if (decimal.TryParse(cleanDigits, out var parsed))
-        {
-            TenderedCash = parsed;
-
-            if (IsSplitPayment)
-            {
-                var cashItem = SplitPayments.FirstOrDefault(p => p.IsCash);
-                if (cashItem != null)
-                {
-                    cashItem.TenderedCash = parsed;
-                    ChangeAmount = Math.Max(0, parsed - cashItem.Amount);
-                }
-            }
-            else
-            {
-                ChangeAmount = Math.Max(0, TenderedCash - GrandTotal);
-            }
-        }
-        else
-        {
-            TenderedCash = 0;
-            ChangeAmount = 0;
-        }
-
+        ChangeAmount = Math.Max(0, TenderedCash - due);
+        NotifyCashBalance();
         SyncPaymentToCfd();
     }
 
