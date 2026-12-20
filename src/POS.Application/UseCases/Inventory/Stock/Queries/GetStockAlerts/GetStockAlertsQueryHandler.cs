@@ -8,28 +8,26 @@ namespace POS.Application.UseCases.Inventory.Stock.Queries.GetStockAlerts;
 
 public class GetStockAlertsQueryHandler(
     IStockEntryRepository stockEntryRepository,
+    IStoreAccessPolicy storeAccessPolicy,
     ICurrentUser currentUser) : IQueryHandler<GetStockAlertsQuery, PagedStockAlertList>
 {
     public async Task<Result<PagedStockAlertList>> Handle(
         GetStockAlertsQuery query,
         CancellationToken cancellationToken)
     {
+        if (currentUser.StoreId is null && !currentUser.IsChainOwner)
+            return InventoryErrors.StoreRequired;
+
         Guid? storeId;
-        if (currentUser.IsChainOwner)
+        if (query.StoreId.HasValue)
         {
-            storeId = query.StoreId.HasValue && query.StoreId.Value != Guid.Empty
-                ? query.StoreId.Value
-                : currentUser.StoreId;
+            var access = storeAccessPolicy.EnforceStoreAccess(query.StoreId);
+            if (access.IsFailure) return access.Error;
+            storeId = access.Value;
         }
         else
         {
-            if (currentUser.StoreId is null)
-                return InventoryErrors.StoreRequired;
-
-            if (query.StoreId.HasValue && query.StoreId.Value != Guid.Empty && query.StoreId.Value != currentUser.StoreId.Value)
-                return InventoryErrors.StoreAccessDenied;
-
-            storeId = currentUser.StoreId;
+            storeId = currentUser.IsChainOwner ? null : currentUser.StoreId;
         }
 
         // nearExpiryDays = 0 hợp lệ: lọc các lô hết hạn ngay hôm nay

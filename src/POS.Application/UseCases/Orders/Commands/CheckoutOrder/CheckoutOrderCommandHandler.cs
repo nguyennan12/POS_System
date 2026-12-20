@@ -22,7 +22,8 @@ public class CheckoutOrderCommandHandler(
     ICartCalculationService cartCalculationService,
     ICustomerRepository customerRepository,
     IPublisher publisher,
-    IUnitOfWork unitOfWork) : ICommandHandler<CheckoutOrderCommand, CheckoutDto>
+    IUnitOfWork unitOfWork,
+    IVoucherRepository? voucherRepository = null) : ICommandHandler<CheckoutOrderCommand, CheckoutDto>
 {
     /// <summary>
     /// Validates and processes checkout in a serializable transaction, recording point redemptions.
@@ -202,9 +203,33 @@ public class CheckoutOrderCommandHandler(
 
     private async Task<Result> PrepareAndRecalculateOrderAsync(Order order, CancellationToken ct)
     {
-        // Confirmed orders retain the total agreed before the first payment.
+        // Confirmed orders retain the total agreed before the first payment,
+        // but must still verify that any applied voucher remains valid/unexhausted.
         if (order.Status == OrderStatus.Confirmed)
+        {
+            if (order.AppliedVoucherId.HasValue && voucherRepository != null)
+            {
+                var voucher = await voucherRepository.GetByIdWithPromotionAsync(order.AppliedVoucherId.Value, ct);
+                var now = DateTime.UtcNow;
+                if (voucher is null || !voucher.IsActive || voucher.Promotion == null ||
+                    voucher.Promotion.Status != POS.Domain.Promotions.Enums.PromotionStatus.Active)
+                    return OrderErrors.VoucherInactive;
+
+                if ((voucher.ExpiresAt.HasValue && now > voucher.ExpiresAt.Value) || !voucher.Promotion.IsActiveAt(now))
+                    return OrderErrors.VoucherExpired;
+
+                if (voucher.UsedCount >= voucher.MaxUses)
+                    return OrderErrors.VoucherUsageLimitReached;
+
+                if (order.CustomerId.HasValue)
+                {
+                    var customerUsed = await voucherRepository.GetCustomerUsageCountAsync(voucher.Id, order.CustomerId.Value, ct);
+                    if (customerUsed >= voucher.PerCustomerLimit)
+                        return OrderErrors.VoucherCustomerLimitReached;
+                }
+            }
             return Result.Success();
+        }
 
         if (order.Status != OrderStatus.Draft)
         {

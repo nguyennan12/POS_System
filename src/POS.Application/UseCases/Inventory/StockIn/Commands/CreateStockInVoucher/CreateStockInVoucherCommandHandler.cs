@@ -5,6 +5,7 @@ using POS.Application.UseCases.Inventory;
 using POS.Domain.Common;
 using POS.Domain.Inventory.StockIn;
 using POS.Domain.Inventory.Stock;
+using POS.Domain.Products.Enums;
 
 namespace POS.Application.UseCases.Inventory.StockIn.Commands.CreateStockInVoucher;
 
@@ -39,10 +40,10 @@ public class CreateStockInVoucherCommandHandler(
 
         // 3. Kiểm tra nhà cung cấp
         var supplier = await supplierRepository.GetByIdAsync(command.SupplierId, cancellationToken);
-        if (supplier is null)
+        if (supplier is null || !supplier.IsActive)
             return StockInErrors.SupplierNotFound;
 
-        // 4. Kiểm tra SKU items
+        // 4. Kiểm tra SKU items (phải thuộc cùng Store và đang Active)
         if (!command.Items.Any())
             return StockInErrors.NoItems;
 
@@ -52,7 +53,10 @@ public class CreateStockInVoucherCommandHandler(
 
         foreach (var item in command.Items)
         {
-            if (!skuMap.ContainsKey(item.SkuId))
+            if (!skuMap.TryGetValue(item.SkuId, out var sku) || sku.StoreId != store.Id)
+                return StockInErrors.SkuNotFound(item.SkuId);
+
+            if (!sku.IsActive || sku.Product?.Status != ProductStatus.Active)
                 return StockInErrors.SkuNotFound(item.SkuId);
         }
 

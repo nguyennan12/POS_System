@@ -20,7 +20,8 @@ public record CreateOrderRequest(
 
 public record AddOrderItemRequest(
     Guid SkuId,
-    decimal Qty
+    decimal Qty,
+    Guid? UnitConversionId = null
 );
 
 public record ApplyVoucherRequest(

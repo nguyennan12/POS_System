@@ -26,19 +26,19 @@ internal sealed class CreateCategoryCommandHandler : ICommandHandler<CreateCateg
 
     public async Task<Result<CategoryDto>> Handle(CreateCategoryCommand request, CancellationToken cancellationToken)
     {
-        if (request.ParentId.HasValue)
-        {
-            var parent = await _categoryRepository.GetByIdAsync(request.ParentId.Value, cancellationToken);
-            if (parent is null)
-            {
-                return CategoryErrors.NotFound;
-            }
-        }
-
         var storeContext = _storeAccessPolicy.EnforceStoreAccess(request.StoreId);
         if (storeContext.IsFailure) return storeContext.Error;
 
         var storeId = storeContext.Value;
+
+        if (request.ParentId.HasValue)
+        {
+            var parent = await _categoryRepository.GetByIdAsync(request.ParentId.Value, cancellationToken);
+            if (parent is null || parent.StoreId != storeId)
+            {
+                return CategoryErrors.NotFound;
+            }
+        }
 
         var category = Category.Create(
             storeId,

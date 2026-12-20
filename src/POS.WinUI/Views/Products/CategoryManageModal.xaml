@@ -75,7 +75,7 @@
                     <!-- Danh mục cha (nếu có) -->
                     <StackPanel Margin="0,0,0,16">
                         <TextBlock Text="Danh mục cha (Tùy chọn - để tạo danh mục con)" FontSize="13" FontWeight="SemiBold" Foreground="{StaticResource TextSecondaryBrush}" Margin="0,0,0,6"/>
-                        <ComboBox ItemsSource="{Binding CategoryFilterOptions}" 
+                        <ComboBox ItemsSource="{Binding ParentCategoryOptions}" 
                                   SelectedItem="{Binding CategoryEditSelectedParent}"
                                   DisplayMemberPath="DisplayName"
                                   Height="40" FontSize="13"/>

@@ -15,9 +15,9 @@ public class PosProductItem
   public string? Specification { get; set; }
   public string DisplaySpecification => !string.IsNullOrWhiteSpace(Specification) ? Specification : Unit;
   public decimal Price { get; set; }
-  public int StockQuantity { get; set; }
+  public decimal StockQuantity { get; set; }
   public bool IsOutOfStock => StockQuantity <= 0;
-  public string StockBadgeText => IsOutOfStock ? "Hết hàng" : $"Tồn {StockQuantity}";
+  public string StockBadgeText => IsOutOfStock ? "Hết hàng" : $"Tồn {StockQuantity:0.##}";
   public string CategoryId { get; set; } = string.Empty;
   public string CategoryName { get; set; } = string.Empty;
   public string? ImageUrl { get; set; }

@@ -32,9 +32,28 @@
         <Border Grid.Row="1" Background="#FFFFFF" BorderBrush="#E2E8F0" BorderThickness="1" CornerRadius="14">
             <Grid>
                 <DataGrid ItemsSource="{Binding Vouchers}"
-                          Style="{StaticResource WorkspaceTable}"
-                          MinHeight="280" MaxHeight="520"
+                          AutoGenerateColumns="False"
+                          CanUserAddRows="False"
+                          CanUserDeleteRows="False"
+                          IsReadOnly="True"
+                          GridLinesVisibility="Horizontal"
+                          HorizontalGridLinesBrush="#F1F5F9"
+                          HeadersVisibility="Column"
+                          BorderThickness="0"
+                          Background="Transparent"
                           RowHeight="50">
+                        <DataGrid.ColumnHeaderStyle>
+                            <Style TargetType="DataGridColumnHeader">
+                                <Setter Property="Background" Value="#F8FAFC"/>
+                                <Setter Property="Foreground" Value="#475569"/>
+                                <Setter Property="FontWeight" Value="Bold"/>
+                                <Setter Property="FontSize" Value="12"/>
+                                <Setter Property="Height" Value="42"/>
+                                <Setter Property="Padding" Value="14,0"/>
+                                <Setter Property="BorderThickness" Value="0,0,0,1"/>
+                                <Setter Property="BorderBrush" Value="#E2E8F0"/>
+                            </Style>
+                        </DataGrid.ColumnHeaderStyle>
 
                         <DataGrid.Columns>
                             <!-- Mã Voucher -->
@@ -53,7 +72,7 @@
                             </DataGridTemplateColumn>
 
                             <!-- Thuộc chương trình -->
-                            <DataGridTemplateColumn Header="CHƯƠNG TRÌNH KHUYẾN MÃI" Width="*">
+                            <DataGridTemplateColumn Header="CHƯƠNG TRÌNH KHUYẾN MÃI" Width="*" MinWidth="200">
                                 <DataGridTemplateColumn.CellTemplate>
                                     <DataTemplate>
                                         <TextBlock Text="{Binding PromotionName, TargetNullValue='Chương trình liên kết'}" 
@@ -92,7 +111,7 @@
                                     <DataTemplate>
                                         <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="14,0">
                                             <ui:SymbolIcon Symbol="CalendarLtr24" FontSize="14" Foreground="#94A3B8" Margin="0,0,6,0" VerticalAlignment="Center"/>
-                                            <TextBlock Text="{Binding ExpiresAt, StringFormat='{}{0:dd/MM/yyyy HH:mm}', TargetNullValue='Vô thời hạn'}" 
+                                            <TextBlock Text="{Binding ExpiresAt, Converter={StaticResource UtcToLocal}, StringFormat='{}{0:dd/MM/yyyy HH:mm}', TargetNullValue='Vô thời hạn'}" 
                                                        FontSize="12" Foreground="#334155" VerticalAlignment="Center"/>
                                         </StackPanel>
                                     </DataTemplate>
@@ -136,7 +155,7 @@
                                 </DataGridTemplateColumn.CellTemplate>
                             </DataGridTemplateColumn>
                         </DataGrid.Columns>
-                    </DataGrid>
+                </DataGrid>
 
                 <!-- Loading State -->
                 <ui:ProgressRing Width="36" Height="36" IsIndeterminate="True" 

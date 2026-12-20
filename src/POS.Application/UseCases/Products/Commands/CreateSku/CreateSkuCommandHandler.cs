@@ -12,34 +12,31 @@ public class CreateSkuCommandHandler : ICommandHandler<CreateSkuCommand, Guid>
     private readonly ISkuRepository _skuRepository;
     private readonly IProductRepository _productRepository;
     private readonly IUnitOfWork _unitOfWork;
-    private readonly ICurrentUser _currentUser;
+    private readonly IStoreAccessPolicy _storeAccessPolicy;
 
     public CreateSkuCommandHandler(
         ISkuRepository skuRepository,
         IProductRepository productRepository,
         IUnitOfWork unitOfWork,
-        ICurrentUser currentUser)
+        IStoreAccessPolicy storeAccessPolicy)
     {
         _skuRepository = skuRepository;
         _productRepository = productRepository;
         _unitOfWork = unitOfWork;
-        _currentUser = currentUser;
+        _storeAccessPolicy = storeAccessPolicy;
     }
 
     public async Task<Result<Guid>> Handle(CreateSkuCommand request, CancellationToken cancellationToken)
     {
-        if (_currentUser.StoreId is null)
-        {
-            return Result<Guid>.Failure(ProductErrors.StoreRequired);
-        }
-
-        var storeId = _currentUser.StoreId.Value;
-
-        var product = await _productRepository.GetByIdWithSkusAsync(request.ProductId, storeId, cancellationToken);
+        var product = await _productRepository.GetByIdWithSkusByIdAsync(request.ProductId, cancellationToken);
         if (product == null)
         {
             return Result<Guid>.Failure(ProductErrors.ProductNotFound(request.ProductId));
         }
+
+        var storeContext = _storeAccessPolicy.EnforceStoreAccess(product.StoreId);
+        if (storeContext.IsFailure) return storeContext.Error;
+        var storeId = storeContext.Value;
 
         var allowedTaxRates = new[] { 0m, 5m, 8m, 10m };
 

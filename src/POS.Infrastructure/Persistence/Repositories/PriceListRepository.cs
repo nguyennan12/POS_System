@@ -53,4 +53,27 @@ internal sealed class PriceListRepository : IPriceListRepository
     {
         await _context.PriceLists.AddAsync(priceList, cancellationToken);
     }
+
+    public async Task<PriceList?> GetActivePriceAsync(
+        Guid skuId,
+        Guid storeId,
+        string? customerGroup,
+        DateTime atUtc,
+        CancellationToken cancellationToken = default)
+    {
+        var candidates = await _context.PriceLists
+            .AsNoTracking()
+            .Where(p =>
+                p.SkuId == skuId &&
+                p.StoreId == storeId &&
+                p.ValidFrom <= atUtc &&
+                (p.ValidTo == null || p.ValidTo >= atUtc) &&
+                (p.CustomerGroup == null || (customerGroup != null && p.CustomerGroup == customerGroup)))
+            .ToListAsync(cancellationToken);
+
+        return candidates
+            .OrderByDescending(p => !string.IsNullOrEmpty(customerGroup) && p.CustomerGroup == customerGroup ? 1 : 0)
+            .ThenByDescending(p => p.ValidFrom)
+            .FirstOrDefault();
+    }
 }

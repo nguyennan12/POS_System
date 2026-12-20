@@ -491,12 +491,14 @@ public sealed partial class ProductsViewModel : ManagementTabViewModelBase
         var newStatus = product.IsActive ? "Inactive" : "Active";
         try
         {
+            var detailRes = await _productApi.GetProductByIdAsync(product.Id);
             var updateReq = new UpdateProductRequest(
-                Name: product.Name,
-                CategoryId: product.CategoryId,
-                BaseUnit: product.BaseUnit,
-                Brand: product.Brand,
-                ImageUrl: product.ImageUrl,
+                Name: detailRes?.Data?.Name ?? product.Name,
+                CategoryId: detailRes?.Data?.CategoryId ?? product.CategoryId,
+                BaseUnit: detailRes?.Data?.BaseUnit ?? product.BaseUnit,
+                Description: detailRes?.Data?.Description,
+                Brand: detailRes?.Data?.Brand ?? product.Brand,
+                ImageUrl: detailRes?.Data?.ImageUrl ?? product.ImageUrl,
                 Status: newStatus
             );
 
@@ -504,6 +506,9 @@ public sealed partial class ProductsViewModel : ManagementTabViewModelBase
             if (res != null && res.Success)
             {
                 product.Status = newStatus;
+                _queryCache.InvalidateByPrefix("products");
+                _queryCache.InvalidateByPrefix("kpi");
+                _queryCache.InvalidateByPrefix("pos-catalog");
                 ShowStatus($"Đã chuyển sản phẩm '{product.Name}' sang trạng thái {(product.IsActive ? "Đang bán" : "Ngưng bán")}.");
             }
             else

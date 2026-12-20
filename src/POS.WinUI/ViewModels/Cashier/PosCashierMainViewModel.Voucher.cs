@@ -12,6 +12,16 @@ public partial class PosCashierMainViewModel
     [ObservableProperty]
     private string _voucherCode = string.Empty;
 
+    partial void OnVoucherCodeChanged(string value)
+    {
+        if (VoucherDiscount > 0 || !string.IsNullOrEmpty(VoucherMessage))
+        {
+            VoucherDiscount = 0;
+            VoucherMessage = string.Empty;
+            RecalculateTotals();
+        }
+    }
+
     [ObservableProperty]
     private decimal _voucherDiscount = 0;
 

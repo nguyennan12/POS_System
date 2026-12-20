@@ -45,8 +45,8 @@ public class Product : BaseEntity
     public string BaseUnit { get; private set; } = default!;
     public string? ImageUrl { get; private set; }
     public ProductStatus Status { get; private set; } = ProductStatus.Active;
-    public DateTime CreatedAt { get; private set; } = DateTime.UtcNow;
-    public DateTime UpdatedAt { get; private set; } = DateTime.UtcNow;
+    public DateTime CreatedAt { get; protected set; } = DateTime.UtcNow;
+    public DateTime UpdatedAt { get; protected set; } = DateTime.UtcNow;
 
     /// <summary>Danh sách SKU thuộc sản phẩm (eager-load khi cần detail).</summary>
     public IReadOnlyList<Sku>? Skus { get; private set; }

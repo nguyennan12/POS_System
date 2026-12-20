@@ -8,7 +8,8 @@ public record GetStockTransactionsQuery(
     Guid? SkuId,
     string? Type,
     int PageNumber,
-    int PageSize
+    int PageSize,
+    Guid? StoreId = null
 ) : IQuery<PagedStockTransactionList>, IRequirePermission
 {
     public string RequiredPermission => "inventory:read";

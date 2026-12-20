@@ -22,6 +22,17 @@ public class PromotionUseCasesTests
     private readonly IEmployeeRepository employeeRepository = Substitute.For<IEmployeeRepository>();
     private readonly IUnitOfWork unitOfWork = Substitute.For<IUnitOfWork>();
     private readonly ICurrentUser currentUser = Substitute.For<ICurrentUser>();
+    private readonly IStoreAccessPolicy storeAccessPolicy = Substitute.For<IStoreAccessPolicy>();
+
+    public PromotionUseCasesTests()
+    {
+        storeAccessPolicy.EnforceStoreAccess(Arg.Any<Guid?>())
+            .Returns(ci =>
+            {
+                var req = ci.Arg<Guid?>();
+                return POS.Domain.Common.Result<Guid>.Success(req ?? Guid.NewGuid());
+            });
+    }
 
     [Fact]
     public async Task CreatePromotion_Valid_ShouldCreateAndSave()
@@ -31,14 +42,15 @@ public class PromotionUseCasesTests
         currentUser.IsChainOwner.Returns(true);
         currentUser.EmployeeId.Returns(employeeId);
 
-        var employee = new POS.Domain.Employees.Employee("Test Employee", "emp", "hash", "pin", Guid.NewGuid(), isChainOwner: true, storeId: Guid.NewGuid(), isActive: true, id: employeeId);
+        var storeId = Guid.NewGuid();
+        var employee = new POS.Domain.Employees.Employee("Test Employee", "emp", "hash", "pin", Guid.NewGuid(), isChainOwner: true, storeId: storeId, isActive: true, id: employeeId);
         employeeRepository.GetByIdAsync(employeeId, Arg.Any<CancellationToken>()).Returns(employee);
 
         var catId = Guid.NewGuid();
-        var category = POS.Domain.Products.Category.Create(Guid.NewGuid(), "Cat");
+        var category = POS.Domain.Products.Category.Create(storeId, "Cat");
         categoryRepository.GetByIdAsync(catId, Arg.Any<CancellationToken>()).Returns(category);
 
-        var handler = new CreatePromotionCommandHandler(promotionRepository, categoryRepository, skuRepository, employeeRepository, unitOfWork, currentUser);
+        var handler = new CreatePromotionCommandHandler(promotionRepository, categoryRepository, skuRepository, employeeRepository, unitOfWork, currentUser, storeAccessPolicy);
         var command = new CreatePromotionCommand(
             StoreId: null,
             Name: "Giảm giá khai trương",
@@ -75,7 +87,7 @@ public class PromotionUseCasesTests
         promotionRepository.GetByIdWithTargetsAsync(promotion.Id, Arg.Any<CancellationToken>())
             .Returns(promotion);
 
-        var handler = new GetPromotionByIdQueryHandler(promotionRepository);
+        var handler = new GetPromotionByIdQueryHandler(promotionRepository, storeAccessPolicy);
         var query = new GetPromotionByIdQuery(promotion.Id);
 
         // Act
@@ -96,7 +108,7 @@ public class PromotionUseCasesTests
         promotionRepository.GetByIdWithTargetsAsync(promoId, Arg.Any<CancellationToken>())
             .Returns((Promotion?)null);
 
-        var handler = new GetPromotionByIdQueryHandler(promotionRepository);
+        var handler = new GetPromotionByIdQueryHandler(promotionRepository, storeAccessPolicy);
         var query = new GetPromotionByIdQuery(promoId);
 
         // Act
@@ -120,7 +132,7 @@ public class PromotionUseCasesTests
         promotionRepository.GetByIdWithTargetsAsync(promotion.Id, Arg.Any<CancellationToken>())
             .Returns(promotion);
 
-        var handler = new UpdatePromotionCommandHandler(promotionRepository, unitOfWork);
+        var handler = new UpdatePromotionCommandHandler(promotionRepository, categoryRepository, skuRepository, storeAccessPolicy, unitOfWork);
         var command = new UpdatePromotionCommand(
             Id: promotion.Id,
             Name: "New Name",
@@ -152,7 +164,7 @@ public class PromotionUseCasesTests
         promotionRepository.GetByIdAsync(promotion.Id, Arg.Any<CancellationToken>())
             .Returns(promotion);
 
-        var handler = new DeletePromotionCommandHandler(promotionRepository, unitOfWork);
+        var handler = new DeletePromotionCommandHandler(promotionRepository, storeAccessPolicy, unitOfWork);
 
         // Act
         var result = await handler.Handle(new DeletePromotionCommand(promotion.Id), CancellationToken.None);
@@ -175,7 +187,8 @@ public class PromotionUseCasesTests
             Arg.Any<Guid?>(), Arg.Any<PromotionStatus?>(), Arg.Any<PromotionType?>(), Arg.Any<DateTimeOffset?>(), 1, 20, Arg.Any<CancellationToken>())
             .Returns(([p1, p2], 2));
 
-        var handler = new GetPromotionsQueryHandler(promotionRepository);
+        currentUser.IsChainOwner.Returns(true);
+        var handler = new GetPromotionsQueryHandler(promotionRepository, storeAccessPolicy, currentUser);
         var query = new GetPromotionsQuery();
 
         // Act
@@ -192,7 +205,7 @@ public class PromotionUseCasesTests
     {
         // Arrange
         currentUser.EmployeeId.Returns((Guid?)null);
-        var handler = new CreatePromotionCommandHandler(promotionRepository, categoryRepository, skuRepository, employeeRepository, unitOfWork, currentUser);
+        var handler = new CreatePromotionCommandHandler(promotionRepository, categoryRepository, skuRepository, employeeRepository, unitOfWork, currentUser, storeAccessPolicy);
         var command = new CreatePromotionCommand(
             StoreId: null,
             Name: "Promo Test",
@@ -221,7 +234,7 @@ public class PromotionUseCasesTests
         var catId = Guid.NewGuid();
         categoryRepository.GetByIdAsync(catId, Arg.Any<CancellationToken>()).Returns((POS.Domain.Products.Category?)null);
 
-        var handler = new CreatePromotionCommandHandler(promotionRepository, categoryRepository, skuRepository, employeeRepository, unitOfWork, currentUser);
+        var handler = new CreatePromotionCommandHandler(promotionRepository, categoryRepository, skuRepository, employeeRepository, unitOfWork, currentUser, storeAccessPolicy);
         var command = new CreatePromotionCommand(
             StoreId: null,
             Name: "Promo Cat",
@@ -252,7 +265,7 @@ public class PromotionUseCasesTests
         var skuId = Guid.NewGuid();
         skuRepository.GetByIdsWithProductAsync(Arg.Any<IEnumerable<Guid>>(), Arg.Any<CancellationToken>()).Returns(new List<POS.Domain.Products.Sku>());
 
-        var handler = new CreatePromotionCommandHandler(promotionRepository, categoryRepository, skuRepository, employeeRepository, unitOfWork, currentUser);
+        var handler = new CreatePromotionCommandHandler(promotionRepository, categoryRepository, skuRepository, employeeRepository, unitOfWork, currentUser, storeAccessPolicy);
         var command = new CreatePromotionCommand(
             StoreId: null,
             Name: "Promo Sku",
@@ -276,7 +289,7 @@ public class PromotionUseCasesTests
         var promo = new Promotion(Guid.Empty, "Promo", PromotionType.CartFixed, 10000, validFrom: DateTime.UtcNow);
         promotionRepository.GetByIdWithTargetsAsync(promo.Id, Arg.Any<CancellationToken>()).Returns(promo);
 
-        var handler = new UpdatePromotionCommandHandler(promotionRepository, unitOfWork);
+        var handler = new UpdatePromotionCommandHandler(promotionRepository, categoryRepository, skuRepository, storeAccessPolicy, unitOfWork);
         var command = new UpdatePromotionCommand(
             Id: promo.Id,
             Name: "Promo",
@@ -291,5 +304,36 @@ public class PromotionUseCasesTests
         // Assert
         result.IsFailure.Should().BeTrue();
         result.Error.Should().Be(PromotionErrors.InvalidDateRange);
+    }
+
+    [Fact]
+    public async Task GetPromotionById_WhenOtherStoreAndAccessDenied_ShouldReturnStoreAccessDenied()
+    {
+        var otherStoreId = Guid.NewGuid();
+        var promo = new Promotion(otherStoreId, "Other Store Promo", PromotionType.CartFixed, 10000);
+        promotionRepository.GetByIdWithTargetsAsync(promo.Id, Arg.Any<CancellationToken>()).Returns(promo);
+        storeAccessPolicy.EnforceStoreAccess(otherStoreId).Returns(PromotionErrors.StoreAccessDenied);
+
+        var handler = new GetPromotionByIdQueryHandler(promotionRepository, storeAccessPolicy);
+        var result = await handler.Handle(new GetPromotionByIdQuery(promo.Id), CancellationToken.None);
+
+        result.IsFailure.Should().BeTrue();
+        result.Error.Should().Be(PromotionErrors.StoreAccessDenied);
+    }
+
+    [Fact]
+    public async Task DeletePromotion_WhenOtherStoreAndAccessDenied_ShouldReturnStoreAccessDenied()
+    {
+        var otherStoreId = Guid.NewGuid();
+        var promo = new Promotion(otherStoreId, "Other Store Promo", PromotionType.CartFixed, 10000);
+        promotionRepository.GetByIdAsync(promo.Id, Arg.Any<CancellationToken>()).Returns(promo);
+        storeAccessPolicy.EnforceStoreAccess(otherStoreId).Returns(PromotionErrors.StoreAccessDenied);
+
+        var handler = new DeletePromotionCommandHandler(promotionRepository, storeAccessPolicy, unitOfWork);
+        var result = await handler.Handle(new DeletePromotionCommand(promo.Id), CancellationToken.None);
+
+        result.IsFailure.Should().BeTrue();
+        result.Error.Should().Be(PromotionErrors.StoreAccessDenied);
+        await unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
     }
 }

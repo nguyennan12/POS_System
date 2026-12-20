@@ -28,8 +28,8 @@ public partial class frmStockAlert : Window
         WindowStartupLocation = WindowStartupLocation.CenterScreen;
         Background = System.Windows.Media.Brushes.White;
 
-        // Chọn tab cảnh báo tồn kho (Tab 2), bật bộ lọc chỉ xem cảnh báo
-        ViewModel.SelectedTabIndex = 2;
+        // Chọn tab cảnh báo tồn kho (Tab 3), bật bộ lọc chỉ xem cảnh báo
+        ViewModel.SelectedTabIndex = 3;
         ViewModel.ShowOnlyAlerts = true;
 
         // Nhúng InventoryView làm Content của Window

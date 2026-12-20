@@ -42,43 +42,59 @@ public class ApproveStockTakeCommandHandler(
         if (!isManager)
             return StockTakeErrors.ManagerRequired;
 
-        // 6. Thực thi trong Serializable transaction
+        // 3. Thực thi toàn bộ trong Serializable transaction (không load stockTake trước transaction để tránh stale ChangeTracker)
         return await unitOfWork.ExecuteSerializableAsync(async ct =>
         {
             var freshTake = await stockTakeRepository.GetByIdWithItemsAsync(command.StockTakeId, ct);
             if (freshTake is null)
                 return StockTakeErrors.NotFound;
+
             if (!employee.IsChainOwner && freshTake.StoreId != employee.StoreId)
                 return StockTakeErrors.AccessDenied;
+
+            if (freshTake.Status == StockTakeStatus.Approved)
+                return StockTakeErrors.AlreadyApproved;
+
+            if (!freshTake.Items.Any())
+                return StockTakeErrors.NoItems;
 
             var approveResult = freshTake.Approve(employee.Id);
             if (approveResult.IsFailure)
                 return approveResult.Error;
 
-            // 7. Cân bằng tồn kho cho từng item
+            // 4. Cân bằng tồn kho + đồng bộ lô hàng cho từng item theo tồn hiện tại
             foreach (var item in freshTake.Items)
             {
-                if (!item.SystemRevision.HasValue)
-                    return new Error(ErrorType.Invalid, "Inventory.StockTakeStale",
-                        "Phiếu kiểm kê cũ chưa có phiên bản tồn kho. Hãy ghi nhận lại số đếm trước khi duyệt.");
                 var entry = await stockEntryRepository.GetBySkuAndStoreAsync(item.SkuId, freshTake.StoreId, ct);
+                decimal currentQtyOnHand = entry?.QtyOnHand ?? 0m;
+                decimal actualDelta = item.ActualQty - currentQtyOnHand;
+
+                // Cập nhật lại SystemQty/DiffQty theo thời điểm duyệt để khớp với sổ cái
+                item.Update(item.ActualQty, currentQtyOnHand);
+
                 if (entry is null)
                 {
-                    entry = new StockEntry(freshTake.StoreId, item.SkuId, 0);
+                    var initialCost = item.Sku?.CostPrice ?? 0m;
+                    entry = new StockEntry(freshTake.StoreId, item.SkuId, item.ActualQty, averageCost: initialCost);
                     await stockEntryRepository.AddAsync(entry, ct);
                 }
-                await stockEntryRepository.AdjustStockWithBatchesAsync(item.SkuId, freshTake.StoreId,
-                    item.SystemQty, item.ActualQty, freshTake.Id, ct, item.SystemRevision);
+                else
+                {
+                    entry.AdjustStock(item.ActualQty);
+                }
 
-                // Nếu có chênh lệch, tạo StockTransaction loại Adjust
-                if (item.DiffQty != 0)
+                // Đồng bộ số lượng các lô hàng StockBatch theo ActualQty
+                await stockEntryRepository.ReconcileBatchesOnAdjustAsync(item.SkuId, freshTake.StoreId, item.ActualQty, ct);
+
+                // Nếu có chênh lệch thực tế tại thời điểm duyệt, tạo StockTransaction loại Adjust
+                if (actualDelta != 0)
                 {
                     var tx = StockTransaction.CreateAdjust(
                         storeId: freshTake.StoreId,
                         skuId: item.SkuId,
-                        qty: item.DiffQty,
+                        qty: actualDelta,
                         createdBy: employee.Id,
-                        note: item.Note ?? $"Điều chỉnh kiểm kê kho (chênh lệch: {item.DiffQty:+0.###;-0.###;0})",
+                        note: item.Note ?? $"Điều chỉnh kiểm kê kho (chênh lệch: {actualDelta:+0.###;-0.###;0})",
                         unitCost: entry.AverageCost);
 
                     await stockTransactionRepository.AddAsync(tx, ct);

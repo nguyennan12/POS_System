@@ -43,6 +43,7 @@ public class PromotionEngine : IPromotionEngine
     var eligiblePromotions = activePromotions
         .Where(p => IsEligible(p, cart, now, appliedVoucher))
         .OrderByDescending(p => p.Priority)
+        .ThenBy(p => IsLineLevelPromotion(p) ? 0 : 1)
         .ToList();
 
     var appliedPromotions = new List<AppliedPromotionResult>();
@@ -52,13 +53,8 @@ public class PromotionEngine : IPromotionEngine
     bool hasNonStackableLineApplied = false;
     bool hasNonStackableCartApplied = false;
 
-    // Phân tách khuyến mãi dòng hàng (Line-level) và khuyến mãi toàn đơn (Cart-level)
-    // Quy tắc: Khuyến mãi theo dòng hàng được tính trước khuyến mãi toàn đơn
-    var linePromotions = eligiblePromotions.Where(IsLineLevelPromotion).ToList();
-    var cartPromotions = eligiblePromotions.Where(p => !IsLineLevelPromotion(p)).ToList();
-
-    // 3. Đánh giá khuyến mãi theo dòng hàng (Line-level)
-    foreach (var promo in linePromotions)
+    // 3. Đánh giá theo thứ tự Priority giảm dần (Line-level ưu tiên trước Cart-level khi bằng Priority)
+    foreach (var promo in eligiblePromotions)
     {
       if (hasExclusiveApplied)
         break;
@@ -66,54 +62,45 @@ public class PromotionEngine : IPromotionEngine
       if (promo.IsExclusive && appliedPromotions.Count > 0)
         continue; // Exclusive không thể đi cùng KM khác đã áp dụng
 
-      if (!promo.IsStackable && hasNonStackableLineApplied)
-        continue; // Không stackable cùng phạm vi line-item
-
-      var discount = ApplyLinePromotion(promo, workingItems, appliedVoucher);
-      if (discount > 0)
+      bool isLine = IsLineLevelPromotion(promo);
+      if (isLine)
       {
-        var appliedResult = new AppliedPromotionResult(
-            PromotionId: promo.Id,
-            PromotionName: promo.Name,
-            Type: promo.Type,
-            DiscountAmount: discount,
-            Description: $"Áp dụng khuyến mãi {promo.Name}",
-            VoucherId: appliedVoucher?.PromotionId == promo.Id ? appliedVoucher.Id : null);
-
-        appliedPromotions.Add(appliedResult);
-
-        orderDiscounts.Add(new OrderDiscountDto(
-            Id: Guid.NewGuid(),
-            PromotionId: promo.Id,
-            VoucherId: appliedVoucher?.PromotionId == promo.Id ? appliedVoucher.Id : null,
-            DiscountAmount: discount,
-            Description: promo.Name,
-            AppliedAt: DateTimeOffset.UtcNow));
-
-        if (promo.IsExclusive)
-        {
-          hasExclusiveApplied = true;
-          break;
-        }
-
-        if (!promo.IsStackable)
-        {
-          hasNonStackableLineApplied = true;
-        }
-      }
-    }
-
-    // 4. Đánh giá khuyến mãi toàn đơn (Cart-level)
-    if (!hasExclusiveApplied)
-    {
-      foreach (var promo in cartPromotions)
-      {
-        if (hasExclusiveApplied)
-          break;
-
-        if (promo.IsExclusive && appliedPromotions.Count > 0)
+        if (!promo.IsStackable && hasNonStackableLineApplied)
           continue;
 
+        var discount = ApplyLinePromotion(promo, workingItems, appliedVoucher);
+        if (discount > 0)
+        {
+          appliedPromotions.Add(new AppliedPromotionResult(
+              PromotionId: promo.Id,
+              PromotionName: promo.Name,
+              Type: promo.Type,
+              DiscountAmount: discount,
+              Description: $"Áp dụng khuyến mãi {promo.Name}",
+              VoucherId: appliedVoucher?.PromotionId == promo.Id ? appliedVoucher.Id : null));
+
+          orderDiscounts.Add(new OrderDiscountDto(
+              Id: Guid.NewGuid(),
+              PromotionId: promo.Id,
+              VoucherId: appliedVoucher?.PromotionId == promo.Id ? appliedVoucher.Id : null,
+              DiscountAmount: discount,
+              Description: promo.Name,
+              AppliedAt: DateTimeOffset.UtcNow));
+
+          if (promo.IsExclusive)
+          {
+            hasExclusiveApplied = true;
+            break;
+          }
+
+          if (!promo.IsStackable)
+          {
+            hasNonStackableLineApplied = true;
+          }
+        }
+      }
+      else
+      {
         if (!promo.IsStackable && hasNonStackableCartApplied)
           continue;
 
@@ -128,15 +115,13 @@ public class PromotionEngine : IPromotionEngine
         var discount = ApplyCartPromotion(promo, eligibleCartItems, eligibleSubtotal);
         if (discount > 0)
         {
-          var appliedResult = new AppliedPromotionResult(
+          appliedPromotions.Add(new AppliedPromotionResult(
               PromotionId: promo.Id,
               PromotionName: promo.Name,
               Type: promo.Type,
               DiscountAmount: discount,
               Description: $"Áp dụng khuyến mãi toàn đơn {promo.Name}",
-              VoucherId: appliedVoucher?.PromotionId == promo.Id ? appliedVoucher.Id : null);
-
-          appliedPromotions.Add(appliedResult);
+              VoucherId: appliedVoucher?.PromotionId == promo.Id ? appliedVoucher.Id : null));
 
           orderDiscounts.Add(new OrderDiscountDto(
               Id: Guid.NewGuid(),
@@ -205,7 +190,7 @@ public class PromotionEngine : IPromotionEngine
     if (cart.Subtotal < promo.MinOrderAmount)
       return false;
 
-    // Kiểm tra HappyHour điều kiện giờ trong ngày và ngày trong tuần
+    // Kiểm tra HappyHour điều kiện giờ trong ngày và ngày trong tuần theo giờ địa phương cửa hàng
     if (promo.Type == PromotionType.HappyHour && !string.IsNullOrWhiteSpace(promo.ConditionsJson))
     {
       try
@@ -213,12 +198,35 @@ public class PromotionEngine : IPromotionEngine
         var condition = JsonSerializer.Deserialize<HappyHourCondition>(promo.ConditionsJson, JsonOptions);
         if (condition is not null)
         {
-          var timeOfDay = now.TimeOfDay;
-          if (condition.StartTime.HasValue && timeOfDay < condition.StartTime.Value)
-            return false;
-          if (condition.EndTime.HasValue && timeOfDay > condition.EndTime.Value)
-            return false;
-          if (condition.DaysOfWeek is { Count: > 0 } && !condition.DaysOfWeek.Contains(now.DayOfWeek))
+          var localNow = now + (cart.StoreUtcOffset ?? TimeSpan.Zero);
+          var timeOfDay = localNow.TimeOfDay;
+          var effectiveDay = localNow.DayOfWeek;
+
+          if (condition.StartTime.HasValue && condition.EndTime.HasValue)
+          {
+            if (condition.StartTime.Value <= condition.EndTime.Value)
+            {
+              if (timeOfDay < condition.StartTime.Value || timeOfDay > condition.EndTime.Value)
+                return false;
+            }
+            else
+            {
+              // Khung giờ qua đêm (ví dụ 22:00 -> 02:00)
+              if (timeOfDay < condition.StartTime.Value && timeOfDay > condition.EndTime.Value)
+                return false;
+              if (timeOfDay <= condition.EndTime.Value)
+                effectiveDay = (DayOfWeek)(((int)localNow.DayOfWeek + 6) % 7);
+            }
+          }
+          else
+          {
+            if (condition.StartTime.HasValue && timeOfDay < condition.StartTime.Value)
+              return false;
+            if (condition.EndTime.HasValue && timeOfDay > condition.EndTime.Value)
+              return false;
+          }
+
+          if (condition.DaysOfWeek is { Count: > 0 } && !condition.DaysOfWeek.Contains(effectiveDay))
             return false;
         }
       }
@@ -255,35 +263,37 @@ public class PromotionEngine : IPromotionEngine
     if (eligibleItems.Count == 0)
       return 0;
 
-    decimal totalPromoDiscount = 0;
+    var promoAdded = new Dictionary<WorkingCartItem, decimal>();
+
+    static void StageDiscount(Dictionary<WorkingCartItem, decimal> staged, WorkingCartItem item, decimal amount)
+    {
+      if (amount <= 0) return;
+      staged[item] = staged.TryGetValue(item, out var existing) ? existing + amount : amount;
+    }
 
     switch (promo.Type)
     {
       case PromotionType.PercentSku:
         {
-          decimal rate = promo.Value > 1m ? promo.Value / 100m : promo.Value;
+          decimal rate = Math.Max(0m, promo.Value / 100m);
           foreach (var item in eligibleItems)
           {
             if (item.RemainingAmount <= 0) continue;
             decimal itemDiscount = Math.Round(item.RemainingAmount * rate, 2);
             itemDiscount = Math.Min(itemDiscount, item.RemainingAmount);
-
-            item.DiscountAmount += itemDiscount;
-            totalPromoDiscount += itemDiscount;
+            StageDiscount(promoAdded, item, itemDiscount);
           }
           break;
         }
 
       case PromotionType.FixedSku:
         {
-          decimal fixedValue = promo.Value;
+          decimal fixedValue = Math.Max(0m, promo.Value);
           foreach (var item in eligibleItems)
           {
             if (item.RemainingAmount <= 0) continue;
-            decimal itemDiscount = Math.Min(item.RemainingAmount, fixedValue * item.Quantity);
-
-            item.DiscountAmount += itemDiscount;
-            totalPromoDiscount += itemDiscount;
+            decimal itemDiscount = Math.Min(item.RemainingAmount, Math.Round(fixedValue * item.Quantity, 2));
+            StageDiscount(promoAdded, item, itemDiscount);
           }
           break;
         }
@@ -293,22 +303,38 @@ public class PromotionEngine : IPromotionEngine
           var condition = ParseBuyXGetYCondition(promo.ConditionsJson);
           int buyQty = Math.Max(1, condition.BuyQuantity);
           int getQty = Math.Max(1, condition.GetQuantity);
-          decimal discountPercent = condition.DiscountPercent > 0 ? condition.DiscountPercent : 100;
+          decimal discountPercent = Math.Clamp(condition.DiscountPercent > 0 ? condition.DiscountPercent : 100m, 0m, 100m);
 
           if (condition.FreeSkuId.HasValue)
           {
-            // Mua SKU A tặng SKU B
-            decimal totalQualifyingQty = eligibleItems.Sum(i => i.Quantity);
+            // Mua SKU A tặng SKU B (loại trừ SKU tặng khỏi số lượng mua điều kiện nếu cùng target)
             var giftItem = items.FirstOrDefault(i => i.SkuId == condition.FreeSkuId.Value);
+            var qualifyingOtherQty = eligibleItems
+                .Where(i => i.SkuId != condition.FreeSkuId.Value)
+                .Sum(i => i.Quantity);
+
             if (giftItem != null && giftItem.RemainingAmount > 0)
             {
-              int sets = (int)Math.Floor(totalQualifyingQty / buyQty);
-              decimal freeUnits = Math.Min(giftItem.Quantity, sets * getQty);
+              decimal freeUnits;
+              if (qualifyingOtherQty > 0)
+              {
+                int sets = (int)Math.Floor(qualifyingOtherQty / buyQty);
+                freeUnits = Math.Min(giftItem.Quantity, sets * getQty);
+              }
+              else if (eligibleItems.Any(i => i.SkuId == condition.FreeSkuId.Value))
+              {
+                int groupSize = buyQty + getQty;
+                int sets = (int)Math.Floor(giftItem.Quantity / groupSize);
+                freeUnits = sets * getQty;
+              }
+              else
+              {
+                freeUnits = 0;
+              }
+
               decimal giftDiscount = Math.Round(freeUnits * giftItem.UnitPrice * (discountPercent / 100m), 2);
               giftDiscount = Math.Min(giftDiscount, giftItem.RemainingAmount);
-
-              giftItem.DiscountAmount += giftDiscount;
-              totalPromoDiscount += giftDiscount;
+              StageDiscount(promoAdded, giftItem, giftDiscount);
             }
           }
           else
@@ -322,9 +348,7 @@ public class PromotionEngine : IPromotionEngine
               decimal freeUnits = sets * getQty;
               decimal itemDiscount = Math.Round(freeUnits * item.UnitPrice * (discountPercent / 100m), 2);
               itemDiscount = Math.Min(itemDiscount, item.RemainingAmount);
-
-              item.DiscountAmount += itemDiscount;
-              totalPromoDiscount += itemDiscount;
+              StageDiscount(promoAdded, item, itemDiscount);
             }
           }
           break;
@@ -333,33 +357,37 @@ public class PromotionEngine : IPromotionEngine
       case PromotionType.HappyHour:
         {
           // HappyHour áp dụng theo dòng hàng
-          decimal rate = promo.Value > 1m ? promo.Value / 100m : promo.Value;
+          decimal rate = Math.Max(0m, promo.Value / 100m);
           foreach (var item in eligibleItems)
           {
             if (item.RemainingAmount <= 0) continue;
             decimal itemDiscount = Math.Round(item.RemainingAmount * rate, 2);
             itemDiscount = Math.Min(itemDiscount, item.RemainingAmount);
-
-            item.DiscountAmount += itemDiscount;
-            totalPromoDiscount += itemDiscount;
+            StageDiscount(promoAdded, item, itemDiscount);
           }
           break;
         }
     }
 
-    // Áp dụng trần giảm tối đa nếu có cấu hình MaxDiscountAmount
+    decimal totalPromoDiscount = promoAdded.Values.Sum();
+
+    // Áp dụng trần giảm tối đa chỉ trên phần giảm giá của chính khuyến mãi này (kể cả giftItem)
     if (promo.MaxDiscountAmount.HasValue && totalPromoDiscount > promo.MaxDiscountAmount.Value)
     {
       decimal excess = totalPromoDiscount - promo.MaxDiscountAmount.Value;
-      // Thu hồi phần vượt quá từ các item đã giảm
-      foreach (var item in eligibleItems.Where(i => i.DiscountAmount > 0))
+      foreach (var key in promoAdded.Keys.ToList())
       {
         if (excess <= 0) break;
-        decimal reduce = Math.Min(excess, item.DiscountAmount);
-        item.DiscountAmount -= reduce;
+        decimal reduce = Math.Min(excess, promoAdded[key]);
+        promoAdded[key] -= reduce;
         excess -= reduce;
       }
-      totalPromoDiscount = promo.MaxDiscountAmount.Value;
+      totalPromoDiscount = promoAdded.Values.Sum();
+    }
+
+    foreach (var (item, amount) in promoAdded)
+    {
+      item.DiscountAmount += amount;
     }
 
     return totalPromoDiscount;
@@ -375,19 +403,19 @@ public class PromotionEngine : IPromotionEngine
 
     if (promo.Type == PromotionType.CartPercent || promo.Type == PromotionType.HappyHour)
     {
-      decimal rate = promo.Value > 1m ? promo.Value / 100m : promo.Value;
+      decimal rate = Math.Max(0m, promo.Value / 100m);
       discount = Math.Round(eligibleSubtotal * rate, 2);
     }
     else if (promo.Type == PromotionType.CartFixed)
     {
-      discount = promo.Value;
+      discount = Math.Max(0m, promo.Value);
     }
 
     discount = Math.Min(discount, eligibleSubtotal);
 
     if (promo.MaxDiscountAmount.HasValue)
     {
-      discount = Math.Min(discount, promo.MaxDiscountAmount.Value);
+      discount = Math.Min(discount, Math.Max(0m, promo.MaxDiscountAmount.Value));
     }
 
     if (discount <= 0)
@@ -402,19 +430,19 @@ public class PromotionEngine : IPromotionEngine
       decimal share;
       if (idx == eligibleItems.Count - 1)
       {
-        share = discount - allocated; // Đảm bảo làm tròn không bị lệch 1 đồng
+        share = Math.Max(0m, discount - allocated); // Đảm bảo không âm
       }
       else
       {
         share = Math.Round(discount * (item.RemainingAmount / eligibleSubtotal), 2);
-        allocated += share;
       }
 
-      share = Math.Min(share, item.RemainingAmount);
+      share = Math.Clamp(share, 0m, item.RemainingAmount);
       item.DiscountAmount += share;
+      allocated += share;
     }
 
-    return discount;
+    return allocated;
   }
 
   ///  Returns the cart items targeted by the promotion.</summary>

@@ -55,6 +55,7 @@ public partial class ProductsViewModel
 
     // ── Danh sách SKU trong modal ──
     public ObservableCollection<ProductSkuItemModel> EditingSkus { get; } = new();
+    private readonly List<Guid> _removedExistingSkuIds = new();
 
     // ── Công cụ sinh biến thể tự động cho Cửa hàng tiện lợi (Quy cách bán & Hương vị / Phân loại) ──
     [ObservableProperty]
@@ -126,12 +127,13 @@ public partial class ProductsViewModel
         IsEditMode = false;
         EditProductId = Guid.Empty;
         EditProductName = string.Empty;
-        EditBaseUnit = string.Empty;
+        EditBaseUnit = BaseUnitOptions.FirstOrDefault() ?? "Cái";
         EditBrand = string.Empty;
         EditDescription = string.Empty;
         EditImageUrl = string.Empty;
         EditStatus = "Active";
         EditErrorMessage = string.Empty;
+        _removedExistingSkuIds.Clear();
 
         // Mặc định chọn danh mục đầu tiên hợp lệ
         EditSelectedCategory = CategoryFilterOptions.FirstOrDefault(c => c.Id != Guid.Empty);
@@ -139,7 +141,6 @@ public partial class ProductsViewModel
 
         // Reset biến thể: để trống, chỉ hiển thị khi người dùng nhập hoặc bấm nút gợi ý
         EditingSkus.Clear();
-        ClearSkuPolicyState();
         VariantColorInput = string.Empty;
         VariantSizeInput = string.Empty;
         VariantDefaultCost = 0;
@@ -151,10 +152,7 @@ public partial class ProductsViewModel
     }
 
     [RelayCommand]
-    public Task OpenEditProductModalAsync(ProductItemModel? product) =>
-        OpenEditProductModalInternalAsync(product, initialSkuId: null);
-
-    private async Task OpenEditProductModalInternalAsync(ProductItemModel? product, Guid? initialSkuId)
+    public async Task OpenEditProductModalAsync(ProductItemModel? product)
     {
         if (product == null) return;
 
@@ -171,7 +169,7 @@ public partial class ProductsViewModel
         EditCategoryId = product.CategoryId;
 
         EditingSkus.Clear();
-        ClearSkuPolicyState();
+        _removedExistingSkuIds.Clear();
 
         try
         {
@@ -210,10 +208,6 @@ public partial class ProductsViewModel
             AddDefaultSku();
         }
 
-        SelectedEditingSku = initialSkuId.HasValue
-            ? EditingSkus.FirstOrDefault(s => s.Id == initialSkuId.Value) ?? EditingSkus.FirstOrDefault()
-            : EditingSkus.FirstOrDefault();
-
         OnPropertyChanged(nameof(ProductModalTitle));
         IsProductEditModalOpen = true;
     }
@@ -222,7 +216,6 @@ public partial class ProductsViewModel
     public void CloseProductEditModal()
     {
         IsProductEditModalOpen = false;
-        ClearSkuPolicyState();
         EditingSkus.Clear();
     }
 
@@ -271,11 +264,11 @@ public partial class ProductsViewModel
     public void RemoveSku(ProductSkuItemModel? sku)
     {
         if (sku == null) return;
-        EditingSkus.Remove(sku);
-        if (ReferenceEquals(SelectedEditingSku, sku))
+        if (sku.Id != Guid.Empty && !_removedExistingSkuIds.Contains(sku.Id))
         {
-            SelectedEditingSku = EditingSkus.FirstOrDefault();
+            _removedExistingSkuIds.Add(sku.Id);
         }
+        EditingSkus.Remove(sku);
     }
 
     [RelayCommand]
@@ -404,21 +397,35 @@ public partial class ProductsViewModel
     [RelayCommand]
     public async Task SaveProductAsync()
     {
+        EditErrorMessage = string.Empty;
+
+        void FailValidation(string message)
+        {
+            EditErrorMessage = message;
+            ShowError(message);
+        }
+
         if (string.IsNullOrWhiteSpace(EditProductName))
         {
-            ShowError("Vui lòng nhập tên sản phẩm.");
+            FailValidation("Vui lòng nhập tên sản phẩm.");
+            return;
+        }
+
+        if (string.IsNullOrWhiteSpace(EditBaseUnit))
+        {
+            FailValidation("Vui lòng chọn hoặc nhập đơn vị cơ bản của sản phẩm.");
             return;
         }
 
         if (EditSelectedCategory == null || EditSelectedCategory.Id == Guid.Empty)
         {
-            ShowError("Vui lòng chọn danh mục cho sản phẩm.");
+            FailValidation("Vui lòng chọn danh mục cho sản phẩm.");
             return;
         }
 
         if (EditingSkus.Count == 0)
         {
-            ShowError("Sản phẩm phải có ít nhất 1 biến thể SKU.");
+            FailValidation("Sản phẩm phải có ít nhất 1 biến thể SKU.");
             return;
         }
 
@@ -427,7 +434,7 @@ public partial class ProductsViewModel
             .FirstOrDefault(g => g.Count() > 1);
         if (duplicateSku != null)
         {
-            ShowError($"Mã SKU '{duplicateSku.Key}' bị trùng lặp.");
+            FailValidation($"Mã SKU '{duplicateSku.Key}' bị trùng lặp.");
             return;
         }
 
@@ -435,7 +442,7 @@ public partial class ProductsViewModel
             .FirstOrDefault(g => g.Count() > 1);
         if (duplicateBarcode != null)
         {
-            ShowError($"Mã vạch '{duplicateBarcode.Key}' bị trùng lặp.");
+            FailValidation($"Mã vạch '{duplicateBarcode.Key}' bị trùng lặp.");
             return;
         }
 
@@ -458,7 +465,7 @@ public partial class ProductsViewModel
                 var createReq = new CreateProductRequest(
                     Name: EditProductName.Trim(),
                     CategoryId: EditSelectedCategory.Id,
-                    BaseUnit: EditBaseUnit,
+                    BaseUnit: EditBaseUnit.Trim(),
                     Description: string.IsNullOrWhiteSpace(EditDescription) ? null : EditDescription.Trim(),
                     Brand: string.IsNullOrWhiteSpace(EditBrand) ? null : EditBrand.Trim(),
                     ImageUrl: string.IsNullOrWhiteSpace(EditImageUrl) ? null : EditImageUrl.Trim(),
@@ -478,7 +485,7 @@ public partial class ProductsViewModel
                 }
                 else
                 {
-                    ShowError(res?.Error?.Message ?? "Không thể tạo sản phẩm. Vui lòng thử lại.");
+                    FailValidation(res?.Error?.Message ?? "Không thể tạo sản phẩm. Vui lòng thử lại.");
                 }
             }
             else
@@ -487,7 +494,7 @@ public partial class ProductsViewModel
                 var updateReq = new UpdateProductRequest(
                     Name: EditProductName.Trim(),
                     CategoryId: EditSelectedCategory.Id,
-                    BaseUnit: EditBaseUnit,
+                    BaseUnit: EditBaseUnit.Trim(),
                     Description: string.IsNullOrWhiteSpace(EditDescription) ? null : EditDescription.Trim(),
                     Brand: string.IsNullOrWhiteSpace(EditBrand) ? null : EditBrand.Trim(),
                     ImageUrl: string.IsNullOrWhiteSpace(EditImageUrl) ? null : EditImageUrl.Trim(),
@@ -497,6 +504,18 @@ public partial class ProductsViewModel
                 var res = await _productApi.UpdateProductAsync(EditProductId, updateReq);
                 if (res != null && res.Success)
                 {
+                    // Xóa các SKU đã bị loại khỏi danh sách
+                    foreach (var removedSkuId in _removedExistingSkuIds.ToList())
+                    {
+                        var delRes = await _productApi.DeleteSkuAsync(removedSkuId);
+                        if (delRes == null || !delRes.Success)
+                        {
+                            FailValidation(delRes?.Error?.Message ?? "Không thể xóa biến thể SKU (có thể SKU đã phát sinh giao dịch).");
+                            return;
+                        }
+                        _removedExistingSkuIds.Remove(removedSkuId);
+                    }
+
                     // Đồng bộ SKU mới hoặc đã sửa
                     foreach (var sku in EditingSkus)
                     {
@@ -512,7 +531,14 @@ public partial class ProductsViewModel
                                 Attributes: sku.BuildAttributesJson(),
                                 ProductId: EditProductId
                             );
-                            await _productApi.CreateSkuAsync(createSkuReq);
+                            var createSkuRes = await _productApi.CreateSkuAsync(createSkuReq);
+                            if (createSkuRes == null || !createSkuRes.Success)
+                            {
+                                FailValidation(createSkuRes?.Error?.Message ?? $"Không thể tạo SKU '{sku.SkuCode}'.");
+                                return;
+                            }
+                            if (createSkuRes.Data != Guid.Empty)
+                                sku.Id = createSkuRes.Data;
                         }
                         else
                         {
@@ -526,7 +552,12 @@ public partial class ProductsViewModel
                                 IsActive: sku.IsActive,
                                 Attributes: sku.BuildAttributesJson()
                             );
-                            await _productApi.UpdateSkuAsync(sku.Id, updateSkuReq);
+                            var updateSkuRes = await _productApi.UpdateSkuAsync(sku.Id, updateSkuReq);
+                            if (updateSkuRes == null || !updateSkuRes.Success)
+                            {
+                                FailValidation(updateSkuRes?.Error?.Message ?? $"Không thể cập nhật SKU '{sku.SkuCode}'.");
+                                return;
+                            }
                         }
                     }
 
@@ -540,13 +571,13 @@ public partial class ProductsViewModel
                 }
                 else
                 {
-                    ShowError(res?.Error?.Message ?? "Không thể cập nhật sản phẩm.");
+                    FailValidation(res?.Error?.Message ?? "Không thể cập nhật sản phẩm.");
                 }
             }
         }
         catch (Exception ex)
         {
-            ShowError($"Lỗi: {ex.Message}");
+            FailValidation($"Lỗi: {ex.Message}");
         }
         finally
         {

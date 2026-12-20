@@ -8,14 +8,16 @@ public record InventoryFilterRequest(
     string? Search = null,
     int PageNumber = 1,
     int PageSize = 20,
-    Guid? StoreId = null
+    Guid? StoreId = null,
+    bool OnlyAlerts = false
 ) : PagedRequest(PageNumber, PageSize);
 
 public record BatchFilterRequest(
     Guid? SkuId = null,
     DateOnly? ExpiryBefore = null,
     int PageNumber = 1,
-    int PageSize = 20
+    int PageSize = 20,
+    Guid? StoreId = null
 );
 
 public record DisposeStockRequest(

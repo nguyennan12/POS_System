@@ -25,7 +25,8 @@ public record CreatePromotionRequest(
     DateTimeOffset? ValidFrom = null,
     DateTimeOffset? ValidTo = null,
     IReadOnlyList<Guid>? TargetCategoryIds = null,
-    IReadOnlyList<Guid>? TargetSkuIds = null
+    IReadOnlyList<Guid>? TargetSkuIds = null,
+    Guid? StoreId = null
 );
 
 public record UpdatePromotionRequest(
@@ -43,7 +44,8 @@ public record UpdatePromotionRequest(
     DateTimeOffset? ValidTo = null,
     string Status = "Active",
     IReadOnlyList<Guid>? TargetCategoryIds = null,
-    IReadOnlyList<Guid>? TargetSkuIds = null
+    IReadOnlyList<Guid>? TargetSkuIds = null,
+    Guid? StoreId = null
 );
 
 public record VoucherFilterRequest(
@@ -69,5 +71,6 @@ public record UpdateVoucherRequest(
 
 public record ValidateVoucherRequest(
     decimal OrderSubtotal,
-    Guid? CustomerId = null
+    Guid? CustomerId = null,
+    Guid? StoreId = null
 );

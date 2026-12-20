@@ -12,8 +12,10 @@ using POS.Application.UseCases.Inventory.Stock.Queries.GetStockTransactions;
 using POS.Application.UseCases.Inventory.StockIn.Commands.CancelStockInVoucher;
 using POS.Application.UseCases.Inventory.StockIn.Commands.CompleteStockInVoucher;
 using POS.Application.UseCases.Inventory.StockIn.Commands.CreateStockInVoucher;
+using POS.Application.UseCases.Inventory.StockIn.Commands.ImportStockInVoucher;
 using POS.Application.UseCases.Inventory.StockIn.Queries.GetStockInVoucherById;
 using POS.Application.UseCases.Inventory.StockIn.Queries.GetStockInVouchers;
+using POS.Application.UseCases.Inventory.StockIn.Queries.PreviewStockInVoucher;
 using POS.Contracts.V1.Common;
 using POS.Contracts.V1.Inventory;
 
@@ -123,6 +125,129 @@ public class InventoryController(ISender mediator) : ControllerBase
     return Ok(ApiResponse<StockInVoucherDetailResponse>.Ok(result.Value!.ToResponse()));
   }
 
+  /// <summary>
+  /// Xem trước bảng kê phiếu nhập kho từ file Excel trước khi nhập chính thức.
+  /// </summary>
+  [HttpPost("stock-in/bulk-import/preview")]
+  [Consumes("multipart/form-data")]
+  [RequestSizeLimit(10 * 1024 * 1024)]
+  public async Task<ActionResult<ApiResponse<StockInImportPreviewResponse>>> PreviewBulkImportStockIn(
+      IFormFile file,
+      [FromForm] Guid supplierId,
+      [FromForm] Guid? storeId = null,
+      CancellationToken cancellationToken = default)
+  {
+    var fileValidation = ValidateExcelFile<StockInImportPreviewResponse>(file);
+    if (fileValidation is not null) return fileValidation;
+
+    if (supplierId == Guid.Empty)
+    {
+      return BadRequest(ApiResponse<StockInImportPreviewResponse>.Fail(new ApiError
+      {
+        Code = "StockInImport.SupplierRequired",
+        Message = "Vui lòng chọn nhà cung cấp.",
+        Type = ErrorType.Validation
+      }));
+    }
+
+    using var memoryStream = new MemoryStream();
+    await file.CopyToAsync(memoryStream, cancellationToken);
+
+    var result = await mediator.Send(
+        new PreviewStockInVoucherQuery(
+            storeId,
+            supplierId,
+            memoryStream.ToArray(),
+            file.FileName,
+            file.Length),
+        cancellationToken);
+
+    if (result.IsFailure) return this.ToActionResult(result);
+    return Ok(ApiResponse<StockInImportPreviewResponse>.Ok(result.Value!.ToResponse()));
+  }
+
+  /// <summary>
+  /// Nhập kho hàng loạt từ file Excel bảng kê giao hàng của Nhà Cung Cấp.
+  /// </summary>
+  [HttpPost("stock-in/bulk-import")]
+  [Consumes("multipart/form-data")]
+  [RequestSizeLimit(10 * 1024 * 1024)]
+  public async Task<ActionResult<ApiResponse<ImportStockInVoucherResponse>>> BulkImportStockIn(
+      IFormFile file,
+      [FromForm] Guid supplierId,
+      [FromForm] string? note = null,
+      [FromForm] bool autoComplete = true,
+      [FromForm] Guid? storeId = null,
+      CancellationToken cancellationToken = default)
+  {
+    var fileValidation = ValidateExcelFile<ImportStockInVoucherResponse>(file);
+    if (fileValidation is not null) return fileValidation;
+
+    if (supplierId == Guid.Empty)
+    {
+      return BadRequest(ApiResponse<ImportStockInVoucherResponse>.Fail(new ApiError
+      {
+        Code = "StockInImport.SupplierRequired",
+        Message = "Vui lòng chọn nhà cung cấp.",
+        Type = ErrorType.Validation
+      }));
+    }
+
+    using var memoryStream = new MemoryStream();
+    await file.CopyToAsync(memoryStream, cancellationToken);
+
+    var result = await mediator.Send(
+        new ImportStockInVoucherCommand(
+            storeId,
+            supplierId,
+            memoryStream.ToArray(),
+            file.FileName,
+            note,
+            autoComplete),
+        cancellationToken);
+
+    if (result.IsFailure) return this.ToActionResult(result);
+    return Ok(ApiResponse<ImportStockInVoucherResponse>.Ok(result.Value!.ToResponse()));
+  }
+
+  private BadRequestObjectResult? ValidateExcelFile<T>(IFormFile? file)
+  {
+    if (file is null || file.Length == 0)
+    {
+      return BadRequest(ApiResponse<T>.Fail(new ApiError
+      {
+        Code = "StockInImport.EmptyFile",
+        Message = "File tải lên không có dữ liệu hoặc rỗng.",
+        Type = ErrorType.Validation
+      }));
+    }
+
+    var ext = Path.GetExtension(file.FileName);
+    if (!ext.Equals(".xlsx", StringComparison.OrdinalIgnoreCase) &&
+        !ext.Equals(".xls", StringComparison.OrdinalIgnoreCase))
+    {
+      return BadRequest(ApiResponse<T>.Fail(new ApiError
+      {
+        Code = "StockInImport.InvalidExtension",
+        Message = "Chỉ chấp nhận file Excel (.xlsx, .xls).",
+        Type = ErrorType.Validation
+      }));
+    }
+
+    const long maxSizeBytes = 10L * 1024 * 1024;
+    if (file.Length > maxSizeBytes)
+    {
+      return BadRequest(ApiResponse<T>.Fail(new ApiError
+      {
+        Code = "StockInImport.FileTooLarge",
+        Message = "Kích thước file vượt quá giới hạn 10 MB.",
+        Type = ErrorType.Validation
+      }));
+    }
+
+    return null;
+  }
+
   // ── Inventory Summary (T31) ───────────────────────────────────────────────
 
 
@@ -141,7 +266,8 @@ public class InventoryController(ISender mediator) : ControllerBase
             request.Search,
             request.PageNumber,
             request.PageSize,
-            request.StoreId),
+            request.StoreId,
+            request.OnlyAlerts),
         cancellationToken);
 
     if (result.IsFailure) return this.ToActionResult(result);
@@ -164,6 +290,7 @@ public class InventoryController(ISender mediator) : ControllerBase
       [FromQuery] int nearExpiryDays = 30,
       [FromQuery] int pageNumber = 1,
       [FromQuery] int pageSize = 20,
+      [FromQuery] Guid? storeId = null,
       CancellationToken cancellationToken = default)
   {
     if (nearExpiryDays < 0 || nearExpiryDays > 3650)
@@ -173,7 +300,7 @@ public class InventoryController(ISender mediator) : ControllerBase
     pageSize = Math.Min(100, Math.Max(1, pageSize));
 
     var result = await mediator.Send(
-        new GetStockAlertsQuery(nearExpiryDays, pageNumber, pageSize), cancellationToken);
+        new GetStockAlertsQuery(nearExpiryDays, pageNumber, pageSize, storeId), cancellationToken);
 
     if (result.IsFailure) return this.ToActionResult(result);
 
@@ -199,7 +326,7 @@ public class InventoryController(ISender mediator) : ControllerBase
     var pageSize = Math.Min(100, Math.Max(1, request.PageSize));
 
     var result = await mediator.Send(
-        new GetStockBatchesQuery(request.SkuId, request.ExpiryBefore, pageNumber, pageSize),
+        new GetStockBatchesQuery(request.SkuId, request.ExpiryBefore, pageNumber, pageSize, request.StoreId),
         cancellationToken);
 
     if (result.IsFailure) return this.ToActionResult(result);
@@ -223,13 +350,14 @@ public class InventoryController(ISender mediator) : ControllerBase
       [FromQuery] string? type,
       [FromQuery] int pageNumber = 1,
       [FromQuery] int pageSize = 20,
+      [FromQuery] Guid? storeId = null,
       CancellationToken cancellationToken = default)
   {
     pageNumber = Math.Max(1, pageNumber);
     pageSize = Math.Min(100, Math.Max(1, pageSize));
 
     var result = await mediator.Send(
-        new GetStockTransactionsQuery(skuId, type, pageNumber, pageSize),
+        new GetStockTransactionsQuery(skuId, type, pageNumber, pageSize, storeId),
         cancellationToken);
 
     if (result.IsFailure) return this.ToActionResult(result);

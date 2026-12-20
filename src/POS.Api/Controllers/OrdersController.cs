@@ -56,7 +56,7 @@ public class OrdersController(ISender mediator) : ControllerBase
       CancellationToken cancellationToken)
   {
     var result = await mediator.Send(
-        new AddOrderItemCommand(id, request.SkuId, request.Qty),
+        new AddOrderItemCommand(id, request.SkuId, request.Qty, request.UnitConversionId),
         cancellationToken);
 
     if (result.IsFailure) return this.ToActionResult(result);

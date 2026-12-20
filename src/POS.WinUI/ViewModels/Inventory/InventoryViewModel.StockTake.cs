@@ -216,9 +216,9 @@ public sealed partial class InventoryViewModel
         IsStockTakeModalOpen = false;
     }
 
-    // ── Quét mã vạch kiểm kê đếm nhanh ──
+    // ── Quét mã vạch kiểm kê đếm nhanh (hoặc thêm mới SKU vào phiếu kiểm kê) ──
     [RelayCommand]
-    public void ScanBarcodeInStockTake()
+    public async Task ScanBarcodeInStockTakeAsync()
     {
         var query = StockTakeBarcodeQuery?.Trim();
         if (string.IsNullOrWhiteSpace(query)) return;
@@ -232,12 +232,142 @@ public sealed partial class InventoryViewModel
             line.ActualQty += 1;
             StockTakeBarcodeQuery = string.Empty;
             UpdateStockTakeSummary();
-            ShowNotification($"Đã tăng số đếm thực tế của {line.ProductName} lên {line.ActualQty}.");
+            ShowNotification($"Đã tăng số đếm thực tế của {line.ProductName} lên {line.ActualQty:0.##}.");
+            return;
         }
-        else
+
+        try
         {
-            ShowNotification($"Không tìm thấy mặt hàng có mã '{query}' trong đợt kiểm kê này.", true);
+            var lookupRes = await _productApi.GetSkuByBarcodeAsync(query);
+            if (lookupRes?.Data != null)
+            {
+                var sku = lookupRes.Data;
+                var existingBySku = StockTakeLines.FirstOrDefault(l => l.SkuId == sku.Id);
+                if (existingBySku != null)
+                {
+                    existingBySku.ActualQty += 1;
+                }
+                else
+                {
+                    var newLine = new StockTakeLineItemModel
+                    {
+                        SkuId = sku.Id,
+                        SkuCode = sku.SkuCode,
+                        Barcode = sku.Barcode,
+                        ProductName = sku.ProductName,
+                        SystemQty = sku.QtyOnHand,
+                        ActualQty = 1
+                    };
+                    newLine.PropertyChanged += (s, e) => UpdateStockTakeSummary();
+                    StockTakeLines.Add(newLine);
+                }
+
+                StockTakeBarcodeQuery = string.Empty;
+                UpdateStockTakeSummary();
+                ShowNotification($"Đã thêm {sku.ProductName} vào phiếu kiểm kê (đếm: 1).");
+                return;
+            }
+
+            var catalogRes = await _productApi.GetPosCatalogAsync(search: query, pageNumber: 1, pageSize: 5);
+            if (catalogRes?.Data?.Items != null && catalogRes.Data.Items.Count > 0)
+            {
+                var catItem = catalogRes.Data.Items.FirstOrDefault(s =>
+                    string.Equals(s.Barcode, query, StringComparison.OrdinalIgnoreCase) ||
+                    string.Equals(s.SkuCode, query, StringComparison.OrdinalIgnoreCase))
+                    ?? catalogRes.Data.Items[0];
+
+                var existingBySku = StockTakeLines.FirstOrDefault(l => l.SkuId == catItem.SkuId);
+                if (existingBySku != null)
+                {
+                    existingBySku.ActualQty += 1;
+                }
+                else
+                {
+                    var newLine = new StockTakeLineItemModel
+                    {
+                        SkuId = catItem.SkuId,
+                        SkuCode = catItem.SkuCode,
+                        Barcode = catItem.Barcode,
+                        ProductName = catItem.ProductName,
+                        SystemQty = catItem.QtyOnHand,
+                        ActualQty = 1
+                    };
+                    newLine.PropertyChanged += (s, e) => UpdateStockTakeSummary();
+                    StockTakeLines.Add(newLine);
+                }
+
+                StockTakeBarcodeQuery = string.Empty;
+                UpdateStockTakeSummary();
+                ShowNotification($"Đã thêm {catItem.ProductName} vào phiếu kiểm kê (đếm: 1).");
+                return;
+            }
+
+            ShowNotification($"Không tìm thấy sản phẩm có mã '{query}'.", true);
         }
+        catch (Exception ex)
+        {
+            ShowNotification($"Lỗi tra cứu sản phẩm kiểm kê: {ex.Message}", true);
+        }
+    }
+
+    // ── Nạp danh sách tồn kho hiện tại vào phiếu kiểm kê ──
+    [RelayCommand]
+    public async Task LoadStockEntriesIntoStockTakeAsync()
+    {
+        if (!CanEditStockTake) return;
+        IsLoading = true;
+        try
+        {
+            var storeIdParam = Guid.TryParse(CurrentStoreId, out var sId) && sId != Guid.Empty ? (Guid?)sId : null;
+            var res = await _inventoryApi.GetStockAsync(null, null, 1, 100, storeId: storeIdParam);
+            if (res?.Data?.Items != null)
+            {
+                int added = 0;
+                foreach (var entry in res.Data.Items)
+                {
+                    if (StockTakeLines.Any(l => l.SkuId == entry.SkuId)) continue;
+                    var line = new StockTakeLineItemModel
+                    {
+                        SkuId = entry.SkuId,
+                        SkuCode = entry.SkuCode,
+                        Barcode = entry.Barcode,
+                        ProductName = entry.ProductName,
+                        SystemQty = entry.QtyOnHand,
+                        ActualQty = entry.QtyOnHand
+                    };
+                    line.PropertyChanged += (s, e) => UpdateStockTakeSummary();
+                    StockTakeLines.Add(line);
+                    added++;
+                }
+
+                UpdateStockTakeSummary();
+                ShowNotification(added > 0
+                    ? $"Đã nạp {added} mặt hàng tồn kho vào phiếu kiểm kê."
+                    : "Tất cả mặt hàng hiện có đã nằm trong phiếu kiểm kê.");
+            }
+        }
+        catch (Exception ex)
+        {
+            ShowNotification($"Lỗi tải tồn kho để kiểm kê: {ex.Message}", true);
+        }
+        finally
+        {
+            IsLoading = false;
+        }
+    }
+
+    private void SyncStockTakeLinesFromDetail(StockTakeDetailResponse detail)
+    {
+        CurrentStockTakeId = detail.Id;
+        CurrentStockTakeStatus = detail.Status;
+        StockTakeLines.Clear();
+        foreach (var lineItem in detail.Items)
+        {
+            var line = StockTakeLineItemModel.FromDto(lineItem);
+            line.PropertyChanged += (s, e) => UpdateStockTakeSummary();
+            StockTakeLines.Add(line);
+        }
+        UpdateStockTakeSummary();
     }
 
     private void UpdateStockTakeSummary()
@@ -281,6 +411,7 @@ public sealed partial class InventoryViewModel
 
             if (res != null)
             {
+                if (res.Data != null) SyncStockTakeLinesFromDetail(res.Data);
                 ShowNotification("Đã lưu kết quả kiểm đếm thực tế.");
                 await LoadStockTakesAsync();
             }
@@ -321,12 +452,13 @@ public sealed partial class InventoryViewModel
                 l.Note
             )).ToList();
 
-            await _inventoryApi.UpdateStockTakeItemsAsync(CurrentStockTakeId.Value, new UpdateStockTakeItemsRequest(updateItems));
+            var updateRes = await _inventoryApi.UpdateStockTakeItemsAsync(CurrentStockTakeId.Value, new UpdateStockTakeItemsRequest(updateItems));
+            if (updateRes?.Data != null) SyncStockTakeLinesFromDetail(updateRes.Data);
 
             var res = await _inventoryApi.SubmitStockTakeAsync(CurrentStockTakeId.Value);
             if (res != null)
             {
-                CurrentStockTakeStatus = "Pending";
+                CurrentStockTakeStatus = res.Data?.Status ?? "Pending";
                 UpdateStockTakeSummary();
                 ShowNotification("Đã gửi phiếu kiểm kê chờ Quản lý phê duyệt.");
                 await LoadStockTakesAsync();

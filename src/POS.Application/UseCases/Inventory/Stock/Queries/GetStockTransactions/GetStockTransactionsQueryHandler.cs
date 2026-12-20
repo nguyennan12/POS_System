@@ -8,6 +8,7 @@ namespace POS.Application.UseCases.Inventory.Stock.Queries.GetStockTransactions;
 
 public class GetStockTransactionsQueryHandler(
     IStockTransactionRepository stockTransactionRepository,
+    IStoreAccessPolicy storeAccessPolicy,
     ICurrentUser currentUser) : IQueryHandler<GetStockTransactionsQuery, PagedStockTransactionList>
 {
     public async Task<Result<PagedStockTransactionList>> Handle(
@@ -17,7 +18,17 @@ public class GetStockTransactionsQueryHandler(
         if (currentUser.StoreId is null && !currentUser.IsChainOwner)
             return InventoryErrors.StoreRequired;
 
-        var storeId = currentUser.StoreId;
+        Guid? storeId;
+        if (query.StoreId.HasValue)
+        {
+            var access = storeAccessPolicy.EnforceStoreAccess(query.StoreId);
+            if (access.IsFailure) return access.Error;
+            storeId = access.Value;
+        }
+        else
+        {
+            storeId = currentUser.IsChainOwner ? null : currentUser.StoreId;
+        }
 
         var (items, total) = await stockTransactionRepository.GetPagedAsync(
             storeId,

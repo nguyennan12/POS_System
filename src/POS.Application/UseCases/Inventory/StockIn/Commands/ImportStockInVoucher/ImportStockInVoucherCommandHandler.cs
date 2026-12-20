@@ -163,12 +163,12 @@ public class ImportStockInVoucherCommandHandler : ICommandHandler<ImportStockInV
                 sku = s2;
             }
 
-            if (sku is null)
+            if (sku is null || !sku.IsActive || sku.Product?.Status != POS.Domain.Products.Enums.ProductStatus.Active)
             {
                 var identifier = !string.IsNullOrWhiteSpace(row.SkuCode)
                     ? $"Mã SKU '{row.SkuCode}'"
                     : $"Mã vạch '{row.Barcode}'";
-                errors.Add($"{prefix} Không tìm thấy sản phẩm với {identifier} trong cửa hàng.");
+                errors.Add($"{prefix} Không tìm thấy sản phẩm đang hoạt động với {identifier} trong cửa hàng.");
                 continue;
             }
 
@@ -212,30 +212,28 @@ public class ImportStockInVoucherCommandHandler : ICommandHandler<ImportStockInV
                 Errors:       errors.AsReadOnly());
         }
 
-        // Lưu Voucher vào DB
-        await _stockInVoucherRepository.AddAsync(voucher, cancellationToken);
-        await _unitOfWork.SaveChangesAsync(cancellationToken);
-
-        // ── 6. Tự động hoàn thành phiếu & tăng tồn kho (nếu AutoComplete) ──
+        // ── 6. Lưu & tự động hoàn thành phiếu trong cùng transaction ────────
         if (request.AutoComplete)
         {
             var completeResult = await _unitOfWork.ExecuteSerializableAsync<bool>(async ct =>
             {
-                var freshVoucher = await _stockInVoucherRepository.GetByIdWithItemsAsync(voucher.Id, ct);
-                if (freshVoucher is null) return StockInErrors.VoucherNotFound;
+                await _stockInVoucherRepository.AddAsync(voucher, ct);
 
-                var compResult = freshVoucher.Complete();
+                var compResult = voucher.Complete();
                 if (compResult.IsFailure) return compResult.Error;
 
-                var skuIds = freshVoucher.Items.Select(i => i.SkuId).Distinct().ToList();
-                var stockEntries = await _stockEntryRepository.GetBySkuIdsAsync(skuIds, freshVoucher.StoreId, ct);
+                var skuIds = voucher.Items.Select(i => i.SkuId).Distinct().ToList();
+                var stockEntries = await _stockEntryRepository.GetBySkuIdsAsync(skuIds, voucher.StoreId, ct);
+                var batchMap = new Dictionary<(Guid SkuId, string BatchNo), StockBatch>();
+                int rowIdx = 0;
 
-                foreach (var item in freshVoucher.Items)
+                foreach (var item in voucher.Items)
                 {
+                    rowIdx++;
                     // a. Cập nhật tổng tồn & tính lại Weighted Average Cost
                     if (!stockEntries.TryGetValue(item.SkuId, out var entry))
                     {
-                        entry = new StockEntry(freshVoucher.StoreId, item.SkuId, 0m);
+                        entry = new StockEntry(voucher.StoreId, item.SkuId, 0m);
                         await _stockEntryRepository.AddAsync(entry, ct);
                         stockEntries[item.SkuId] = entry;
                     }
@@ -244,40 +242,42 @@ public class ImportStockInVoucherCommandHandler : ICommandHandler<ImportStockInV
 
                     // b. Ghi sổ cái kiểm toán bất biến
                     var tx = StockTransaction.CreateStockIn(
-                        storeId:          freshVoucher.StoreId,
+                        storeId:          voucher.StoreId,
                         skuId:            item.SkuId,
                         qty:              item.Qty,
                         createdBy:        employee.Id,
-                        stockInVoucherId: freshVoucher.Id,
+                        stockInVoucherId: voucher.Id,
                         unitCost:         item.UnitPrice,
-                        note:             $"Nhập kho Excel phiếu {freshVoucher.Id.ToString()[..8].ToUpperInvariant()}");
+                        note:             $"Nhập kho Excel phiếu {voucher.Id.ToString()[..8].ToUpperInvariant()}");
 
                     await _stockTransactionRepository.AddAsync(tx, ct);
 
-                    // c. Bổ sung hoặc cộng dồn lô hàng (phục vụ FEFO/FIFO)
+                    // c. Bổ sung hoặc cộng dồn lô hàng (tránh trùng key khi cùng phiếu có nhiều dòng trùng lô)
                     var batchNo = !string.IsNullOrWhiteSpace(item.BatchNo)
                         ? item.BatchNo.Trim()
-                        : $"NK-{DateTime.UtcNow:yyyyMMdd}-{item.SkuId.ToString()[..4].ToUpperInvariant()}";
+                        : $"NK-{DateTime.UtcNow:yyyyMMdd}-{item.SkuId.ToString("N")[..4].ToUpperInvariant()}-{rowIdx}";
 
-                    var existingBatch = await _stockBatchRepository.GetByBatchNoAsync(
-                        freshVoucher.StoreId, item.SkuId, batchNo, ct);
+                    var batchKey = (item.SkuId, batchNo.ToUpperInvariant());
+                    if (!batchMap.TryGetValue(batchKey, out var existingBatch))
+                    {
+                        existingBatch = await _stockBatchRepository.GetByBatchNoAsync(
+                            voucher.StoreId, item.SkuId, batchNo, ct);
+                        if (existingBatch is null)
+                        {
+                            var newBatch = new StockBatch(
+                                storeId:    voucher.StoreId,
+                                skuId:      item.SkuId,
+                                batchNo:    batchNo,
+                                qty:        item.Qty,
+                                expiryDate: item.ExpiryDate);
+                            await _stockBatchRepository.AddAsync(newBatch, ct);
+                            batchMap[batchKey] = newBatch;
+                            continue;
+                        }
+                        batchMap[batchKey] = existingBatch;
+                    }
 
-                    if (existingBatch is null)
-                    {
-                        var newBatch = new StockBatch(
-                            storeId:    freshVoucher.StoreId,
-                            skuId:      item.SkuId,
-                            batchNo:    batchNo,
-                            qty:        item.Qty,
-                            expiryDate: item.ExpiryDate);
-                        await _stockBatchRepository.AddAsync(newBatch, ct);
-                    }
-                    else
-                    {
-                        if (existingBatch.ExpiryDate != item.ExpiryDate)
-                            throw new InventoryStateException("Inventory.BatchExpiryMismatch", "Mã lô đã tồn tại với hạn sử dụng khác.");
-                        existingBatch.AddQty(item.Qty);
-                    }
+                    existingBatch.AddQty(item.Qty);
                 }
 
                 await _unitOfWork.SaveChangesAsync(ct);
@@ -286,8 +286,13 @@ public class ImportStockInVoucherCommandHandler : ICommandHandler<ImportStockInV
 
             if (completeResult.IsFailure)
             {
-                errors.Add($"Lưu phiếu nháp thành công nhưng lỗi khi hoàn thành tồn kho: {completeResult.Error.Message}");
+                return Result<ImportStockInVoucherResultDto>.Failure(completeResult.Error);
             }
+        }
+        else
+        {
+            await _stockInVoucherRepository.AddAsync(voucher, cancellationToken);
+            await _unitOfWork.SaveChangesAsync(cancellationToken);
         }
 
         var voucherCode = $"NK-{voucher.Id.ToString()[..8].ToUpperInvariant()}";

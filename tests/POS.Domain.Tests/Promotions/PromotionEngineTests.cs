@@ -390,4 +390,102 @@ public class PromotionEngineTests
     sw.ElapsedMilliseconds.Should().BeLessThan(5);
     result.GrandTotal.Should().BeGreaterThan(0);
   }
+
+  [Fact]
+  public void Evaluate_OnePercentCartPromo_ShouldApplyOnePercentNot100Percent()
+  {
+    var item = new PromotionCartItem(_skuCoffee, "SKU-CF", _catBeverages, Quantity: 1, UnitPrice: 100_000m);
+    var cart = new PromotionCart(_storeId, [item]);
+    var promo = new Promotion(_storeId, "Giảm 1%", PromotionType.CartPercent, 1m);
+
+    var result = _engine.Evaluate(cart, [promo], DateTime.UtcNow);
+
+    result.TotalDiscount.Should().Be(1_000m);
+    result.GrandTotal.Should().Be(99_000m);
+  }
+
+  [Fact]
+  public void Evaluate_HappyHour_OvernightWindowAndStoreUtcOffset_MatchesLocalTime()
+  {
+    // 16:30 UTC + 07:00 = 23:30 Local (within 22:00 - 02:00 overnight window)
+    var utcNow = DateTime.UtcNow.Date.AddHours(16).AddMinutes(30);
+    var item = new PromotionCartItem(_skuCoffee, "SKU-CF", _catBeverages, Quantity: 1, UnitPrice: 100_000m);
+    var cart = new PromotionCart(_storeId, [item], StoreUtcOffset: TimeSpan.FromHours(7));
+    var promo = new Promotion(
+        _storeId,
+        "Giờ vàng đêm",
+        PromotionType.HappyHour,
+        20m,
+        conditionsJson: "{\"startTime\":\"22:00:00\",\"endTime\":\"02:00:00\"}");
+
+    var result = _engine.Evaluate(cart, [promo], utcNow);
+
+    result.TotalDiscount.Should().Be(20_000m);
+  }
+
+  [Fact]
+  public void Evaluate_BuyXGetY_CrossSkuMaxDiscount_ShouldNotClawBackPriorStackedPromo()
+  {
+    var buyItem = new PromotionCartItem(_skuCoffee, "SKU-CF", _catBeverages, Quantity: 2, UnitPrice: 50_000m); // 100k
+    var giftItem = new PromotionCartItem(_skuTea, "SKU-TEA", _catBeverages, Quantity: 1, UnitPrice: 40_000m); // 40k
+    var cart = new PromotionCart(_storeId, [buyItem, giftItem]);
+
+    var stackedFirst = new Promotion(
+        _storeId,
+        "Giảm 10% cà phê",
+        PromotionType.PercentSku,
+        10m,
+        priority: 20,
+        isStackable: true,
+        appliesTo: PromotionAppliesTo.SKU);
+    stackedFirst.AddTargetSku(_skuCoffee);
+
+    var buyXGetY = new Promotion(
+        _storeId,
+        "Mua 2 CF tặng trà tối đa 15k",
+        PromotionType.BuyXGetY,
+        0m,
+        maxDiscountAmount: 15_000m,
+        conditionsJson: JsonSerializer.Serialize(new { buyQty = 2, getQty = 1, freeSkuId = _skuTea }),
+        priority: 10,
+        isStackable: true,
+        appliesTo: PromotionAppliesTo.SKU);
+    buyXGetY.AddTargetSku(_skuCoffee);
+
+    var result = _engine.Evaluate(cart, [stackedFirst, buyXGetY], DateTime.UtcNow);
+
+    // 10k from stackedFirst (Coffee) + 15k capped from buyXGetY (Tea) = 25k total
+    result.TotalDiscount.Should().Be(25_000m);
+    result.ItemDiscounts.First(d => d.SkuId == _skuCoffee).DiscountAmount.Should().Be(10_000m);
+    result.ItemDiscounts.First(d => d.SkuId == _skuTea).DiscountAmount.Should().Be(15_000m);
+  }
+
+  [Fact]
+  public void Evaluate_HigherPriorityExclusiveCartPromo_BlocksLowerPriorityLinePromo()
+  {
+    var item = new PromotionCartItem(_skuCoffee, "SKU-CF", _catBeverages, Quantity: 1, UnitPrice: 100_000m);
+    var cart = new PromotionCart(_storeId, [item]);
+
+    var exclusiveCart = new Promotion(
+        _storeId,
+        "VIP Exclusive 30k",
+        PromotionType.CartFixed,
+        30_000m,
+        priority: 100,
+        isExclusive: true);
+
+    var linePromo = new Promotion(
+        _storeId,
+        "SKU 10%",
+        PromotionType.PercentSku,
+        10m,
+        priority: 10,
+        isStackable: true);
+
+    var result = _engine.Evaluate(cart, [linePromo, exclusiveCart], DateTime.UtcNow);
+
+    result.AppliedPromotions.Should().HaveCount(1);
+    result.AppliedPromotions[0].PromotionName.Should().Be("VIP Exclusive 30k");
+    result.TotalDiscount.Should().Be(30_000m);
+  }
 }

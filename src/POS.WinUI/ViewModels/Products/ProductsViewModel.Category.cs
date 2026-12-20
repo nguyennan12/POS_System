@@ -1,4 +1,6 @@
 using System;
+using System.Collections.Generic;
+using System.Collections.ObjectModel;
 using System.Linq;
 using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
@@ -9,6 +11,53 @@ namespace POS.WinUI.ViewModels.Products;
 
 public partial class ProductsViewModel
 {
+    public ObservableCollection<CategoryItemModel> ParentCategoryOptions { get; } = new();
+
+    private void RebuildParentCategoryOptions(Guid? excludeCategoryId)
+    {
+        ParentCategoryOptions.Clear();
+        ParentCategoryOptions.Add(new CategoryItemModel { Id = Guid.Empty, Name = "Không có (Danh mục gốc)" });
+
+        var excludedIds = new HashSet<Guid>();
+        if (excludeCategoryId.HasValue && excludeCategoryId.Value != Guid.Empty)
+        {
+            var targetNode = FindCategoryInTree(CategoriesTree, excludeCategoryId.Value);
+            if (targetNode != null)
+            {
+                CollectSubtreeIds(targetNode, excludedIds);
+            }
+            else
+            {
+                excludedIds.Add(excludeCategoryId.Value);
+            }
+        }
+
+        foreach (var opt in CategoryFilterOptions)
+        {
+            if (opt.Id == Guid.Empty || excludedIds.Contains(opt.Id)) continue;
+            ParentCategoryOptions.Add(opt);
+        }
+    }
+
+    private static CategoryItemModel? FindCategoryInTree(IEnumerable<CategoryItemModel> nodes, Guid id)
+    {
+        foreach (var node in nodes)
+        {
+            if (node.Id == id) return node;
+            var found = FindCategoryInTree(node.SubCategories, id);
+            if (found != null) return found;
+        }
+        return null;
+    }
+
+    private static void CollectSubtreeIds(CategoryItemModel node, HashSet<Guid> acc)
+    {
+        if (!acc.Add(node.Id)) return;
+        foreach (var child in node.SubCategories)
+        {
+            CollectSubtreeIds(child, acc);
+        }
+    }
     // ── Trạng thái Modal Quản Lý Danh Mục ──
     [ObservableProperty]
     private bool _isCategoryModalOpen = false;
@@ -42,7 +91,8 @@ public partial class ProductsViewModel
         IsCategoryEditMode = false;
         CategoryEditId = Guid.Empty;
         CategoryEditName = string.Empty;
-        CategoryEditSelectedParent = null;
+        RebuildParentCategoryOptions(null);
+        CategoryEditSelectedParent = ParentCategoryOptions.FirstOrDefault();
         CategoryEditDisplayOrder = CategoriesTree.Count + 1;
         CategoryEditIsVisible = true;
         CategoryEditErrorMessage = string.Empty;
@@ -63,7 +113,10 @@ public partial class ProductsViewModel
         CategoryEditIsVisible = cat.IsVisible;
         CategoryEditErrorMessage = string.Empty;
 
-        CategoryEditSelectedParent = CategoryFilterOptions.FirstOrDefault(c => c.Id == cat.ParentId);
+        RebuildParentCategoryOptions(cat.Id);
+        CategoryEditSelectedParent = cat.ParentId.HasValue
+            ? ParentCategoryOptions.FirstOrDefault(c => c.Id == cat.ParentId.Value) ?? ParentCategoryOptions.FirstOrDefault()
+            : ParentCategoryOptions.FirstOrDefault();
 
         OnPropertyChanged(nameof(CategoryModalTitle));
         IsCategoryModalOpen = true;
@@ -108,6 +161,10 @@ public partial class ProductsViewModel
                 {
                     ShowStatus($"Tạo danh mục '{CategoryEditName}' thành công!");
                     CloseCategoryModal();
+                    _queryCache.InvalidateByPrefix("categories");
+                    _queryCache.InvalidateByPrefix("products");
+                    _queryCache.InvalidateByPrefix("kpi");
+                    _queryCache.InvalidateByPrefix("pos-catalog");
                     await LoadCategoriesAsync();
                 }
                 else
@@ -130,6 +187,10 @@ public partial class ProductsViewModel
                 {
                     ShowStatus($"Cập nhật danh mục '{CategoryEditName}' thành công!");
                     CloseCategoryModal();
+                    _queryCache.InvalidateByPrefix("categories");
+                    _queryCache.InvalidateByPrefix("products");
+                    _queryCache.InvalidateByPrefix("kpi");
+                    _queryCache.InvalidateByPrefix("pos-catalog");
                     await LoadCategoriesAsync();
                 }
                 else

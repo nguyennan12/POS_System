@@ -1,6 +1,7 @@
 using MediatR;
 using POS.Application.Abstractions.Auth;
 using POS.Application.Abstractions.Persistence;
+using POS.Application.UseCases.Stores.Errors;
 using POS.Domain.Common;
 using POS.Domain.Promotions;
 using POS.Domain.Promotions.Enums;
@@ -14,7 +15,8 @@ public class CreatePromotionCommandHandler(
     ISkuRepository skuRepository,
     IEmployeeRepository employeeRepository,
     IUnitOfWork unitOfWork,
-    ICurrentUser currentUser)
+    ICurrentUser currentUser,
+    IStoreAccessPolicy storeAccessPolicy)
     : IRequestHandler<CreatePromotionCommand, Result<PromotionDetailDto>>
 {
     public async Task<Result<PromotionDetailDto>> Handle(CreatePromotionCommand request, CancellationToken cancellationToken)
@@ -31,10 +33,30 @@ public class CreatePromotionCommandHandler(
             return PromotionErrors.InvalidCreator;
         }
 
+        Guid storeId;
+        if (request.StoreId.HasValue && request.StoreId.Value != Guid.Empty)
+        {
+            var storeContext = storeAccessPolicy.EnforceStoreAccess(request.StoreId.Value);
+            if (storeContext.IsFailure) return storeContext.Error;
+            storeId = storeContext.Value;
+        }
+        else if (currentUser.StoreId.HasValue && currentUser.StoreId.Value != Guid.Empty)
+        {
+            var storeContext = storeAccessPolicy.EnforceStoreAccess(currentUser.StoreId.Value);
+            if (storeContext.IsFailure) return storeContext.Error;
+            storeId = storeContext.Value;
+        }
+        else if (currentUser.IsChainOwner && employee.StoreId.HasValue && employee.StoreId.Value != Guid.Empty)
+        {
+            storeId = employee.StoreId.Value;
+        }
+        else
+        {
+            return StoreErrors.StoreRequired;
+        }
+
         var type = Enum.Parse<PromotionType>(request.Type, true);
         var appliesTo = Enum.Parse<PromotionAppliesTo>(request.AppliesTo, true);
-
-        var storeId = request.StoreId ?? (currentUser.IsChainOwner ? Guid.Empty : (currentUser.StoreId ?? Guid.Empty));
 
         var promotion = new Promotion(
             storeId: storeId,
@@ -60,7 +82,7 @@ public class CreatePromotionCommandHandler(
             foreach (var categoryId in distinctCategoryIds)
             {
                 var category = await categoryRepository.GetByIdAsync(categoryId, cancellationToken);
-                if (category is null)
+                if (category is null || category.StoreId != storeId)
                 {
                     return PromotionErrors.CategoryNotFound;
                 }
@@ -71,7 +93,7 @@ public class CreatePromotionCommandHandler(
         {
             var distinctSkuIds = request.TargetSkuIds.Distinct().ToList();
             var existingSkus = await skuRepository.GetByIdsWithProductAsync(distinctSkuIds, cancellationToken);
-            if (existingSkus.Count != distinctSkuIds.Count)
+            if (existingSkus.Count != distinctSkuIds.Count || existingSkus.Any(s => s.StoreId != storeId))
             {
                 return PromotionErrors.SkuNotFound;
             }

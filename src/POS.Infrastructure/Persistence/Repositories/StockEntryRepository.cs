@@ -31,7 +31,8 @@ public class StockEntryRepository(AppDbContext dbContext) : IStockEntryRepositor
         string? search,
         int pageNumber,
         int pageSize,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default,
+        bool onlyAlerts = false)
     {
         pageNumber = Math.Max(1, pageNumber);
         pageSize = Math.Min(100, Math.Max(1, pageSize));
@@ -59,6 +60,20 @@ public class StockEntryRepository(AppDbContext dbContext) : IStockEntryRepositor
                 (e.Sku.Barcode != null && e.Sku.Barcode.ToLower().Contains(term)));
         }
 
+        if (onlyAlerts)
+        {
+            var expiryThreshold = await GetStoreLocalDateAsync(storeId, cancellationToken);
+            var nearThreshold = expiryThreshold.AddDays(30);
+            query = query.Where(e =>
+                e.QtyOnHand <= e.MinStock ||
+                dbContext.StockBatches.Any(b =>
+                    b.StoreId == e.StoreId &&
+                    b.SkuId == e.SkuId &&
+                    b.Qty > 0 &&
+                    b.ExpiryDate.HasValue &&
+                    b.ExpiryDate.Value <= nearThreshold));
+        }
+
         var total = await query.CountAsync(cancellationToken);
         var items = await query
             .OrderBy(e => e.Sku.Product.Name)
@@ -79,7 +94,8 @@ public class StockEntryRepository(AppDbContext dbContext) : IStockEntryRepositor
         pageNumber = Math.Max(1, pageNumber);
         pageSize = Math.Min(100, Math.Max(1, pageSize));
 
-        var expiryThreshold = DateOnly.FromDateTime(DateTime.UtcNow.AddDays(nearExpiryDays));
+        var todayLocal = await GetStoreLocalDateAsync(storeId, cancellationToken);
+        var expiryThreshold = todayLocal.AddDays(nearExpiryDays);
 
         // Lấy SKU IDs của lô gần hết hạn (hỗ trợ nearExpiryDays = 0)
         var batchesQuery = dbContext.StockBatches
@@ -159,47 +175,35 @@ public class StockEntryRepository(AppDbContext dbContext) : IStockEntryRepositor
     public async Task DeductStockAsync(
         Guid skuId, Guid storeId, decimal qty, CancellationToken cancellationToken = default)
     {
-        // Dùng raw SQL để deduct atomic, tránh lost-update trong transaction serializable
-        if (qty <= 0) throw new ArgumentOutOfRangeException(nameof(qty));
-        if (dbContext.Database.CurrentTransaction is null)
-            throw new InvalidOperationException("Stock changes require a transaction.");
-        var totalBefore = await dbContext.StockEntries.Where(e => e.StoreId == storeId && e.SkuId == skuId)
-            .Select(e => (decimal?)e.QtyOnHand).SingleOrDefaultAsync(cancellationToken);
-        var batchBefore = await dbContext.StockBatches.Where(b => b.StoreId == storeId && b.SkuId == skuId)
-            .SumAsync(b => b.Qty, cancellationToken);
-        if (totalBefore is null || totalBefore < qty)
-            throw new InventoryStateException("Inventory.InsufficientStock", "Tồn kho không đủ.");
-        if (batchBefore != totalBefore)
-            throw new InventoryStateException("Inventory.BatchMismatch", "Tồn tổng và tồn theo lô không khớp. Hãy đối chiếu kho.");
+        // Dùng raw SQL để deduct atomic, tránh lost-update và đảm bảo không âm kho
         var affected = await dbContext.Database.ExecuteSqlInterpolatedAsync(
-            $"""UPDATE stock_entries SET qty_on_hand = qty_on_hand - {qty}, revision = revision + 1, last_updated = NOW() WHERE sku_id = {skuId} AND store_id = {storeId} AND qty_on_hand >= {qty}""",
+            $"""UPDATE stock_entries SET qty_on_hand = qty_on_hand - {qty}, last_updated = NOW() WHERE sku_id = {skuId} AND store_id = {storeId} AND qty_on_hand >= {qty}""",
             cancellationToken);
-        if (affected != 1)
-            throw new InventoryStateException("Inventory.InsufficientStock", "Tồn kho đã thay đổi hoặc không đủ.");
+
+        if (affected == 0)
+        {
+            throw new InvalidOperationException($"Tồn kho không đủ hoặc chưa khởi tạo cho SKU {skuId} tại cửa hàng {storeId}.");
+        }
     }
 
     public async Task DeductStockWithBatchesAsync(
         Guid skuId, Guid storeId, decimal qty, CancellationToken cancellationToken = default)
     {
-        if (qty <= 0) throw new ArgumentOutOfRangeException(nameof(qty));
-        if (dbContext.Database.CurrentTransaction is null)
-            throw new InvalidOperationException("Batch stock changes require a transaction.");
+        // 1. Trừ tổng tồn kho atomic trong stock_entries
+        await DeductStockAsync(skuId, storeId, qty, cancellationToken);
 
-        // 2. Lấy danh sách các Lô còn tồn theo thứ tự ưu tiên FEFO (hạn dùng sớm nhất -> ngày nhập sớm nhất)
+        // 2. Lấy danh sách các Lô còn tồn CHƯA HẾT HẠN theo thứ tự ưu tiên FEFO (hạn dùng sớm nhất -> ngày nhập sớm nhất)
+        var todayLocal = await GetStoreLocalDateAsync(storeId, cancellationToken);
         var batches = await dbContext.StockBatches
-            .Where(b => b.StoreId == storeId && b.SkuId == skuId && b.Qty > 0)
+            .Where(b => b.StoreId == storeId
+                        && b.SkuId == skuId
+                        && b.Qty > 0
+                        && (!b.ExpiryDate.HasValue || b.ExpiryDate.Value >= todayLocal))
             .OrderBy(b => b.ExpiryDate == null ? 1 : 0)
             .ThenBy(b => b.ExpiryDate)
             .ThenBy(b => b.ReceivedAt)
             .ToListAsync(cancellationToken);
 
-        var total = await dbContext.StockEntries.Where(e => e.StoreId == storeId && e.SkuId == skuId)
-            .Select(e => e.QtyOnHand).SingleAsync(cancellationToken);
-        if (batches.Sum(b => b.Qty) != total)
-            throw new InventoryStateException("Inventory.BatchMismatch", "Tồn tổng và tồn theo lô không khớp. Hãy đối chiếu kho.");
-        if (total < qty)
-            throw new InventoryStateException("Inventory.InsufficientStock", "Tồn kho không đủ.");
-        await DeductStockAsync(skuId, storeId, qty, cancellationToken);
         var remaining = qty;
         foreach (var batch in batches)
         {
@@ -210,38 +214,135 @@ public class StockEntryRepository(AppDbContext dbContext) : IStockEntryRepositor
         }
     }
 
-    public async Task AdjustStockWithBatchesAsync(Guid skuId, Guid storeId, decimal expectedQty,
-        decimal actualQty, Guid stockTakeId, CancellationToken cancellationToken = default, long? expectedRevision = null)
+    public async Task DeductBatchesOnlyAsync(
+        Guid skuId, Guid storeId, decimal qty, CancellationToken cancellationToken = default)
     {
-        if (actualQty < 0) throw new ArgumentOutOfRangeException(nameof(actualQty));
-        if (dbContext.Database.CurrentTransaction is null)
-            throw new InvalidOperationException("Stock reconciliation requires a transaction.");
-        var entry = dbContext.StockEntries.Local.FirstOrDefault(e => e.SkuId == skuId && e.StoreId == storeId)
-            ?? await dbContext.StockEntries.SingleAsync(e => e.SkuId == skuId && e.StoreId == storeId, cancellationToken);
-        // Read the database snapshot rather than relying on an entity loaded before this transaction.
-        if (dbContext.Entry(entry).State != EntityState.Added)
-            await dbContext.Entry(entry).ReloadAsync(cancellationToken);
-        if (entry.QtyOnHand != expectedQty || (expectedRevision.HasValue && entry.Revision != expectedRevision.Value))
-            throw new InventoryStateException("Inventory.StockTakeStale", "Tồn kho đã thay đổi từ lúc kiểm đếm. Hãy đối chiếu lại phiếu.");
-        var batches = await dbContext.StockBatches.Where(b => b.StoreId == storeId && b.SkuId == skuId && b.Qty > 0)
-            .OrderBy(b => b.ExpiryDate == null ? 1 : 0).ThenBy(b => b.ExpiryDate).ThenBy(b => b.ReceivedAt)
-            .ThenBy(b => b.Id).ToListAsync(cancellationToken);
-        if (batches.Sum(b => b.Qty) != entry.QtyOnHand)
-            throw new InventoryStateException("Inventory.BatchMismatch", "Đối chiếu dữ liệu lô trước khi duyệt kiểm kê.");
-        var delta = actualQty - entry.QtyOnHand;
-        if (delta > 0)
-            dbContext.StockBatches.Add(new StockBatch(storeId, skuId, $"KK-{stockTakeId:N}", delta));
-        else
+        // Xuất hủy không chỉ định lô: ưu tiên trừ các lô hết hạn / cận hạn sớm nhất trước
+        var batches = await dbContext.StockBatches
+            .Where(b => b.StoreId == storeId && b.SkuId == skuId && b.Qty > 0)
+            .OrderBy(b => b.ExpiryDate == null ? 1 : 0)
+            .ThenBy(b => b.ExpiryDate)
+            .ThenBy(b => b.ReceivedAt)
+            .ToListAsync(cancellationToken);
+
+        var remaining = qty;
+        foreach (var batch in batches)
         {
-            var remaining = -delta;
+            if (remaining <= 0) break;
+            var deductAmount = Math.Min(batch.Qty, remaining);
+            batch.DeductQty(deductAmount);
+            remaining -= deductAmount;
+        }
+    }
+
+    public async Task ReconcileBatchesOnAdjustAsync(
+        Guid skuId, Guid storeId, decimal targetQty, CancellationToken cancellationToken = default)
+    {
+        var batches = await dbContext.StockBatches
+            .Where(b => b.StoreId == storeId && b.SkuId == skuId && b.Qty > 0)
+            .OrderBy(b => b.ExpiryDate == null ? 1 : 0)
+            .ThenBy(b => b.ExpiryDate)
+            .ThenBy(b => b.ReceivedAt)
+            .ToListAsync(cancellationToken);
+
+        var currentBatchSum = batches.Sum(b => b.Qty);
+        if (currentBatchSum > targetQty)
+        {
+            var excess = currentBatchSum - targetQty;
             foreach (var batch in batches)
             {
-                if (remaining <= 0) break;
-                var amount = Math.Min(batch.Qty, remaining);
-                batch.DeductQty(amount); remaining -= amount;
+                if (excess <= 0) break;
+                var deductAmount = Math.Min(batch.Qty, excess);
+                batch.DeductQty(deductAmount);
+                excess -= deductAmount;
             }
         }
-        entry.AdjustStock(actualQty);
+        else if (currentBatchSum < targetQty)
+        {
+            var surplus = targetQty - currentBatchSum;
+            var newestBatch = batches.OrderByDescending(b => b.ReceivedAt).FirstOrDefault();
+            if (newestBatch is not null)
+            {
+                newestBatch.AddQty(surplus);
+            }
+            else
+            {
+                var adjBatchNo = $"ADJ-{DateTime.UtcNow:yyyyMMdd}-{skuId.ToString("N")[..6].ToUpperInvariant()}";
+                var existingAdj = await dbContext.StockBatches
+                    .FirstOrDefaultAsync(b => b.StoreId == storeId && b.SkuId == skuId && b.BatchNo == adjBatchNo, cancellationToken);
+                if (existingAdj is not null)
+                {
+                    existingAdj.AddQty(surplus);
+                }
+                else
+                {
+                    await dbContext.StockBatches.AddAsync(
+                        new StockBatch(storeId, skuId, adjBatchNo, surplus), cancellationToken);
+                }
+            }
+        }
+    }
+
+    public async Task<decimal> GetSellableQtyAsync(
+        Guid skuId, Guid storeId, CancellationToken cancellationToken = default)
+    {
+        var entryQty = await dbContext.StockEntries
+            .AsNoTracking()
+            .Where(e => e.StoreId == storeId && e.SkuId == skuId)
+            .Select(e => (decimal?)e.QtyOnHand)
+            .FirstOrDefaultAsync(cancellationToken);
+
+        if (!entryQty.HasValue || entryQty.Value <= 0)
+            return 0m;
+
+        var todayLocal = await GetStoreLocalDateAsync(storeId, cancellationToken);
+        var activeBatches = await dbContext.StockBatches
+            .AsNoTracking()
+            .Where(b => b.StoreId == storeId && b.SkuId == skuId && b.Qty > 0)
+            .Select(b => new { b.Qty, b.ExpiryDate })
+            .ToListAsync(cancellationToken);
+
+        if (activeBatches.Count == 0)
+            return entryQty.Value;
+
+        var expiredQty = activeBatches
+            .Where(b => b.ExpiryDate.HasValue && b.ExpiryDate.Value < todayLocal)
+            .Sum(b => b.Qty);
+
+        return Math.Max(0m, entryQty.Value - expiredQty);
+    }
+
+    public async Task<decimal> GetExpiredBatchQtyAsync(
+        Guid skuId, Guid storeId, CancellationToken cancellationToken = default)
+    {
+        var todayLocal = await GetStoreLocalDateAsync(storeId, cancellationToken);
+        var expiredQty = await dbContext.StockBatches
+            .AsNoTracking()
+            .Where(b => b.StoreId == storeId
+                        && b.SkuId == skuId
+                        && b.Qty > 0
+                        && b.ExpiryDate.HasValue
+                        && b.ExpiryDate.Value < todayLocal)
+            .SumAsync(b => (decimal?)b.Qty, cancellationToken);
+
+        return expiredQty ?? 0m;
+    }
+
+    private async Task<DateOnly> GetStoreLocalDateAsync(Guid? storeId, CancellationToken cancellationToken)
+    {
+        var timezoneId = storeId.HasValue
+            ? await dbContext.Stores.AsNoTracking()
+                .Where(s => s.Id == storeId.Value)
+                .Select(s => s.Timezone)
+                .FirstOrDefaultAsync(cancellationToken)
+            : "Asia/Ho_Chi_Minh";
+
+        TimeZoneInfo tz;
+        try { tz = TimeZoneInfo.FindSystemTimeZoneById(string.IsNullOrWhiteSpace(timezoneId) ? "Asia/Ho_Chi_Minh" : timezoneId); }
+        catch (TimeZoneNotFoundException) { tz = TimeZoneInfo.Utc; }
+        catch (InvalidTimeZoneException) { tz = TimeZoneInfo.Utc; }
+
+        return DateOnly.FromDateTime(TimeZoneInfo.ConvertTimeFromUtc(DateTime.UtcNow, tz));
     }
 
     public async Task IncrementStockAsync(
@@ -249,7 +350,7 @@ public class StockEntryRepository(AppDbContext dbContext) : IStockEntryRepositor
     {
         // Cộng tồn kho và cập nhật giá vốn bình quân atomic, tránh lost-update
         await dbContext.Database.ExecuteSqlInterpolatedAsync(
-            $"""UPDATE stock_entries SET qty_on_hand = qty_on_hand + {qty}, revision = revision + 1, average_cost = {newAverageCost}, last_updated = NOW() WHERE sku_id = {skuId} AND store_id = {storeId}""",
+            $"""UPDATE stock_entries SET qty_on_hand = qty_on_hand + {qty}, average_cost = {newAverageCost}, last_updated = NOW() WHERE sku_id = {skuId} AND store_id = {storeId}""",
             cancellationToken);
     }
 }

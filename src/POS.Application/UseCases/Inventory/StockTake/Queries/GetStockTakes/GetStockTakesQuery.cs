@@ -1,3 +1,4 @@
+using POS.Application.Abstractions.Auth;
 using POS.Application.Abstractions.Messaging;
 using POS.Application.UseCases.Inventory;
 
@@ -10,7 +11,10 @@ public record GetStockTakesQuery(
     DateTimeOffset? To = null,
     int PageNumber = 1,
     int PageSize = 20
-) : IQuery<PagedStockTakeList>;
+) : IQuery<PagedStockTakeList>, IRequirePermission
+{
+    public string RequiredPermission => "stock_takes:manage";
+}
 
 public record PagedStockTakeList(
     IReadOnlyList<StockTakeSummaryDto> Items,

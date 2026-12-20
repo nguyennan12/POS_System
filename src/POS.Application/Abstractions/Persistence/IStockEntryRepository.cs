@@ -15,7 +15,8 @@ public interface IStockEntryRepository
       string? search,
       int pageNumber,
       int pageSize,
-      CancellationToken cancellationToken = default);
+      CancellationToken cancellationToken = default,
+      bool onlyAlerts = false);
 
   ///  Trả về danh sách tồn kho cần cảnh báo: min-stock hoặc hàng cận hạn. Cũng trả về tập SkuId near-expiry.</summary>
   Task<(List<StockEntry> Items, int TotalCount, HashSet<Guid> NearExpirySkuIds)> GetAlertsAsync(
@@ -42,6 +43,18 @@ public interface IStockEntryRepository
 
   ///  Trừ tổng tồn kho và tự động trừ các lô còn hàng theo thứ tự hạn dùng gần nhất (FEFO).</summary>
   Task DeductStockWithBatchesAsync(Guid skuId, Guid storeId, decimal qty, CancellationToken cancellationToken = default);
+
+  ///  Trừ các lô hàng khi xuất hủy không chỉ định mã lô (ưu tiên lô hết hạn / cận hạn trước).</summary>
+  Task DeductBatchesOnlyAsync(Guid skuId, Guid storeId, decimal qty, CancellationToken cancellationToken = default);
+
+  ///  Đồng bộ số lượng các lô hàng khi phê duyệt kiểm kê (Adjust).</summary>
+  Task ReconcileBatchesOnAdjustAsync(Guid skuId, Guid storeId, decimal targetQty, CancellationToken cancellationToken = default);
+
+  ///  Kiểm tra số lượng có thể bán (loại trừ các lô đã hết hạn).</summary>
+  Task<decimal> GetSellableQtyAsync(Guid skuId, Guid storeId, CancellationToken cancellationToken = default);
+
+  ///  Tổng số lượng tồn kho đang nằm trong các lô đã hết hạn.</summary>
+  Task<decimal> GetExpiredBatchQtyAsync(Guid skuId, Guid storeId, CancellationToken cancellationToken = default);
 
   ///  Cộng tồn kho và cập nhật giá vốn bình quân bằng raw SQL atomic.</summary>
   Task IncrementStockAsync(Guid skuId, Guid storeId, decimal qty, decimal newAverageCost, CancellationToken cancellationToken = default);

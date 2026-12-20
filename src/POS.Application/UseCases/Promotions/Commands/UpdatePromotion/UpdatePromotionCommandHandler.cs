@@ -1,4 +1,5 @@
 using MediatR;
+using POS.Application.Abstractions.Auth;
 using POS.Application.Abstractions.Persistence;
 using POS.Domain.Common;
 using POS.Domain.Promotions.Enums;
@@ -8,6 +9,9 @@ namespace POS.Application.UseCases.Promotions.Commands.UpdatePromotion;
 
 public class UpdatePromotionCommandHandler(
     IPromotionRepository promotionRepository,
+    ICategoryRepository categoryRepository,
+    ISkuRepository skuRepository,
+    IStoreAccessPolicy storeAccessPolicy,
     IUnitOfWork unitOfWork)
     : IRequestHandler<UpdatePromotionCommand, Result<PromotionDetailDto>>
 {
@@ -17,6 +21,12 @@ public class UpdatePromotionCommandHandler(
         if (promotion is null)
         {
             return PromotionErrors.NotFound;
+        }
+
+        if (promotion.StoreId != Guid.Empty)
+        {
+            var storeContext = storeAccessPolicy.EnforceStoreAccess(promotion.StoreId);
+            if (storeContext.IsFailure) return storeContext.Error;
         }
 
         var type = Enum.Parse<PromotionType>(request.Type, true);
@@ -29,6 +39,28 @@ public class UpdatePromotionCommandHandler(
         if (effectiveValidTo.HasValue && effectiveValidTo.Value < effectiveValidFrom)
         {
             return PromotionErrors.InvalidDateRange;
+        }
+
+        if (appliesTo == PromotionAppliesTo.Category && request.TargetCategoryIds != null)
+        {
+            foreach (var categoryId in request.TargetCategoryIds.Distinct())
+            {
+                var category = await categoryRepository.GetByIdAsync(categoryId, cancellationToken);
+                if (category is null || (promotion.StoreId != Guid.Empty && category.StoreId != promotion.StoreId))
+                {
+                    return PromotionErrors.CategoryNotFound;
+                }
+            }
+        }
+        else if (appliesTo == PromotionAppliesTo.SKU && request.TargetSkuIds != null)
+        {
+            var distinctSkuIds = request.TargetSkuIds.Distinct().ToList();
+            var existingSkus = await skuRepository.GetByIdsWithProductAsync(distinctSkuIds, cancellationToken);
+            if (existingSkus.Count != distinctSkuIds.Count ||
+                (promotion.StoreId != Guid.Empty && existingSkus.Any(s => s.StoreId != promotion.StoreId)))
+            {
+                return PromotionErrors.SkuNotFound;
+            }
         }
 
         promotion.Update(

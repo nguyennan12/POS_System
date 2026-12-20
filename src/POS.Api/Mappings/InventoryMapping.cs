@@ -1,4 +1,6 @@
 using POS.Application.UseCases.Inventory;
+using POS.Application.UseCases.Inventory.StockIn.Commands.ImportStockInVoucher;
+using POS.Application.UseCases.Inventory.StockIn.Queries.PreviewStockInVoucher;
 using POS.Contracts.V1.Inventory;
 
 namespace POS.Api.Mappings;
@@ -127,5 +129,39 @@ public static class InventoryMapping
         dto.CreatedAt,
         dto.ApprovedAt,
         dto.Items.Select(i => i.ToResponse()).ToList().AsReadOnly()
+    );
+
+    public static ImportStockInVoucherResponse ToResponse(this ImportStockInVoucherResultDto dto) => new(
+        dto.VoucherId,
+        dto.VoucherCode,
+        dto.TotalRows,
+        dto.SuccessCount,
+        dto.FailureCount,
+        dto.TotalAmount,
+        dto.Errors
+    );
+
+    public static StockInImportPreviewResponse ToResponse(this StockInImportPreviewResultDto dto) => new(
+        dto.FileName,
+        dto.FileSizeBytes,
+        dto.SupplierId,
+        dto.SupplierName,
+        dto.TotalRows,
+        dto.ValidRowsCount,
+        dto.ErrorRowsCount,
+        dto.TotalEstimatedAmount,
+        dto.PreviewItems.Select(r => new StockInImportPreviewRowDto(
+            r.RowNumber,
+            r.Barcode,
+            r.SkuCode,
+            r.ProductName,
+            r.Qty,
+            r.UnitPrice,
+            r.TotalAmount,
+            r.BatchNo,
+            r.ExpiryDate,
+            r.IsValid,
+            r.ErrorMessage)).ToList().AsReadOnly(),
+        dto.Errors
     );
 }

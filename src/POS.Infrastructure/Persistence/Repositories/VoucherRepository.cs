@@ -46,9 +46,15 @@ public class VoucherRepository(AppDbContext dbContext) : IVoucherRepository
         bool? isActive,
         int pageNumber,
         int pageSize,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default,
+        Guid? storeId = null)
     {
         var query = dbContext.Vouchers.AsNoTracking().Include(v => v.Promotion).AsQueryable();
+
+        if (storeId.HasValue && storeId.Value != Guid.Empty)
+        {
+            query = query.Where(v => v.Promotion.StoreId == Guid.Empty || v.Promotion.StoreId == storeId.Value);
+        }
 
         if (!string.IsNullOrWhiteSpace(code))
         {

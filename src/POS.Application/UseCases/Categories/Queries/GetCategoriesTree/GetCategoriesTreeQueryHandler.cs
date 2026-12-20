@@ -28,15 +28,16 @@ internal sealed class GetCategoriesTreeQueryHandler : IQueryHandler<GetCategorie
 
         var categories = await _categoryRepository.GetAllByStoreIdAsync(storeContext.Value, cancellationToken);
 
-        var responseList = BuildTree(categories, null);
+        var visited = new HashSet<Guid>();
+        var responseList = BuildTree(categories, null, visited);
         
         return responseList;
     }
 
-    private List<CategoryDto> BuildTree(List<Category> allCategories, Guid? parentId)
+    private List<CategoryDto> BuildTree(List<Category> allCategories, Guid? parentId, HashSet<Guid> visited)
     {
         return allCategories
-            .Where(c => c.ParentId == parentId)
+            .Where(c => c.ParentId == parentId && visited.Add(c.Id))
             .OrderBy(c => c.DisplayOrder)
             .Select(c => new CategoryDto(
                 c.Id,
@@ -46,7 +47,7 @@ internal sealed class GetCategoriesTreeQueryHandler : IQueryHandler<GetCategorie
                 c.ImageUrl,
                 c.IsVisible,
                 c.CreatedAt,
-                BuildTree(allCategories, c.Id)
+                BuildTree(allCategories, c.Id, visited)
             ))
             .ToList();
     }

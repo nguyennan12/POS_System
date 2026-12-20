@@ -10,7 +10,8 @@ public record GetInventorySummaryQuery(
     string? Search,
     int PageNumber,
     int PageSize,
-    Guid? StoreId = null
+    Guid? StoreId = null,
+    bool OnlyAlerts = false
 ) : IQuery<PagedStockEntryList>, IRequirePermission
 {
     public string RequiredPermission => "inventory:read";

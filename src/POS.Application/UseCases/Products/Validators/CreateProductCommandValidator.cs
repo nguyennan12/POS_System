@@ -16,7 +16,7 @@ public class CreateProductCommandValidator : AbstractValidator<CreateProductComm
 
         RuleFor(x => x.BaseUnit)
             .NotEmpty().WithMessage("Đơn vị cơ bản không được để trống.")
-            .MaximumLength(50).WithMessage("Đơn vị cơ bản không được vượt quá 50 ký tự.");
+            .MaximumLength(30).WithMessage("Đơn vị cơ bản không được vượt quá 30 ký tự.");
 
         RuleFor(x => x.Description)
             .MaximumLength(2000).WithMessage("Mô tả không được vượt quá 2000 ký tự.")
@@ -30,11 +30,11 @@ public class CreateProductCommandValidator : AbstractValidator<CreateProductComm
         {
             sku.RuleFor(s => s.SkuCode)
                 .NotEmpty().WithMessage("Mã SKU không được để trống.")
-                .MaximumLength(100).WithMessage("Mã SKU không được vượt quá 100 ký tự.");
+                .MaximumLength(50).WithMessage("Mã SKU không được vượt quá 50 ký tự.");
 
             sku.RuleFor(s => s.Barcode)
                 .NotEmpty().WithMessage("Mã vạch không được để trống.")
-                .MaximumLength(100).WithMessage("Mã vạch không được vượt quá 100 ký tự.");
+                .MaximumLength(50).WithMessage("Mã vạch không được vượt quá 50 ký tự.");
 
             sku.RuleFor(s => s.SellPrice)
                 .GreaterThanOrEqualTo(0).WithMessage("Giá bán phải >= 0.");

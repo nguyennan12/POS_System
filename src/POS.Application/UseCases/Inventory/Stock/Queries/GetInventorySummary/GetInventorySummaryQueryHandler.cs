@@ -36,7 +36,8 @@ public class GetInventorySummaryQueryHandler(
             query.Search,
             query.PageNumber,
             query.PageSize,
-            cancellationToken);
+            cancellationToken,
+            query.OnlyAlerts);
 
         var dtos = items.Select(e => e.ToDto()).ToList();
         return new PagedStockEntryList(dtos, total, query.PageNumber, query.PageSize);

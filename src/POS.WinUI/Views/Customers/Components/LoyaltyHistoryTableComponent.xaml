@@ -10,191 +10,156 @@
             <RowDefinition Height="Auto"/>
         </Grid.RowDefinitions>
 
-        <!-- Bộ lọc lịch sử điểm theo khách hàng & loại biến động -->
-        <Border Grid.Row="0" Background="#FFFFFF" BorderBrush="#E2E8F0" BorderThickness="1" CornerRadius="12" Padding="14,12" Margin="0,0,0,14">
-            <Grid>
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="1.6*"/>
-                    <ColumnDefinition Width="10"/>
-                    <ColumnDefinition Width="1*"/>
-                    <ColumnDefinition Width="10"/>
-                    <ColumnDefinition Width="Auto"/>
-                    <ColumnDefinition Width="8"/>
-                    <ColumnDefinition Width="Auto"/>
-                </Grid.ColumnDefinitions>
-
-                <StackPanel Grid.Column="0">
-                    <TextBlock Text="Khách hàng" FontSize="11.5" FontWeight="SemiBold" Foreground="#64748B" Margin="0,0,0,4"/>
-                    <ComboBox ItemsSource="{Binding HistoryCustomerOptions}"
-                              SelectedItem="{Binding HistorySelectedCustomerOption, Mode=TwoWay}"
-                              DisplayMemberPath="DisplayName"
-                              Style="{StaticResource WorkspaceCombo}"/>
-                </StackPanel>
-
-                <StackPanel Grid.Column="2">
-                    <TextBlock Text="Loại biến động" FontSize="11.5" FontWeight="SemiBold" Foreground="#64748B" Margin="0,0,0,4"/>
-                    <ComboBox ItemsSource="{Binding HistoryTypeOptions}"
-                              SelectedItem="{Binding HistorySelectedTypeOption, Mode=TwoWay}"
-                              DisplayMemberPath="DisplayName"
-                              Style="{StaticResource WorkspaceCombo}"/>
-                </StackPanel>
-
-                <Button Grid.Column="4" Command="{Binding ClearHistoryFilterCommand}" Style="{StaticResource WorkspaceOutlineButton}" VerticalAlignment="Bottom">
-                    <StackPanel Orientation="Horizontal">
-                        <ui:SymbolIcon Symbol="Dismiss24" FontSize="14" Margin="0,0,6,0"/>
-                        <TextBlock Text="Tất cả"/>
-                    </StackPanel>
-                </Button>
-
-                <Button Grid.Column="6" Command="{Binding ReloadHistoryCommand}" Style="{StaticResource WorkspacePrimaryButton}" VerticalAlignment="Bottom">
+        <!-- Khách hàng đang chọn tra cứu -->
+        <Border Grid.Row="0" Background="#F8FAFC" BorderBrush="#E2E8F0" BorderThickness="1" CornerRadius="12" Padding="16,12" Margin="0,0,0,14">
+            <DockPanel VerticalAlignment="Center">
+                <Button DockPanel.Dock="Right" Command="{Binding RefreshCommand}" Style="{StaticResource OutlineButtonStyle}" Height="36" Padding="14,0">
                     <StackPanel Orientation="Horizontal">
                         <ui:SymbolIcon Symbol="ArrowClockwise24" FontSize="14" Margin="0,0,6,0"/>
-                        <TextBlock Text="Tải lại"/>
+                        <TextBlock Text="Tải lại nhật ký" FontSize="12.5"/>
                     </StackPanel>
                 </Button>
-            </Grid>
+                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                    <Border Width="34" Height="34" CornerRadius="10" Background="#EFF6FF" Margin="0,0,10,0">
+                        <ui:SymbolIcon Symbol="History24" FontSize="16" Foreground="#2563EB" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                    </Border>
+                    <StackPanel VerticalAlignment="Center">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="Nhật ký biến động điểm:" FontSize="13.5" FontWeight="SemiBold" Foreground="#64748B" Margin="0,0,6,0"/>
+                            <TextBlock Text="{Binding HistorySelectedCustomer.Name, TargetNullValue='Tất cả giao dịch gần đây'}" FontSize="13.5" FontWeight="Bold" Foreground="#0F172A"/>
+                        </StackPanel>
+                        <TextBlock Text="Theo dõi các giao dịch tích điểm từ hóa đơn, đổi điểm thanh toán và điều chỉnh từ quản trị viên" FontSize="12" Foreground="#94A3B8" Margin="0,2,0,0"/>
+                    </StackPanel>
+                </StackPanel>
+            </DockPanel>
         </Border>
 
         <!-- Bảng danh sách giao dịch điểm -->
         <Border Grid.Row="1" Background="#FFFFFF" BorderBrush="#E2E8F0" BorderThickness="1" CornerRadius="14">
             <Grid>
                 <DataGrid ItemsSource="{Binding PointTransactions}"
-                          Style="{StaticResource WorkspaceTable}"
-                          BorderThickness="0"
-                          Background="Transparent"
-                          MinHeight="280"
-                          MaxHeight="480"
-                          RowHeight="46">
-                    <DataGrid.Columns>
-                        <!-- Thời gian -->
-                        <DataGridTemplateColumn Header="THỜI GIAN" Width="150">
-                            <DataGridTemplateColumn.CellTemplate>
-                                <DataTemplate>
-                                    <TextBlock Text="{Binding CreatedAt, StringFormat='{}{0:dd/MM/yyyy HH:mm}'}" FontSize="12.5" Foreground="#64748B" VerticalAlignment="Center"/>
-                                </DataTemplate>
-                            </DataGridTemplateColumn.CellTemplate>
-                        </DataGridTemplateColumn>
+                              AutoGenerateColumns="False"
+                              CanUserAddRows="False"
+                              CanUserDeleteRows="False"
+                              IsReadOnly="True"
+                              GridLinesVisibility="Horizontal"
+                              HorizontalGridLinesBrush="#F1F5F9"
+                              HeadersVisibility="Column"
+                              BorderThickness="0"
+                              Background="Transparent"
+                              RowHeight="46">
+                        <DataGrid.ColumnHeaderStyle>
+                            <Style TargetType="DataGridColumnHeader">
+                                <Setter Property="Background" Value="#F8FAFC"/>
+                                <Setter Property="Foreground" Value="#475569"/>
+                                <Setter Property="FontWeight" Value="Bold"/>
+                                <Setter Property="FontSize" Value="12"/>
+                                <Setter Property="Height" Value="40"/>
+                                <Setter Property="Padding" Value="14,0"/>
+                                <Setter Property="BorderThickness" Value="0,0,0,1"/>
+                                <Setter Property="BorderBrush" Value="#E2E8F0"/>
+                            </Style>
+                        </DataGrid.ColumnHeaderStyle>
 
-                        <!-- Khách hàng -->
-                        <DataGridTemplateColumn Header="KHÁCH HÀNG" Width="210">
-                            <DataGridTemplateColumn.CellTemplate>
-                                <DataTemplate>
-                                    <StackPanel VerticalAlignment="Center">
-                                        <TextBlock Text="{Binding CustomerName, TargetNullValue='Khách hàng'}" FontSize="12.5" FontWeight="SemiBold" Foreground="#0F172A" TextTrimming="CharacterEllipsis"/>
-                                        <TextBlock Text="{Binding CustomerPhone, TargetNullValue='—'}" FontSize="11.5" Foreground="#64748B"/>
-                                    </StackPanel>
-                                </DataTemplate>
-                            </DataGridTemplateColumn.CellTemplate>
-                        </DataGridTemplateColumn>
+                        <DataGrid.Columns>
+                            <!-- Thời gian -->
+                            <DataGridTemplateColumn Header="THỜI GIAN" Width="160">
+                                <DataGridTemplateColumn.CellTemplate>
+                                    <DataTemplate>
+                                        <TextBlock Text="{Binding CreatedAt, StringFormat='{}{0:dd/MM/yyyy HH:mm}'}" FontSize="12.5" Foreground="#64748B" VerticalAlignment="Center" Margin="14,0"/>
+                                    </DataTemplate>
+                                </DataGridTemplateColumn.CellTemplate>
+                            </DataGridTemplateColumn>
 
-                        <!-- Loại giao dịch -->
-                        <DataGridTemplateColumn Header="LOẠI GIAO DỊCH" Width="165">
-                            <DataGridTemplateColumn.CellTemplate>
-                                <DataTemplate>
-                                    <Border CornerRadius="6" Padding="8,3" HorizontalAlignment="Left" VerticalAlignment="Center">
-                                        <Border.Style>
-                                            <Style TargetType="Border">
-                                                <Setter Property="Background" Value="#EFF6FF"/>
-                                                <Setter Property="BorderBrush" Value="#BFDBFE"/>
-                                                <Setter Property="BorderThickness" Value="1"/>
-                                                <Style.Triggers>
-                                                    <DataTrigger Binding="{Binding Type}" Value="Earn">
-                                                        <Setter Property="Background" Value="#ECFDF5"/>
-                                                        <Setter Property="BorderBrush" Value="#A7F3D0"/>
-                                                    </DataTrigger>
-                                                    <DataTrigger Binding="{Binding Type}" Value="Redeem">
-                                                        <Setter Property="Background" Value="#FFF7ED"/>
-                                                        <Setter Property="BorderBrush" Value="#FED7AA"/>
-                                                    </DataTrigger>
-                                                </Style.Triggers>
-                                            </Style>
-                                        </Border.Style>
-                                        <TextBlock FontSize="11.5" FontWeight="Bold">
-                                            <TextBlock.Style>
-                                                <Style TargetType="TextBlock">
-                                                    <Setter Property="Text" Value="{Binding Type}"/>
-                                                    <Setter Property="Foreground" Value="#2563EB"/>
+                            <!-- Loại giao dịch -->
+                            <DataGridTemplateColumn Header="LOẠI GIAO DỊCH" Width="180">
+                                <DataGridTemplateColumn.CellTemplate>
+                                    <DataTemplate>
+                                        <Border CornerRadius="6" Padding="8,3" HorizontalAlignment="Left" VerticalAlignment="Center" Margin="14,0">
+                                            <Border.Style>
+                                                <Style TargetType="Border">
+                                                    <Setter Property="Background" Value="#F1F5F9"/>
+                                                    <Setter Property="BorderBrush" Value="#E2E8F0"/>
+                                                    <Setter Property="BorderThickness" Value="1"/>
                                                     <Style.Triggers>
-                                                        <DataTrigger Binding="{Binding Type}" Value="Earn">
-                                                            <Setter Property="Text" Value="Tích điểm (+)"/>
-                                                            <Setter Property="Foreground" Value="#059669"/>
+                                                        <DataTrigger Binding="{Binding Type}" Value="Accrue">
+                                                            <Setter Property="Background" Value="#ECFDF5"/>
+                                                            <Setter Property="BorderBrush" Value="#A7F3D0"/>
                                                         </DataTrigger>
                                                         <DataTrigger Binding="{Binding Type}" Value="Redeem">
-                                                            <Setter Property="Text" Value="Đổi điểm (-)"/>
-                                                            <Setter Property="Foreground" Value="#EA580C"/>
+                                                            <Setter Property="Background" Value="#FFF7ED"/>
+                                                            <Setter Property="BorderBrush" Value="#FED7AA"/>
                                                         </DataTrigger>
-                                                        <DataTrigger Binding="{Binding Type}" Value="Adjust">
-                                                            <Setter Property="Text" Value="Điều chỉnh"/>
-                                                            <Setter Property="Foreground" Value="#2563EB"/>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </Border.Style>
+                                            <TextBlock Text="{Binding Type}" FontSize="11.5" FontWeight="Bold">
+                                                <TextBlock.Style>
+                                                    <Style TargetType="TextBlock">
+                                                        <Setter Property="Foreground" Value="#475569"/>
+                                                        <Style.Triggers>
+                                                            <DataTrigger Binding="{Binding Type}" Value="Accrue">
+                                                                <Setter Property="Text" Value="Tích điểm POS (+)"/>
+                                                                <Setter Property="Foreground" Value="#059669"/>
+                                                            </DataTrigger>
+                                                            <DataTrigger Binding="{Binding Type}" Value="Redeem">
+                                                                <Setter Property="Text" Value="Đổi điểm (-)"/>
+                                                                <Setter Property="Foreground" Value="#EA580C"/>
+                                                            </DataTrigger>
+                                                            <DataTrigger Binding="{Binding Type}" Value="Adjust">
+                                                                <Setter Property="Text" Value="Điều chỉnh thủ công"/>
+                                                                <Setter Property="Foreground" Value="#2563EB"/>
+                                                            </DataTrigger>
+                                                        </Style.Triggers>
+                                                    </Style>
+                                                </TextBlock.Style>
+                                            </TextBlock>
+                                        </Border>
+                                    </DataTemplate>
+                                </DataGridTemplateColumn.CellTemplate>
+                            </DataGridTemplateColumn>
+
+                            <!-- Số điểm biến động -->
+                            <DataGridTemplateColumn Header="SỐ ĐIỂM" Width="130">
+                                <DataGridTemplateColumn.CellTemplate>
+                                    <DataTemplate>
+                                        <TextBlock Text="{Binding Points, StringFormat='{}{0:+0;-0;0} đ'}" FontSize="13" FontWeight="Bold" VerticalAlignment="Center" Margin="14,0">
+                                            <TextBlock.Style>
+                                                <Style TargetType="TextBlock">
+                                                    <Setter Property="Foreground" Value="#16A34A"/>
+                                                    <Style.Triggers>
+                                                        <DataTrigger Binding="{Binding Type}" Value="Redeem">
+                                                            <Setter Property="Foreground" Value="#DC2626"/>
                                                         </DataTrigger>
                                                     </Style.Triggers>
                                                 </Style>
                                             </TextBlock.Style>
                                         </TextBlock>
-                                    </Border>
-                                </DataTemplate>
-                            </DataGridTemplateColumn.CellTemplate>
-                        </DataGridTemplateColumn>
+                                    </DataTemplate>
+                                </DataGridTemplateColumn.CellTemplate>
+                            </DataGridTemplateColumn>
 
-                        <!-- Số điểm biến động -->
-                        <DataGridTemplateColumn Header="SỐ ĐIỂM" Width="120">
-                            <DataGridTemplateColumn.CellTemplate>
-                                <DataTemplate>
-                                    <TextBlock Text="{Binding Points, StringFormat='{}{0:N0} đ'}" FontSize="13" FontWeight="Bold" VerticalAlignment="Center">
-                                        <TextBlock.Style>
-                                            <Style TargetType="TextBlock">
-                                                <Setter Property="Foreground" Value="#16A34A"/>
-                                                <Style.Triggers>
-                                                    <DataTrigger Binding="{Binding Type}" Value="Redeem">
-                                                        <Setter Property="Foreground" Value="#DC2626"/>
-                                                    </DataTrigger>
-                                                </Style.Triggers>
-                                            </Style>
-                                        </TextBlock.Style>
-                                    </TextBlock>
-                                </DataTemplate>
-                            </DataGridTemplateColumn.CellTemplate>
-                        </DataGridTemplateColumn>
-
-                        <!-- Ghi chú / Lý do -->
-                        <DataGridTemplateColumn Header="GHI CHÚ / LÝ DO" Width="*">
-                            <DataGridTemplateColumn.CellTemplate>
-                                <DataTemplate>
-                                    <TextBlock Text="{Binding Note, TargetNullValue='—'}" FontSize="12.5" Foreground="#334155" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
-                                </DataTemplate>
-                            </DataGridTemplateColumn.CellTemplate>
-                        </DataGridTemplateColumn>
-                    </DataGrid.Columns>
+                            <!-- Ghi chú / Lý do -->
+                            <DataGridTemplateColumn Header="GHI CHÚ / LÝ DO" Width="*" MinWidth="180">
+                                <DataGridTemplateColumn.CellTemplate>
+                                    <DataTemplate>
+                                        <TextBlock Text="{Binding Note, TargetNullValue='—'}" FontSize="12.5" Foreground="#334155" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" Margin="14,0"/>
+                                    </DataTemplate>
+                                </DataGridTemplateColumn.CellTemplate>
+                            </DataGridTemplateColumn>
+                        </DataGrid.Columns>
                 </DataGrid>
 
-                <!-- Loading State -->
-                <ui:ProgressRing Width="36" Height="36" IsIndeterminate="True"
-                                 Visibility="{Binding IsLoading, Converter={StaticResource BoolToVis}}"
-                                 HorizontalAlignment="Center" VerticalAlignment="Center"/>
-
                 <!-- Empty State -->
-                <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Margin="0,36,0,0"
-                            Visibility="{Binding IsHistoryEmpty, Converter={StaticResource BoolToVis}}" IsHitTestVisible="False">
-                    <Border Width="48" Height="48" CornerRadius="16" Background="#F8FAFC" BorderBrush="#E2E8F0" BorderThickness="1" HorizontalAlignment="Center" Margin="0,0,0,8">
-                        <ui:SymbolIcon Symbol="History24" FontSize="22" Foreground="#94A3B8" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center"
+                            Visibility="{Binding IsHistoryEmpty, Converter={StaticResource BoolToVis}}">
+                    <Border Width="56" Height="56" CornerRadius="18" Background="#F8FAFC" BorderBrush="#E2E8F0" BorderThickness="1" HorizontalAlignment="Center" Margin="0,0,0,10">
+                        <ui:SymbolIcon Symbol="History24" FontSize="24" Foreground="#94A3B8" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                     </Border>
-                    <TextBlock Text="Chưa có nhật ký giao dịch điểm nào" FontSize="13.5" FontWeight="SemiBold" Foreground="#475569" HorizontalAlignment="Center"/>
-                    <TextBlock Text="Các giao dịch tích điểm và đổi điểm tại quầy sẽ được ghi nhận tại đây." FontSize="12" Foreground="#94A3B8" Margin="0,2,0,0" HorizontalAlignment="Center"/>
+                    <TextBlock Text="Chưa có nhật ký giao dịch điểm nào" FontSize="13.5" FontWeight="SemiBold" Foreground="#64748B" HorizontalAlignment="Center"/>
+                    <TextBlock Text="Các giao dịch tích điểm và đổi điểm tại quầy sẽ được lưu tại đây" FontSize="12" Foreground="#94A3B8" Margin="0,3,0,0" HorizontalAlignment="Center"/>
                 </StackPanel>
             </Grid>
-        </Border>
-
-        <!-- Thanh phân trang -->
-        <Border Grid.Row="2" Background="#FFFFFF" BorderBrush="#E2E8F0" BorderThickness="1" CornerRadius="12" Padding="16,10" Margin="0,14,0,0">
-            <DockPanel LastChildFill="False">
-                <TextBlock DockPanel.Dock="Left" VerticalAlignment="Center" FontSize="12.5" Foreground="#64748B">
-                    <Run Text="Trang "/><Run Text="{Binding HistoryPageNumber}" FontWeight="Bold" Foreground="#0F172A"/><Run Text=" / "/><Run Text="{Binding HistoryTotalPages}"/><Run Text=" (Tổng cộng "/><Run Text="{Binding HistoryTotalCount}" FontWeight="Bold" Foreground="#0F172A"/><Run Text=" giao dịch)"/>
-                </TextBlock>
-                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
-                    <Button Command="{Binding PreviousHistoryPageCommand}" IsEnabled="{Binding CanPreviousHistoryPage}" Style="{StaticResource OutlineButtonStyle}" Height="34" Padding="12,0" Margin="0,0,8,0" Content="&lt; Trước"/>
-                    <Button Command="{Binding NextHistoryPageCommand}" IsEnabled="{Binding CanNextHistoryPage}" Style="{StaticResource OutlineButtonStyle}" Height="34" Padding="12,0" Content="Sau &gt;"/>
-                </StackPanel>
-            </DockPanel>
         </Border>
     </Grid>
 </UserControl>

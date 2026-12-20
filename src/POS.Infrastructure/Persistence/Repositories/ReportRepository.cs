@@ -251,8 +251,7 @@ public class ReportRepository : IReportRepository
             else
             {
                 // Never sold: calculate days since SKU creation
-                var daysSinceCreation = Math.Max(0, (int)(nowUtc - (entry.Sku?.CreatedAt ?? nowUtc)).TotalDays);
-                daysWithoutSale = Math.Max(daysThreshold, daysSinceCreation);
+                daysWithoutSale = Math.Max(0, (int)(nowUtc - (entry.Sku?.CreatedAt ?? nowUtc)).TotalDays);
             }
 
             if (daysWithoutSale >= daysThreshold)

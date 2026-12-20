@@ -13,7 +13,7 @@ public partial class PosCartItem : ObservableObject
     public string Sku { get; set; } = string.Empty;
     public string Unit { get; set; } = "Cái";
     public decimal Price { get; set; }
-    public int StockQuantity { get; set; }
+    public decimal StockQuantity { get; set; }
     public string? ImageUrl { get; set; }
 
     [ObservableProperty]

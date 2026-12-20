@@ -72,8 +72,8 @@ public class ReportsController(ISender mediator) : ControllerBase
     [HttpGet("slow-moving")]
     public async Task<ActionResult<ApiResponse<IReadOnlyList<SlowMovingItemResponse>>>> GetSlowMovingReport(
         [FromQuery] int days = 30,
-        CancellationToken cancellationToken = default,
-        [FromQuery] Guid? storeId = null)
+        [FromQuery] Guid? storeId = null,
+        CancellationToken cancellationToken = default)
     {
         var result = await mediator.Send(
             new GetSlowMovingReportQuery(days, storeId),

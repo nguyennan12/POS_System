@@ -33,6 +33,23 @@ public sealed class OrderPaidVoucherHandler(
             return;
         }
 
+        if (!order.Discounts.Any(d => d.VoucherId == voucher.Id && d.DiscountAmount > 0))
+            return;
+
+        int customerUsedCount = 0;
+        if (order.CustomerId.HasValue)
+        {
+            customerUsedCount = await voucherRepository.GetCustomerUsageCountAsync(
+                voucher.Id, order.CustomerId.Value, cancellationToken);
+        }
+
+        if (!voucher.CanBeUsed(DateTime.UtcNow, customerUsedCount))
+        {
+            logger.LogWarning("Voucher {VoucherId} reached limit or became invalid before OrderPaid settlement on order {OrderId}",
+                voucher.Id, order.Id);
+            return;
+        }
+
         voucher.RecordUse();
 
         if (order.CustomerId.HasValue)

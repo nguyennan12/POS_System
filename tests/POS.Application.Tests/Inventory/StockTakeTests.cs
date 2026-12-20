@@ -165,6 +165,7 @@ public class StockTakeTests
 
         var stockTake = Domain.Inventory.StockTake.StockTake.Create(_storeId, _cashierId, "Kiểm kê");
         stockTake.UpdateItem(Guid.NewGuid(), 10m, 5m);
+        stockTake.Submit();
         _stockTakeRepository.GetByIdWithItemsAsync(stockTake.Id, Arg.Any<CancellationToken>()).Returns(stockTake);
 
         var handler = new ApproveStockTakeCommandHandler(
@@ -189,7 +190,8 @@ public class StockTakeTests
 
         var skuId = Guid.NewGuid();
         var stockTake = Domain.Inventory.StockTake.StockTake.Create(_storeId, _cashierId, "Kiểm kê kho");
-        stockTake.UpdateItem(skuId, actualQty: 15m, systemQty: 10m, note: "Thừa 5 món", systemRevision: 0);
+        stockTake.UpdateItem(skuId, actualQty: 15m, systemQty: 10m, note: "Thừa 5 món");
+        stockTake.Submit();
         _stockTakeRepository.GetByIdWithItemsAsync(stockTake.Id, Arg.Any<CancellationToken>()).Returns(stockTake);
 
         var stockEntry = new StockEntry(_storeId, skuId, qtyOnHand: 10m);
@@ -209,8 +211,7 @@ public class StockTakeTests
         result.Value.ApprovedAt.Should().NotBeNull();
 
         // 1. Tồn kho được cân bằng theo số lượng thực tế
-        await _stockEntryRepository.Received(1).AdjustStockWithBatchesAsync(
-            skuId, _storeId, 10m, 15m, stockTake.Id, Arg.Any<CancellationToken>(), 0);
+        stockEntry.QtyOnHand.Should().Be(15m);
 
         // 2. Tạo StockTransaction loại Adjust với Qty là chênh lệch (+5)
         await _stockTransactionRepository.Received(1).AddAsync(Arg.Is<StockTransaction>(tx =>
@@ -219,6 +220,33 @@ public class StockTakeTests
             tx.Type == StockTransactionType.Adjust &&
             tx.Qty == 5m &&
             tx.CreatedBy == _managerId), Arg.Any<CancellationToken>());
+
+        // 3. Đồng bộ lại StockBatch theo số lượng thực tế
+        await _stockEntryRepository.Received(1).ReconcileBatchesOnAdjustAsync(skuId, _storeId, 15m, Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task ApproveStockTake_WhenStatusIsDraft_ShouldReturnFailure()
+    {
+        // Arrange
+        _currentUser.EmployeeId.Returns(_managerId);
+        _currentUser.StoreId.Returns(_storeId);
+
+        var stockTake = Domain.Inventory.StockTake.StockTake.Create(_storeId, _cashierId, "Chưa gửi duyệt");
+        stockTake.UpdateItem(Guid.NewGuid(), 10m, 5m);
+        _stockTakeRepository.GetByIdWithItemsAsync(stockTake.Id, Arg.Any<CancellationToken>()).Returns(stockTake);
+
+        var handler = new ApproveStockTakeCommandHandler(
+            _stockTakeRepository, _stockEntryRepository, _stockTransactionRepository,
+            _employeeRepository, _unitOfWork, _currentUser);
+
+        // Act
+        var result = await handler.Handle(new ApproveStockTakeCommand(stockTake.Id), CancellationToken.None);
+
+        // Assert
+        result.IsFailure.Should().BeTrue();
+        await _stockTransactionRepository.DidNotReceive().AddAsync(Arg.Any<StockTransaction>(), Arg.Any<CancellationToken>());
+        await _stockEntryRepository.DidNotReceive().ReconcileBatchesOnAdjustAsync(Arg.Any<Guid>(), Arg.Any<Guid>(), Arg.Any<decimal>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]

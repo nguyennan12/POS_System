@@ -71,6 +71,7 @@ public sealed partial class InventoryViewModel : ManagementTabViewModelBase
 
         if (value == 0)
         {
+            ShowOnlyAlerts = false;
             _ = LoadStockEntriesAsync();
         }
         else if (value == 1)
@@ -82,38 +83,11 @@ public sealed partial class InventoryViewModel : ManagementTabViewModelBase
         {
             _ = LoadStockTakesAsync();
         }
-    }
-
-    [RelayCommand]
-    public async Task FocusLowStockFilterAsync()
-    {
-        var wasOnStock = Sections?.IsNative != false && IsStockTab;
-        if (Sections != null)
+        else if (value == 3)
         {
-            await Sections.SelectCommand.ExecuteAsync("Stock");
-        }
-        IsStockTab = true;
-        ShowOnlyAlerts = !wasOnStock || !ShowOnlyAlerts;
-    }
-
-    [RelayCommand]
-    public async Task ClearStockFiltersAsync()
-    {
-        SearchKeyword = string.Empty;
-        SelectedCategoryFilter = CategoriesFilter.Count > 0 ? CategoriesFilter[0] : null;
-        ShowOnlyAlerts = false;
-        CurrentPage = 1;
-        await LoadStockEntriesAsync();
-    }
-
-    [RelayCommand]
-    public async Task OpenHistoryForStockEntryAsync(StockEntryItemModel? entry)
-    {
-        if (entry == null || Sections == null) return;
-        await Sections.SelectCommand.ExecuteAsync("StockHistory");
-        if (Sections.ActiveWorkspace is POS.WinUI.ViewModels.Operations.StockHistoryWorkspaceViewModel historyVm)
-        {
-            await historyVm.FocusSkuAsync(entry.SkuId, entry.ProductName);
+            ShowOnlyAlerts = true;
+            _ = LoadStockEntriesAsync();
+            _ = LoadStockAlertsAsync();
         }
     }
 
@@ -173,7 +147,6 @@ public sealed partial class InventoryViewModel : ManagementTabViewModelBase
     [RelayCommand]
     public async Task RefreshAllAsync()
     {
-        if (Sections?.ActiveWorkspace is { } workspace) { await workspace.InitializeAsync(); return; }
         if (SelectedTabIndex == 0)
         {
             await LoadStockEntriesAsync();
@@ -181,6 +154,7 @@ public sealed partial class InventoryViewModel : ManagementTabViewModelBase
         else if (SelectedTabIndex == 1)
         {
             await LoadStockInVouchersAsync();
+            await LoadSuppliersAsync();
         }
         else if (SelectedTabIndex == 2)
         {

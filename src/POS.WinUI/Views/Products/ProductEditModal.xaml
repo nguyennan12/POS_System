@@ -71,6 +71,15 @@
                 <ScrollViewer x:Name="ModalScrollViewer" Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Margin="0,0,-4,0" Padding="0,0,4,0">
                     <StackPanel>
 
+                        <!-- Thông báo lỗi trong Modal -->
+                        <Border Background="#FEF2F2" BorderBrush="#FECACA" BorderThickness="1" CornerRadius="10" Padding="12,9" Margin="0,0,0,12"
+                                Visibility="{Binding EditErrorMessage, Converter={StaticResource NullOrEmptyToVis}}">
+                            <StackPanel Orientation="Horizontal">
+                                <ui:SymbolIcon Symbol="ErrorCircle24" FontSize="16" Foreground="#DC2626" Margin="0,0,8,0" VerticalAlignment="Center"/>
+                                <TextBlock Text="{Binding EditErrorMessage}" Foreground="#DC2626" FontSize="12.5" FontWeight="SemiBold" TextWrapping="Wrap" VerticalAlignment="Center"/>
+                            </StackPanel>
+                        </Border>
+
                         <!-- ══ BỐ CỤC 2 CỘT: TRÁI (THÔNG TIN SẢN PHẨM) | PHẢI (CÔNG CỤ SINH SKU) ══ -->
                         <Grid Margin="0,0,0,14">
                             <Grid.ColumnDefinitions>
@@ -382,7 +391,7 @@
 
                                                             <!-- Nút sinh barcode ngẫu nhiên -->
                                                             <Button Grid.Column="2" 
-                                                                    Command="{Binding DataContext.RegenerateSkuBarcodeCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
+                                                                    Command="{Binding DataContext.GenerateBarcodeForSkuCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
                                                                     CommandParameter="{Binding}"
                                                                     Width="26" Height="26" Background="#F1F5F9" BorderThickness="0" Cursor="Hand" ToolTip="Sinh mã vạch ngẫu nhiên chuẩn EAN-13" Margin="0,0,6,0">
                                                                 <Button.Template>

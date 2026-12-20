@@ -14,15 +14,18 @@ public class CreateSupplierPaymentCommandHandler
     private readonly ISupplierRepository _supplierRepository;
     private readonly IUnitOfWork _unitOfWork;
     private readonly ICurrentUser _currentUser;
+    private readonly IStockInVoucherRepository? _stockInVoucherRepository;
 
     public CreateSupplierPaymentCommandHandler(
         ISupplierRepository supplierRepository,
         IUnitOfWork unitOfWork,
-        ICurrentUser currentUser)
+        ICurrentUser currentUser,
+        IStockInVoucherRepository? stockInVoucherRepository = null)
     {
         _supplierRepository = supplierRepository;
         _unitOfWork = unitOfWork;
         _currentUser = currentUser;
+        _stockInVoucherRepository = stockInVoucherRepository;
     }
 
     public async Task<Result<SupplierPaymentDto>> Handle(
@@ -37,20 +40,29 @@ public class CreateSupplierPaymentCommandHandler
         if (!supplier.IsActive)
             return CommonErrors.Invalid("Supplier.IsActive");
 
-        if (supplier.Address is null)
-            return CommonErrors.Invalid("Supplier.Address");
+        if (command.Amount <= 0)
+            return CommonErrors.Invalid("Amount");
 
-        if (supplier.Email is null && supplier.Phone is null)
-            return CommonErrors.Invalid("Supplier.EmailOrPhone");
-
-        if (command.VoucherId is null)
-            return CommonErrors.Invalid("VoucherId");
-
-        if (!Enum.TryParse<SupplierPaymentMethod>(command.Method, ignoreCase: true, out var method))
+        if (!Enum.TryParse<SupplierPaymentMethod>(command.Method, ignoreCase: true, out var method) || !Enum.IsDefined(method))
             return CommonErrors.Invalid("Method");
 
         if (_currentUser.EmployeeId is null)
             return CommonErrors.Invalid("CurrentUser.EmployeeId");
+
+        if (command.VoucherId.HasValue && _stockInVoucherRepository != null)
+        {
+            var voucher = await _stockInVoucherRepository.GetByIdWithItemsAsync(command.VoucherId.Value, cancellationToken);
+            if (voucher is null || voucher.SupplierId != command.SupplierId)
+                return CommonErrors.NotFound("StockInVoucher");
+
+            if (voucher.Status != StockInVoucherStatus.Completed)
+                return CommonErrors.Invalid("VoucherStatus");
+
+            var existingPayments = await _supplierRepository.GetPaymentsBySupplierAsync(command.SupplierId, cancellationToken);
+            var paidForVoucher = existingPayments.Where(p => p.VoucherId == voucher.Id).Sum(p => p.Amount);
+            if (paidForVoucher + command.Amount > voucher.TotalAmount)
+                return CommonErrors.Invalid("AmountExceedsDebt");
+        }
 
         var employeeId = _currentUser.EmployeeId.Value;
 

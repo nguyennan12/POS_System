@@ -1,3 +1,4 @@
+using POS.Application.Abstractions.Auth;
 using POS.Application.Abstractions.Messaging;
 using POS.Application.Abstractions.Persistence;
 using POS.Domain.Common;
@@ -9,13 +10,16 @@ internal sealed class DeleteCategoryCommandHandler : ICommandHandler<DeleteCateg
 {
     private readonly ICategoryRepository _categoryRepository;
     private readonly IUnitOfWork _unitOfWork;
+    private readonly IStoreAccessPolicy _storeAccessPolicy;
 
     public DeleteCategoryCommandHandler(
         ICategoryRepository categoryRepository,
-        IUnitOfWork unitOfWork)
+        IUnitOfWork unitOfWork,
+        IStoreAccessPolicy storeAccessPolicy)
     {
         _categoryRepository = categoryRepository;
         _unitOfWork = unitOfWork;
+        _storeAccessPolicy = storeAccessPolicy;
     }
 
     public async Task<Result> Handle(DeleteCategoryCommand request, CancellationToken cancellationToken)
@@ -25,6 +29,9 @@ internal sealed class DeleteCategoryCommandHandler : ICommandHandler<DeleteCateg
         {
             return Result.Failure(CategoryErrors.NotFound);
         }
+
+        var storeContext = _storeAccessPolicy.EnforceStoreAccess(category.StoreId);
+        if (storeContext.IsFailure) return storeContext.Error;
 
         var hasProducts = await _categoryRepository.HasProductsAsync(request.Id, cancellationToken);
         if (hasProducts)

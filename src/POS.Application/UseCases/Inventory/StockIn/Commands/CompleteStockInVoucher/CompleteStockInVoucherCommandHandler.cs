@@ -12,7 +12,7 @@ namespace POS.Application.UseCases.Inventory.StockIn.Commands.CompleteStockInVou
 /// 1. Validate trạng thái phiếu (Draft → Completed).
 /// 2. Thực thi trong Serializable transaction:
 ///    a. Với mỗi item: cộng dồn StockEntry.QtyOnHand + tính AverageCost qua domain method.
-///    b. Tạo/cộng dồn StockBatch; dùng mã nội bộ khi thiếu BatchNo.
+///    b. Tạo/cộng dồn StockBatch nếu item có BatchNo.
 ///    c. Tạo StockTransaction (StockIn) cho từng item.
 ///    d. SaveChangesAsync() một lần duy nhất ở cuối.
 /// </summary>
@@ -37,41 +37,44 @@ public class CompleteStockInVoucherCommandHandler(
     if (employee is null || !employee.IsActive)
       return StockInErrors.Unauthorized;
 
-    // 2. Lấy phiếu nhập
-    var voucher = await stockInVoucherRepository.GetByIdWithItemsAsync(command.VoucherId, cancellationToken);
-    if (voucher is null)
-      return StockInErrors.VoucherNotFound;
-
-    // 3. Chỉ ChainOwner hoặc nhân viên thuộc cùng cửa hàng mới được complete
-    if (!employee.IsChainOwner && voucher.StoreId != employee.StoreId)
-      return StockInErrors.AccessDenied;
-
-    // 4. Thực thi trong Serializable transaction
+    // 2. Thực thi toàn bộ trong Serializable transaction (không load voucher trước transaction để tránh stale ChangeTracker)
     return await unitOfWork.ExecuteSerializableAsync(async ct =>
     {
-      // Reload để lấy trạng thái mới nhất trong transaction
       var freshVoucher = await stockInVoucherRepository.GetByIdWithItemsAsync(command.VoucherId, ct);
       if (freshVoucher is null) return StockInErrors.VoucherNotFound;
 
-      // 5. Complete phiếu (Draft → Completed)
+      // 3. Chỉ ChainOwner hoặc nhân viên thuộc cùng cửa hàng mới được complete
+      if (!employee.IsChainOwner && freshVoucher.StoreId != employee.StoreId)
+        return StockInErrors.AccessDenied;
+
+      // 4. Complete phiếu (Draft → Completed)
       var completeResult = freshVoucher.Complete();
       if (completeResult.IsFailure) return completeResult.Error;
 
-      // 6. Với từng item: cập nhật StockEntry và StockBatch
+      // Cache trong phiên giao dịch để xử lý nhiều dòng cùng SKU hoặc cùng BatchNo không bị duplicate AddAsync
+      var entryMap = new Dictionary<Guid, StockEntry>();
+      var batchMap = new Dictionary<(Guid SkuId, string BatchNo), StockBatch>();
+      int autoBatchCounter = 0;
+
+      // 5. Với từng item: cập nhật StockEntry và StockBatch
       foreach (var item in freshVoucher.Items)
       {
-        // 6a. Lấy hoặc tạo StockEntry
-        var entry = await stockEntryRepository.GetBySkuAndStoreAsync(item.SkuId, freshVoucher.StoreId, ct);
-        if (entry is null)
+        // 5a. Lấy hoặc tạo StockEntry
+        if (!entryMap.TryGetValue(item.SkuId, out var entry))
         {
-          entry = new StockEntry(freshVoucher.StoreId, item.SkuId, 0);
-          await stockEntryRepository.AddAsync(entry, ct);
+          entry = await stockEntryRepository.GetBySkuAndStoreAsync(item.SkuId, freshVoucher.StoreId, ct);
+          if (entry is null)
+          {
+            entry = new StockEntry(freshVoucher.StoreId, item.SkuId, 0);
+            await stockEntryRepository.AddAsync(entry, ct);
+          }
+          entryMap[item.SkuId] = entry;
         }
 
-        // 6b. Cộng tồn kho + tính lại AverageCost qua Domain method (không raw SQL)
+        // 5b. Cộng tồn kho + tính lại AverageCost qua Domain method (không raw SQL)
         entry.IncreaseStock(item.Qty, item.UnitPrice);
 
-        // 6c. Tạo StockTransaction ledger entry
+        // 5c. Tạo StockTransaction ledger entry
         var tx = StockTransaction.CreateStockIn(
                 storeId: freshVoucher.StoreId,
                 skuId: item.SkuId,
@@ -82,26 +85,31 @@ public class CompleteStockInVoucherCommandHandler(
 
         await stockTransactionRepository.AddAsync(tx, ct);
 
-        // 6d. Nếu item có BatchNo thì tạo mới hoặc cộng dồn StockBatch
-        var batchNo = string.IsNullOrWhiteSpace(item.BatchNo) ? $"NK-{freshVoucher.Id:N}" : item.BatchNo.Trim();
-        {
-          var batch = await stockBatchRepository.GetByBatchNoAsync(
-                  freshVoucher.StoreId, item.SkuId, batchNo, ct);
+        // 5d. Tạo mới hoặc cộng dồn StockBatch (sinh mã lô tự động nếu bỏ trống để luôn đồng bộ tồn lô & hạn dùng)
+        autoBatchCounter++;
+        var effectiveBatchNo = !string.IsNullOrWhiteSpace(item.BatchNo)
+            ? item.BatchNo.Trim()
+            : $"NK-{DateTime.UtcNow:yyyyMMdd}-{item.SkuId.ToString("N")[..4].ToUpperInvariant()}-{autoBatchCounter}";
 
+        var batchKey = (item.SkuId, effectiveBatchNo.ToUpperInvariant());
+        if (!batchMap.TryGetValue(batchKey, out var batch))
+        {
+          batch = await stockBatchRepository.GetByBatchNoAsync(
+                  freshVoucher.StoreId, item.SkuId, effectiveBatchNo, ct);
           if (batch is null)
-            await stockBatchRepository.AddAsync(
-                    new StockBatch(freshVoucher.StoreId, item.SkuId, batchNo, item.Qty, item.ExpiryDate),
-                    ct);
-          else
           {
-            if (batch.ExpiryDate != item.ExpiryDate)
-              throw new InventoryStateException("Inventory.BatchExpiryMismatch", "Mã lô đã tồn tại với hạn sử dụng khác.");
-            batch.AddQty(item.Qty);
+            batch = new StockBatch(freshVoucher.StoreId, item.SkuId, effectiveBatchNo, item.Qty, item.ExpiryDate);
+            await stockBatchRepository.AddAsync(batch, ct);
+            batchMap[batchKey] = batch;
+            continue;
           }
+          batchMap[batchKey] = batch;
         }
+
+        batch.AddQty(item.Qty);
       }
 
-      // 7. Lưu tất cả thay đổi một lần
+      // 6. Lưu tất cả thay đổi một lần
       await unitOfWork.SaveChangesAsync(ct);
 
       var result = await stockInVoucherRepository.GetByIdWithItemsAsync(freshVoucher.Id, ct);

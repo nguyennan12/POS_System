@@ -50,7 +50,8 @@ public class UnitConversionsController(ISender mediator) : ControllerBase
             id,
             request.UnitName,
             request.ConversionFactor,
-            request.SellPrice);
+            request.SellPrice,
+            skuId);
 
         var result = await mediator.Send(command, cancellationToken);
 

@@ -21,4 +21,11 @@ public interface IPriceListRepository
         CancellationToken cancellationToken = default);
 
     Task AddAsync(PriceList priceList, CancellationToken cancellationToken = default);
+
+    Task<PriceList?> GetActivePriceAsync(
+        Guid skuId,
+        Guid storeId,
+        string? customerGroup,
+        DateTime atUtc,
+        CancellationToken cancellationToken = default);
 }

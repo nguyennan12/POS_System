@@ -8,7 +8,8 @@ public record UpdateUnitConversionCommand(
     Guid Id,
     string UnitName,
     decimal ConversionFactor,
-    decimal SellPrice
+    decimal SellPrice,
+    Guid? SkuId = null
 ) : ICommand<UnitConversionDto>, IRequirePermission
 {
     public string RequiredPermission => "skus:manage";

@@ -77,6 +77,7 @@ public partial class PosCashierMainViewModel
             SelectedCartItem = newItem;
         }
 
+        InvalidateVoucherPreview();
         RecalculateTotals();
     }
 
@@ -89,11 +90,12 @@ public partial class PosCashierMainViewModel
 
         if (item.StockQuantity > 0 && item.Quantity >= item.StockQuantity)
         {
-            ShowWarning($"Sản phẩm '{item.Name}' chỉ còn {item.StockQuantity} trong kho.");
+            ShowWarning($"Sản phẩm '{item.Name}' chỉ còn {item.StockQuantity:0.##} trong kho.");
             return;
         }
 
         item.Quantity++;
+        InvalidateVoucherPreview();
         RecalculateTotals();
     }
 
@@ -115,6 +117,7 @@ public partial class PosCashierMainViewModel
                 SelectedCartItem = CartItems.LastOrDefault();
             }
         }
+        InvalidateVoucherPreview();
         RecalculateTotals();
     }
 
@@ -129,7 +132,19 @@ public partial class PosCashierMainViewModel
         {
             SelectedCartItem = CartItems.LastOrDefault();
         }
+        InvalidateVoucherPreview();
         RecalculateTotals();
+    }
+
+    private void InvalidateVoucherPreview()
+    {
+        if (VoucherDiscount > 0 || !string.IsNullOrEmpty(VoucherMessage))
+        {
+            VoucherDiscount = 0;
+            VoucherMessage = string.IsNullOrWhiteSpace(VoucherCode)
+                ? string.Empty
+                : "Giỏ hàng đã thay đổi, vui lòng bấm Áp dụng lại mã giảm giá.";
+        }
     }
 
     [RelayCommand]

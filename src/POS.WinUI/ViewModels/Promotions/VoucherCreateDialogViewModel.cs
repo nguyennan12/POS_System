@@ -63,6 +63,8 @@ public sealed partial class VoucherCreateDialogViewModel : ObservableObject
         Code: Code.Trim().ToUpperInvariant(),
         MaxUses: maxUses,
         PerCustomerLimit: perCustomerLimit,
-        ExpiresAt: ExpiresAt.HasValue ? new DateTimeOffset(ExpiresAt.Value.AddDays(1).AddTicks(-1), TimeSpan.Zero) : null
+        ExpiresAt: ExpiresAt.HasValue
+            ? new DateTimeOffset(DateTime.SpecifyKind(ExpiresAt.Value.Date.AddHours(23).AddMinutes(59).AddSeconds(59), DateTimeKind.Local))
+            : null
     );
 }

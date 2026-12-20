@@ -54,7 +54,7 @@ public partial class PosCashierMainViewModel
             var catRes = await _categoryApiClient.GetCategoriesTreeAsync();
             if (catRes?.Success == true && catRes.Data != null)
             {
-                foreach (var cat in catRes.Data)
+                foreach (var cat in catRes.Data.Where(c => c.IsVisible))
                 {
                     var rootCatItem = new PosCategoryItem
                     {
@@ -66,7 +66,7 @@ public partial class PosCashierMainViewModel
 
                     if (cat.SubCategories != null && cat.SubCategories.Count > 0)
                     {
-                        foreach (var sub in cat.SubCategories)
+                        foreach (var sub in cat.SubCategories.Where(s => s.IsVisible))
                         {
                             rootCatItem.SubCategories.Add(new PosCategoryItem
                             {
@@ -176,37 +176,10 @@ public partial class PosCashierMainViewModel
             }
             else if (!isLoadMore)
             {
-                // Fallback an toàn nếu chưa có bản ghi SKU/Product
-                var stockRes = await _inventoryApiClient.GetStockAsync(
-                    categoryId: catId,
-                    search: search,
-                    pageNumber: 1,
-                    pageSize: CatalogPageSize);
-
-                if (stockRes?.Success == true && stockRes.Data?.Items != null)
+                HasMoreCatalogItems = false;
+                if (catalogRes != null && !catalogRes.Success)
                 {
-                    TotalCatalogItems = stockRes.Data.TotalCount;
-                    foreach (var item in stockRes.Data.Items)
-                    {
-                        FilteredProducts.Add(new PosProductItem
-                        {
-                            Id = item.SkuId,
-                            Name = item.ProductName,
-                            Specification = "Cái",
-                            Sku = item.SkuCode,
-                            Barcode = item.Barcode,
-                            Unit = "Cái",
-                            Price = 0,
-                            StockQuantity = (int)item.QtyOnHand,
-                            CategoryId = item.SkuCode,
-                            CategoryName = "Sản phẩm"
-                        });
-                    }
-                    HasMoreCatalogItems = FilteredProducts.Count < stockRes.Data.TotalCount;
-                }
-                else
-                {
-                    HasMoreCatalogItems = false;
+                    ShowError(catalogRes.Error?.Message ?? "Không thể tải danh mục sản phẩm.");
                 }
             }
         }
@@ -240,7 +213,7 @@ public partial class PosCashierMainViewModel
             Barcode = item.Barcode,
             Unit = unitText,
             Price = item.SellPrice,
-            StockQuantity = (int)item.QtyOnHand,
+            StockQuantity = item.QtyOnHand,
             CategoryId = item.CategoryId.ToString(),
             CategoryName = item.CategoryName,
             ImageUrl = item.ImageUrl

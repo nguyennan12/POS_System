@@ -61,9 +61,12 @@ public sealed class InventoryApiClient : BaseApiClient
         int nearExpiryDays = 30,
         int pageNumber = 1,
         int pageSize = 50,
-        CancellationToken ct = default)
+        CancellationToken ct = default,
+        Guid? storeId = null)
     {
         var url = $"{ApiRoutes.Inventory.Alerts}?nearExpiryDays={nearExpiryDays}&pageNumber={pageNumber}&pageSize={pageSize}";
+        if (storeId.HasValue && storeId.Value != Guid.Empty)
+            url += $"&storeId={storeId.Value}";
         return GetAsync<ApiResponse<PagedResponse<StockAlertResponse>>>(url, ct);
     }
 
@@ -75,7 +78,8 @@ public sealed class InventoryApiClient : BaseApiClient
         DateOnly? expiryBefore = null,
         int pageNumber = 1,
         int pageSize = 50,
-        CancellationToken ct = default)
+        CancellationToken ct = default,
+        Guid? storeId = null)
     {
         var queryParams = new List<string>
         {
@@ -88,6 +92,9 @@ public sealed class InventoryApiClient : BaseApiClient
 
         if (expiryBefore.HasValue)
             queryParams.Add($"expiryBefore={expiryBefore.Value:yyyy-MM-dd}");
+
+        if (storeId.HasValue && storeId.Value != Guid.Empty)
+            queryParams.Add($"storeId={storeId.Value}");
 
         var url = $"{ApiRoutes.Inventory.Batches}?{string.Join("&", queryParams)}";
         return GetAsync<ApiResponse<PagedResponse<StockBatchResponse>>>(url, ct);

@@ -1,13 +1,16 @@
+using System.Text.Json;
 using MediatR;
 using POS.Application.Abstractions.Persistence;
 using POS.Domain.Common;
 using POS.Domain.Promotions.Enums;
+using POS.Domain.Promotions.Services.Models;
 
 namespace POS.Application.UseCases.Promotions.Queries.ValidateVoucher;
 
 public class ValidateVoucherQueryHandler(
     IVoucherRepository voucherRepository,
-    ICustomerRepository customerRepository)
+    ICustomerRepository customerRepository,
+    IStoreRepository? storeRepository = null)
     : IRequestHandler<ValidateVoucherQuery, Result<ValidateVoucherResultDto>>
 {
     public async Task<Result<ValidateVoucherResultDto>> Handle(ValidateVoucherQuery request, CancellationToken cancellationToken)
@@ -132,10 +135,75 @@ public class ValidateVoucherQueryHandler(
             );
         }
 
-        decimal discount = 0;
-        if (promotion.Type == PromotionType.CartPercent)
+        if (promotion.Type == PromotionType.HappyHour && !string.IsNullOrWhiteSpace(promotion.ConditionsJson))
         {
-            discount = request.OrderSubtotal * (promotion.Value / 100m);
+            bool happyHourMatched = true;
+            try
+            {
+                var condition = JsonSerializer.Deserialize<HappyHourCondition>(
+                    promotion.ConditionsJson, new JsonSerializerOptions { PropertyNameCaseInsensitive = true });
+                if (condition != null)
+                {
+                    var tzId = (request.StoreId.HasValue && storeRepository != null)
+                        ? (await storeRepository.GetByIdAsync(request.StoreId.Value, cancellationToken))?.Timezone
+                        : "Asia/Ho_Chi_Minh";
+                    TimeZoneInfo tz;
+                    try { tz = TimeZoneInfo.FindSystemTimeZoneById(string.IsNullOrWhiteSpace(tzId) ? "Asia/Ho_Chi_Minh" : tzId); }
+                    catch { tz = TimeZoneInfo.Utc; }
+
+                    var localNow = TimeZoneInfo.ConvertTimeFromUtc(now, tz);
+                    var timeOfDay = localNow.TimeOfDay;
+                    var effectiveDay = localNow.DayOfWeek;
+
+                    if (condition.StartTime.HasValue && condition.EndTime.HasValue)
+                    {
+                        if (condition.StartTime.Value <= condition.EndTime.Value)
+                        {
+                            if (timeOfDay < condition.StartTime.Value || timeOfDay > condition.EndTime.Value)
+                                happyHourMatched = false;
+                        }
+                        else
+                        {
+                            if (timeOfDay < condition.StartTime.Value && timeOfDay > condition.EndTime.Value)
+                                happyHourMatched = false;
+                            else if (timeOfDay <= condition.EndTime.Value)
+                                effectiveDay = (DayOfWeek)(((int)localNow.DayOfWeek + 6) % 7);
+                        }
+                    }
+                    else
+                    {
+                        if (condition.StartTime.HasValue && timeOfDay < condition.StartTime.Value)
+                            happyHourMatched = false;
+                        if (condition.EndTime.HasValue && timeOfDay > condition.EndTime.Value)
+                            happyHourMatched = false;
+                    }
+
+                    if (happyHourMatched && condition.DaysOfWeek is { Count: > 0 } && !condition.DaysOfWeek.Contains(effectiveDay))
+                        happyHourMatched = false;
+                }
+            }
+            catch
+            {
+                happyHourMatched = false;
+            }
+
+            if (!happyHourMatched)
+            {
+                return new ValidateVoucherResultDto(
+                    IsValid: false,
+                    ErrorMessage: "Mã giảm giá hiện không nằm trong khung giờ vàng áp dụng.",
+                    DiscountAmount: 0,
+                    VoucherCode: voucher.Code,
+                    PromotionId: voucher.PromotionId,
+                    PromotionName: voucher.Promotion?.Name
+                );
+            }
+        }
+
+        decimal discount = 0;
+        if (promotion.Type == PromotionType.CartPercent || promotion.Type == PromotionType.HappyHour)
+        {
+            discount = Math.Round(request.OrderSubtotal * (promotion.Value / 100m), 2);
             if (promotion.MaxDiscountAmount.HasValue && discount > promotion.MaxDiscountAmount.Value)
             {
                 discount = promotion.MaxDiscountAmount.Value;
@@ -145,15 +213,11 @@ public class ValidateVoucherQueryHandler(
         {
             discount = Math.Min(promotion.Value, request.OrderSubtotal);
         }
-        else if (promotion.Type == PromotionType.PercentSku)
-        {
-            discount = 0;
-        }
         else
         {
-            discount = promotion.MaxDiscountAmount.HasValue
-                ? Math.Min(promotion.Value, promotion.MaxDiscountAmount.Value)
-                : promotion.Value;
+            // SKU-level promotions (PercentSku, FixedSku, BuyXGetY) depend on specific cart items
+            // and are evaluated on the order via ApplyVoucherCommand.
+            discount = 0;
         }
 
         discount = Math.Min(discount, request.OrderSubtotal);

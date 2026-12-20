@@ -44,11 +44,12 @@ public class StockTransaction : BaseEntity
         decimal qty,
         Guid createdBy,
         Guid orderId,
-        string? note = null)
+        string? note = null,
+        decimal? unitCost = null)
     {
         if (qty <= 0)
             throw new ArgumentOutOfRangeException(nameof(qty), "Số lượng xuất kho phải lớn hơn 0.");
-        return new StockTransaction(storeId, skuId, StockTransactionType.SaleOut, qty, createdBy, orderId: orderId, note: note);
+        return new StockTransaction(storeId, skuId, StockTransactionType.SaleOut, qty, createdBy, orderId: orderId, unitCost: unitCost, note: note);
     }
 
     public static StockTransaction CreateInitialStock(

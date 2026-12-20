@@ -117,6 +117,16 @@ public class SkuRepository(AppDbContext dbContext) : ISkuRepository
         return !await dbContext.Skus.AnyAsync(s => s.StoreId == storeId && s.Barcode == barcode && (!excludeId.HasValue || s.Id != excludeId.Value), cancellationToken);
     }
 
+    public async Task<bool> HasReferencesAsync(Guid skuId, CancellationToken cancellationToken = default)
+    {
+        return await dbContext.OrderItems.AnyAsync(o => o.SkuId == skuId, cancellationToken)
+            || await dbContext.StockEntries.AnyAsync(e => e.SkuId == skuId, cancellationToken)
+            || await dbContext.StockBatches.AnyAsync(b => b.SkuId == skuId, cancellationToken)
+            || await dbContext.StockTransactions.AnyAsync(t => t.SkuId == skuId, cancellationToken)
+            || await dbContext.StockInVoucherItems.AnyAsync(i => i.SkuId == skuId, cancellationToken)
+            || await dbContext.StockTakeItems.AnyAsync(i => i.SkuId == skuId, cancellationToken);
+    }
+
     public async Task AddAsync(Sku sku, CancellationToken cancellationToken = default)
     {
         await dbContext.Skus.AddAsync(sku, cancellationToken);
@@ -142,7 +152,10 @@ public class SkuRepository(AppDbContext dbContext) : ISkuRepository
                     from category in catGroup.DefaultIfEmpty()
                     join stock in dbContext.StockEntries.AsNoTracking().Where(s => s.StoreId == storeId) on sku.Id equals stock.SkuId into stockGroup
                     from stock in stockGroup.DefaultIfEmpty()
-                    where sku.StoreId == storeId && sku.IsActive && product.Status == POS.Domain.Products.Enums.ProductStatus.Active
+                    where sku.StoreId == storeId
+                          && sku.IsActive
+                          && product.Status == POS.Domain.Products.Enums.ProductStatus.Active
+                          && (category == null || category.IsVisible)
                     select new
                     {
                         sku.Id,
@@ -164,29 +177,25 @@ public class SkuRepository(AppDbContext dbContext) : ISkuRepository
 
         if (categoryId.HasValue)
         {
-            var targetId = categoryId.Value;
-            var childIds = await dbContext.Categories.AsNoTracking()
-                .Where(c => c.StoreId == storeId && c.ParentId == targetId)
-                .Select(c => c.Id)
+            var storeCategories = await dbContext.Categories.AsNoTracking()
+                .Where(c => c.StoreId == storeId)
+                .Select(c => new { c.Id, c.ParentId })
                 .ToListAsync(cancellationToken);
 
-            if (childIds.Count > 0)
+            var allCategoryIds = new HashSet<Guid> { categoryId.Value };
+            var queue = new Queue<Guid>();
+            queue.Enqueue(categoryId.Value);
+            while (queue.Count > 0)
             {
-                var allCategoryIds = new List<Guid> { targetId };
-                allCategoryIds.AddRange(childIds);
-
-                var grandchildIds = await dbContext.Categories.AsNoTracking()
-                    .Where(c => c.StoreId == storeId && c.ParentId.HasValue && childIds.Contains(c.ParentId.Value))
-                    .Select(c => c.Id)
-                    .ToListAsync(cancellationToken);
-                allCategoryIds.AddRange(grandchildIds);
-
-                query = query.Where(x => allCategoryIds.Contains(x.CategoryId));
+                var current = queue.Dequeue();
+                foreach (var child in storeCategories.Where(c => c.ParentId == current))
+                {
+                    if (allCategoryIds.Add(child.Id))
+                        queue.Enqueue(child.Id);
+                }
             }
-            else
-            {
-                query = query.Where(x => x.CategoryId == targetId);
-            }
+
+            query = query.Where(x => allCategoryIds.Contains(x.CategoryId));
         }
 
         string? fullTextQuery = null;
@@ -245,13 +254,29 @@ public class SkuRepository(AppDbContext dbContext) : ISkuRepository
             .Take(pageSize)
             .ToListAsync(cancellationToken);
 
+        // Áp dụng bảng giá (PriceList) đang hiệu lực cho khách lẻ (CustomerGroup == null)
+        var nowUtc = DateTime.UtcNow;
+        var skuIds = rows.Select(r => r.Id).Distinct().ToList();
+        var activePriceLists = skuIds.Count > 0
+            ? await dbContext.PriceLists.AsNoTracking()
+                .Where(p => p.StoreId == storeId
+                            && skuIds.Contains(p.SkuId)
+                            && p.CustomerGroup == null
+                            && p.ValidFrom <= nowUtc
+                            && (p.ValidTo == null || p.ValidTo >= nowUtc))
+                .ToListAsync(cancellationToken)
+            : [];
+        var priceOverrides = activePriceLists
+            .GroupBy(p => p.SkuId)
+            .ToDictionary(g => g.Key, g => g.OrderByDescending(p => p.ValidFrom).First().Price);
+
         var items = rows.Select(r => new POS.Application.UseCases.Products.PosCatalogDto(
             r.Id,
             r.ProductId,
             r.Name,
             r.SkuCode,
             r.Barcode,
-            r.SellPrice,
+            priceOverrides.TryGetValue(r.Id, out var overridePrice) ? overridePrice : r.SellPrice,
             r.CostPrice,
             r.TaxRate,
             r.QtyOnHand,

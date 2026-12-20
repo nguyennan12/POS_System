@@ -8,7 +8,8 @@ public record GetStockBatchesQuery(
     Guid? SkuId,
     DateOnly? ExpiryBefore,
     int PageNumber = 1,
-    int PageSize = 20
+    int PageSize = 20,
+    Guid? StoreId = null
 ) : IQuery<PagedStockBatchList>, IRequirePermission
 {
     public string RequiredPermission => "inventory:read";

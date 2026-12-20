@@ -28,29 +28,25 @@ internal sealed class ProductRepository(AppDbContext dbContext) : IProductReposi
 
         if (categoryId.HasValue)
         {
-            var targetId = categoryId.Value;
-            var childIds = await dbContext.Categories.AsNoTracking()
-                .Where(c => c.StoreId == storeId && c.ParentId == targetId)
-                .Select(c => c.Id)
+            var storeCategories = await dbContext.Categories.AsNoTracking()
+                .Where(c => c.StoreId == storeId)
+                .Select(c => new { c.Id, c.ParentId })
                 .ToListAsync(cancellationToken);
 
-            if (childIds.Count > 0)
+            var allCategoryIds = new HashSet<Guid> { categoryId.Value };
+            var queue = new Queue<Guid>();
+            queue.Enqueue(categoryId.Value);
+            while (queue.Count > 0)
             {
-                var allCategoryIds = new List<Guid> { targetId };
-                allCategoryIds.AddRange(childIds);
-
-                var grandchildIds = await dbContext.Categories.AsNoTracking()
-                    .Where(c => c.StoreId == storeId && c.ParentId.HasValue && childIds.Contains(c.ParentId.Value))
-                    .Select(c => c.Id)
-                    .ToListAsync(cancellationToken);
-                allCategoryIds.AddRange(grandchildIds);
-
-                query = query.Where(p => allCategoryIds.Contains(p.CategoryId));
+                var current = queue.Dequeue();
+                foreach (var child in storeCategories.Where(c => c.ParentId == current))
+                {
+                    if (allCategoryIds.Add(child.Id))
+                        queue.Enqueue(child.Id);
+                }
             }
-            else
-            {
-                query = query.Where(p => p.CategoryId == targetId);
-            }
+
+            query = query.Where(p => allCategoryIds.Contains(p.CategoryId));
         }
 
         if (!string.IsNullOrWhiteSpace(status))
@@ -106,6 +102,14 @@ internal sealed class ProductRepository(AppDbContext dbContext) : IProductReposi
             .Include(p => p.Category)
             .Include(p => p.Skus)
             .FirstOrDefaultAsync(p => p.Id == id && p.StoreId == storeId, cancellationToken);
+    }
+
+    public Task<Product?> GetByIdWithSkusByIdAsync(Guid id, CancellationToken cancellationToken = default)
+    {
+        return dbContext.Products
+            .Include(p => p.Category)
+            .Include(p => p.Skus)
+            .FirstOrDefaultAsync(p => p.Id == id, cancellationToken);
     }
 
     public async Task AddAsync(Product product, CancellationToken cancellationToken = default)
@@ -185,5 +189,7 @@ internal sealed class ProductPlaceholder : Product
         ProductStatus status, DateTime createdAt, DateTime updatedAt)
         : base(storeId, categoryId, name, baseUnit, description, brand, imageUrl, status, id)
     {
+        CreatedAt = createdAt;
+        UpdatedAt = updatedAt;
     }
 }

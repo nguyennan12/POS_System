@@ -12,34 +12,31 @@ public class UpdateSkuCommandHandler : ICommandHandler<UpdateSkuCommand, Guid>
     private readonly ISkuRepository _skuRepository;
     private readonly ICacheService _cacheService;
     private readonly IUnitOfWork _unitOfWork;
-    private readonly ICurrentUser _currentUser;
+    private readonly IStoreAccessPolicy _storeAccessPolicy;
 
     public UpdateSkuCommandHandler(
         ISkuRepository skuRepository,
         ICacheService cacheService,
         IUnitOfWork unitOfWork,
-        ICurrentUser currentUser)
+        IStoreAccessPolicy storeAccessPolicy)
     {
         _skuRepository = skuRepository;
         _cacheService = cacheService;
         _unitOfWork = unitOfWork;
-        _currentUser = currentUser;
+        _storeAccessPolicy = storeAccessPolicy;
     }
 
     public async Task<Result<Guid>> Handle(UpdateSkuCommand request, CancellationToken cancellationToken)
     {
-        if (_currentUser.StoreId is null)
-        {
-            return Result<Guid>.Failure(ProductErrors.StoreRequired);
-        }
-
-        var storeId = _currentUser.StoreId.Value;
-
         var sku = await _skuRepository.GetByIdWithProductAsync(request.Id, cancellationToken);
-        if (sku == null || sku.StoreId != storeId)
+        if (sku == null)
         {
             return Result<Guid>.Failure(ProductErrors.SkuNotFound(request.Id));
         }
+
+        var storeContext = _storeAccessPolicy.EnforceStoreAccess(sku.StoreId);
+        if (storeContext.IsFailure) return storeContext.Error;
+        var storeId = storeContext.Value;
 
         var allowedTaxRates = new[] { 0m, 5m, 8m, 10m };
 

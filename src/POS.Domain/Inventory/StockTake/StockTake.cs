@@ -72,6 +72,10 @@ public class StockTake : BaseEntity
             return new Error(ErrorType.Invalid, "StockTake.AlreadyApproved",
                 "Phiếu kiểm kê đã được duyệt trước đó.");
 
+        if (Status != StockTakeStatus.Pending)
+            return new Error(ErrorType.Invalid, "StockTake.NotPending",
+                "Chỉ có thể duyệt phiếu kiểm kê đã gửi duyệt (Pending).");
+
         if (!Items.Any())
             return new Error(ErrorType.Invalid, "StockTake.NoItems",
                 "Phiếu kiểm kê phải có ít nhất một mặt hàng để duyệt.");

@@ -664,8 +664,31 @@
                                                 <TextBlock Grid.Column="1" Text="{Binding DisplayOrder, StringFormat='Thứ tự: {0}'}" FontSize="13" Foreground="{StaticResource TextSecondaryBrush}" VerticalAlignment="Center"/>
 
                                                 <!-- Visibility -->
-                                                <Border Grid.Column="2" Background="#ECFDF5" CornerRadius="6" Padding="8,4" HorizontalAlignment="Left" VerticalAlignment="Center">
-                                                    <TextBlock Text="Đang hiển thị" FontSize="12" FontWeight="SemiBold" Foreground="#10B981"/>
+                                                <Border Grid.Column="2" CornerRadius="6" Padding="8,4" HorizontalAlignment="Left" VerticalAlignment="Center">
+                                                    <Border.Style>
+                                                        <Style TargetType="Border">
+                                                            <Setter Property="Background" Value="#ECFDF5"/>
+                                                            <Style.Triggers>
+                                                                <DataTrigger Binding="{Binding IsVisible}" Value="False">
+                                                                    <Setter Property="Background" Value="#FEF2F2"/>
+                                                                </DataTrigger>
+                                                            </Style.Triggers>
+                                                        </Style>
+                                                    </Border.Style>
+                                                    <TextBlock FontSize="12" FontWeight="SemiBold">
+                                                        <TextBlock.Style>
+                                                            <Style TargetType="TextBlock">
+                                                                <Setter Property="Text" Value="Đang hiển thị"/>
+                                                                <Setter Property="Foreground" Value="#10B981"/>
+                                                                <Style.Triggers>
+                                                                    <DataTrigger Binding="{Binding IsVisible}" Value="False">
+                                                                        <Setter Property="Text" Value="Đang ẩn"/>
+                                                                        <Setter Property="Foreground" Value="#DC2626"/>
+                                                                    </DataTrigger>
+                                                                </Style.Triggers>
+                                                            </Style>
+                                                        </TextBlock.Style>
+                                                    </TextBlock>
                                                 </Border>
 
                                                 <!-- Actions -->
@@ -719,8 +742,31 @@
                                                                 <TextBlock Grid.Column="1" Text="{Binding DisplayOrder, StringFormat='Thứ tự: {0}'}" FontSize="12.5" Foreground="{StaticResource TextSecondaryBrush}" VerticalAlignment="Center"/>
 
                                                                 <!-- Visibility -->
-                                                                <Border Grid.Column="2" Background="#ECFDF5" CornerRadius="6" Padding="6,3" HorizontalAlignment="Left" VerticalAlignment="Center">
-                                                                    <TextBlock Text="Đang hiển thị" FontSize="11.5" FontWeight="SemiBold" Foreground="#10B981"/>
+                                                                <Border Grid.Column="2" CornerRadius="6" Padding="6,3" HorizontalAlignment="Left" VerticalAlignment="Center">
+                                                                    <Border.Style>
+                                                                        <Style TargetType="Border">
+                                                                            <Setter Property="Background" Value="#ECFDF5"/>
+                                                                            <Style.Triggers>
+                                                                                <DataTrigger Binding="{Binding IsVisible}" Value="False">
+                                                                                    <Setter Property="Background" Value="#FEF2F2"/>
+                                                                                </DataTrigger>
+                                                                            </Style.Triggers>
+                                                                        </Style>
+                                                                    </Border.Style>
+                                                                    <TextBlock FontSize="11.5" FontWeight="SemiBold">
+                                                                        <TextBlock.Style>
+                                                                            <Style TargetType="TextBlock">
+                                                                                <Setter Property="Text" Value="Đang hiển thị"/>
+                                                                                <Setter Property="Foreground" Value="#10B981"/>
+                                                                                <Style.Triggers>
+                                                                                    <DataTrigger Binding="{Binding IsVisible}" Value="False">
+                                                                                        <Setter Property="Text" Value="Đang ẩn"/>
+                                                                                        <Setter Property="Foreground" Value="#DC2626"/>
+                                                                                    </DataTrigger>
+                                                                                </Style.Triggers>
+                                                                            </Style>
+                                                                        </TextBlock.Style>
+                                                                    </TextBlock>
                                                                 </Border>
 
                                                                 <!-- Actions -->

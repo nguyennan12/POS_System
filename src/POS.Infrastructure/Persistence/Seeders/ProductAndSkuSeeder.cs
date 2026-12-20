@@ -27,9 +27,9 @@ public class ProductAndSkuSeeder : ISeeder
             store.Id,
             category.Id,
             "Coca Cola",
+            "Lon",
             "Nước ngọt có gas",
             "Coca-Cola",
-            "Lon",
             null,
             ProductStatus.Active,
             Guid.NewGuid()
@@ -52,9 +52,9 @@ public class ProductAndSkuSeeder : ISeeder
             store.Id,
             category.Id,
             "Áo Thun Trơn",
+            "Cái",
             "Áo thun cotton 100%",
             "Local Brand",
-            "Cái",
             null,
             ProductStatus.Active,
             Guid.NewGuid()

@@ -1,4 +1,5 @@
 using POS.Application.Abstractions.Auth;
+using POS.Application.Abstractions.Caching;
 using POS.Application.Abstractions.Messaging;
 using POS.Application.Abstractions.Persistence;
 using POS.Domain.Common;
@@ -10,35 +11,35 @@ public class UpdateProductCommandHandler : ICommandHandler<UpdateProductCommand,
 {
     private readonly IProductRepository _productRepository;
     private readonly ICategoryRepository _categoryRepository;
+    private readonly ICacheService _cacheService;
     private readonly IUnitOfWork _unitOfWork;
-    private readonly ICurrentUser _currentUser;
+    private readonly IStoreAccessPolicy _storeAccessPolicy;
 
     public UpdateProductCommandHandler(
         IProductRepository productRepository,
         ICategoryRepository categoryRepository,
+        ICacheService cacheService,
         IUnitOfWork unitOfWork,
-        ICurrentUser currentUser)
+        IStoreAccessPolicy storeAccessPolicy)
     {
         _productRepository = productRepository;
         _categoryRepository = categoryRepository;
+        _cacheService = cacheService;
         _unitOfWork = unitOfWork;
-        _currentUser = currentUser;
+        _storeAccessPolicy = storeAccessPolicy;
     }
 
     public async Task<Result<Guid>> Handle(UpdateProductCommand request, CancellationToken cancellationToken)
     {
-        if (_currentUser.StoreId is null)
-        {
-            return Result<Guid>.Failure(ProductErrors.StoreRequired);
-        }
-
-        var storeId = _currentUser.StoreId.Value;
-
-        var product = await _productRepository.GetByIdWithSkusAsync(request.Id, storeId, cancellationToken);
+        var product = await _productRepository.GetByIdWithSkusByIdAsync(request.Id, cancellationToken);
         if (product == null)
         {
             return Result<Guid>.Failure(ProductErrors.ProductNotFound(request.Id));
         }
+
+        var storeContext = _storeAccessPolicy.EnforceStoreAccess(product.StoreId);
+        if (storeContext.IsFailure) return storeContext.Error;
+        var storeId = storeContext.Value;
 
         // Validate CategoryId belongs to this store
         if (product.CategoryId != request.CategoryId)
@@ -50,8 +51,8 @@ public class UpdateProductCommandHandler : ICommandHandler<UpdateProductCommand,
             }
         }
 
-        // Return proper error instead of silently defaulting to Active
-        if (!Enum.TryParse<ProductStatus>(request.Status, true, out var parsedStatus))
+        if (!Enum.TryParse<ProductStatus>(request.Status, true, out var parsedStatus) ||
+            !Enum.IsDefined(parsedStatus))
         {
             return Result<Guid>.Failure(ProductErrors.InvalidStatus);
         }
@@ -67,6 +68,19 @@ public class UpdateProductCommandHandler : ICommandHandler<UpdateProductCommand,
         );
 
         await _unitOfWork.SaveChangesAsync(cancellationToken);
+
+        // Xóa cache quét barcode của tất cả SKU thuộc sản phẩm này
+        if (product.Skus is { Count: > 0 })
+        {
+            var keys = product.Skus
+                .Where(s => !string.IsNullOrWhiteSpace(s.Barcode))
+                .Select(s => $"sku:barcode:{storeId}:{s.Barcode}")
+                .ToArray();
+            if (keys.Length > 0)
+            {
+                await _cacheService.RemoveRangeAsync(keys, cancellationToken);
+            }
+        }
 
         return product.Id;
     }

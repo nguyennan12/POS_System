@@ -78,10 +78,21 @@ public class ApplyVoucherCommandHandler(
         if (!voucher.CanBeUsed(now, customerUsedCount))
             return OrderErrors.VoucherCustomerLimitReached;
 
+        if (voucher.Promotion is null || voucher.Promotion.Status != POS.Domain.Promotions.Enums.PromotionStatus.Active)
+            return OrderErrors.VoucherInactive;
+
+        if (!voucher.Promotion.IsActiveAt(now))
+            return voucher.Promotion.ValidTo.HasValue && now > voucher.Promotion.ValidTo.Value
+                ? OrderErrors.VoucherExpired
+                : OrderErrors.VoucherInactive;
+
         // Tự động tính lại giỏ hàng kèm Voucher
         var recalcResult = await cartCalculationService.RecalculateAsync(order, voucher, cancellationToken);
         if (recalcResult.IsFailure)
             return recalcResult.Error;
+
+        if (order.AppliedVoucherId != voucher.Id)
+            return OrderErrors.VoucherNotApplicable;
 
         // Lưu dữ liệu
         await unitOfWork.SaveChangesAsync(cancellationToken);

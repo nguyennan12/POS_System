@@ -110,7 +110,12 @@ public class CheckoutGuardService(
         foreach (var item in order.Items)
         {
             var stockEntry = await stockEntryRepository.GetBySkuAndStoreAsync(item.SkuId, order.StoreId, cancellationToken);
-            if (stockEntry is null || stockEntry.QtyOnHand < item.Qty)
+            if (stockEntry is null)
+                return OrderErrors.StockInsufficient;
+
+            var expiredQty = await stockEntryRepository.GetExpiredBatchQtyAsync(item.SkuId, order.StoreId, cancellationToken);
+            var sellableQty = Math.Max(0m, stockEntry.QtyOnHand - expiredQty);
+            if (sellableQty < item.Qty)
                 return OrderErrors.StockInsufficient;
         }
         return Result.Success();

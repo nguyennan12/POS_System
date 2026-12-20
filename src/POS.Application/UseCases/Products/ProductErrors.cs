@@ -48,4 +48,10 @@ public static class ProductErrors
 
     public static Error UnitConversionDuplicate(string unitName) =>
         new(ErrorType.Validation, "UnitConversion.Duplicate", $"Đơn vị quy đổi '{unitName}' đã tồn tại cho SKU này.");
+
+    public static Error UnitConversionMatchesBaseUnit(string unitName) =>
+        new(ErrorType.Validation, "UnitConversion.MatchesBaseUnit", $"Đơn vị quy đổi '{unitName}' trùng với đơn vị cơ bản của sản phẩm.");
+
+    public static readonly Error SkuInUse =
+        new(ErrorType.Invalid, "Sku.InUse", "Không thể xóa SKU đã phát sinh đơn hàng hoặc giao dịch kho.");
 }

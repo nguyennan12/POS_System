@@ -8,6 +8,7 @@ namespace POS.Application.UseCases.Inventory.Stock.Queries.GetStockBatches;
 
 public class GetStockBatchesQueryHandler(
     IStockEntryRepository stockEntryRepository,
+    IStoreAccessPolicy storeAccessPolicy,
     ICurrentUser currentUser) : IQueryHandler<GetStockBatchesQuery, PagedStockBatchList>
 {
     public async Task<Result<PagedStockBatchList>> Handle(
@@ -17,8 +18,18 @@ public class GetStockBatchesQueryHandler(
         if (currentUser.StoreId is null && !currentUser.IsChainOwner)
             return InventoryErrors.StoreRequired;
 
-        // Chain owner: storeId = null → repository returns all stores
-        var storeId = query.ScopedStoreId ?? (currentUser.IsChainOwner ? null : currentUser.StoreId);
+        Guid? storeId;
+        if (query.StoreId.HasValue)
+        {
+            var access = storeAccessPolicy.EnforceStoreAccess(query.StoreId);
+            if (access.IsFailure) return access.Error;
+            storeId = access.Value;
+        }
+        else
+        {
+            // Chain owner: storeId = null → repository returns all stores
+            storeId = currentUser.IsChainOwner ? null : currentUser.StoreId;
+        }
 
         var (items, total) = await stockEntryRepository.GetBatchesAsync(
             storeId, query.SkuId, query.ExpiryBefore, query.PageNumber, query.PageSize, cancellationToken);

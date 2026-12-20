@@ -175,13 +175,14 @@ public partial class PosCashierMainViewModel
                     var targetQty = (int)val;
                     if (SelectedCartItem.StockQuantity > 0 && targetQty > SelectedCartItem.StockQuantity)
                     {
-                        SelectedCartItem.Quantity = SelectedCartItem.StockQuantity;
-                        ShowWarning($"Sản phẩm '{SelectedCartItem.Name}' chỉ còn {SelectedCartItem.StockQuantity} trong kho.");
+                        SelectedCartItem.Quantity = Math.Max(0, (int)Math.Floor(SelectedCartItem.StockQuantity));
+                        ShowWarning($"Sản phẩm '{SelectedCartItem.Name}' chỉ còn {SelectedCartItem.StockQuantity:0.##} trong kho.");
                     }
                     else
                     {
                         SelectedCartItem.Quantity = targetQty;
                     }
+                    InvalidateVoucherPreview();
                     RecalculateTotals();
                 }
                 else if (SelectedCartItem == null)

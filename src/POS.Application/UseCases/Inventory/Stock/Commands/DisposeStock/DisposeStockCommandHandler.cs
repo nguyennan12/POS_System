@@ -38,16 +38,17 @@ public class DisposeStockCommandHandler(
     if (currentUser.StoreId is null)
       return InventoryErrors.StoreRequired;
 
-    if (employee.StoreId != currentUser.StoreId)
+    if (!employee.IsChainOwner && employee.StoreId != currentUser.StoreId)
       return InventoryErrors.Unauthorized;
 
-    var store = await storeRepository.GetByIdAsync(currentUser.StoreId.Value, cancellationToken);
+    var storeId = currentUser.StoreId.Value;
+    var store = await storeRepository.GetByIdAsync(storeId, cancellationToken);
     if (store is null || !store.IsActive)
       return InventoryErrors.StoreInactive;
 
     return await unitOfWork.ExecuteSerializableAsync(async ct =>
     {
-      var entry = await stockEntryRepository.GetBySkuAndStoreAsync(command.SkuId, currentUser.StoreId.Value, ct);
+      var entry = await stockEntryRepository.GetBySkuAndStoreAsync(command.SkuId, storeId, ct);
       if (entry is null)
         return InventoryErrors.SkuNotFound(command.SkuId);
 
@@ -57,11 +58,11 @@ public class DisposeStockCommandHandler(
       // Lấy UnitCost tại thời điểm hủy = AverageCost hiện tại
       var unitCostAtDispose = entry.AverageCost;
 
-      // Trừ StockBatch nếu có BatchId
+      // Trừ StockBatch: nếu có BatchId thì trừ đúng lô đó; nếu không chỉ định thì trừ các lô hết hạn/cận hạn trước
       if (command.BatchId.HasValue)
       {
         var batch = await stockBatchRepository.GetByIdAsync(command.BatchId.Value, ct);
-        if (batch is null || batch.SkuId != command.SkuId || batch.StoreId != currentUser.StoreId.Value)
+        if (batch is null || batch.SkuId != command.SkuId || batch.StoreId != storeId)
           return InventoryErrors.BatchNotFound(command.BatchId.Value);
 
         if (batch.Qty < command.Qty)
@@ -69,16 +70,17 @@ public class DisposeStockCommandHandler(
 
         batch.DeductQty(command.Qty);
       }
+      else
+      {
+        await stockEntryRepository.DeductBatchesOnlyAsync(command.SkuId, storeId, command.Qty, ct);
+      }
 
       // Trừ tổng tồn kho atomic (raw SQL)
-      if (command.BatchId.HasValue)
-        await stockEntryRepository.DeductStockAsync(command.SkuId, currentUser.StoreId.Value, command.Qty, ct);
-      else
-        await stockEntryRepository.DeductStockWithBatchesAsync(command.SkuId, currentUser.StoreId.Value, command.Qty, ct);
+      await stockEntryRepository.DeductStockAsync(command.SkuId, storeId, command.Qty, ct);
 
       // Ghi ledger entry với UnitCost
       var tx = StockTransaction.CreateDispose(
-              storeId: currentUser.StoreId.Value,
+              storeId: storeId,
               skuId: command.SkuId,
               qty: command.Qty,
               createdBy: employee.Id,

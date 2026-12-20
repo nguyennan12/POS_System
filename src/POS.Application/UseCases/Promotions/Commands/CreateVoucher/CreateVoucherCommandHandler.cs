@@ -1,4 +1,5 @@
 using MediatR;
+using POS.Application.Abstractions.Auth;
 using POS.Application.Abstractions.Persistence;
 using POS.Domain.Common;
 using POS.Domain.Promotions;
@@ -9,6 +10,7 @@ namespace POS.Application.UseCases.Promotions.Commands.CreateVoucher;
 public class CreateVoucherCommandHandler(
     IVoucherRepository voucherRepository,
     IPromotionRepository promotionRepository,
+    IStoreAccessPolicy storeAccessPolicy,
     IUnitOfWork unitOfWork)
     : IRequestHandler<CreateVoucherCommand, Result<VoucherDto>>
 {
@@ -18,6 +20,12 @@ public class CreateVoucherCommandHandler(
         if (promotion is null)
         {
             return PromotionErrors.NotFound;
+        }
+
+        if (promotion.StoreId != Guid.Empty)
+        {
+            var storeContext = storeAccessPolicy.EnforceStoreAccess(promotion.StoreId);
+            if (storeContext.IsFailure) return storeContext.Error;
         }
 
         var normalizedCode = request.Code.Trim().ToUpper();

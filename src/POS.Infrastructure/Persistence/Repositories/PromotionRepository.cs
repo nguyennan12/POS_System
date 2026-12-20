@@ -31,7 +31,7 @@ public class PromotionRepository(AppDbContext dbContext) : IPromotionRepository
                 && p.ValidFrom <= now
                 && (!p.ValidTo.HasValue || p.ValidTo.Value >= now)
                 && (p.StoreId == Guid.Empty || p.StoreId == storeId)
-                && !dbContext.Vouchers.Any(v => v.PromotionId == p.Id && v.IsActive))
+                && !dbContext.Vouchers.Any(v => v.PromotionId == p.Id))
             .OrderByDescending(p => p.Priority)
             .ToListAsync(cancellationToken);
     }

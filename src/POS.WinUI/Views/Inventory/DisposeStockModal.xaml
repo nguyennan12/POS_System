@@ -86,6 +86,13 @@
                         </Grid>
                     </Border>
 
+                    <!-- Chọn lô hàng xuất hủy -->
+                    <TextBlock Text="Lô hàng xuất hủy (tùy chọn)" FontSize="12.5" FontWeight="SemiBold" Foreground="{StaticResource TextSecondaryBrush}" Margin="0,0,0,6"/>
+                    <ComboBox ItemsSource="{Binding DisposeBatches}"
+                              SelectedItem="{Binding SelectedDisposeBatch, Mode=TwoWay}"
+                              DisplayMemberPath="DisplayText"
+                              Height="42" FontSize="13" VerticalContentAlignment="Center" Margin="0,0,0,16"/>
+
                     <!-- Số lượng xuất hủy -->
                     <TextBlock Text="Số lượng xuất hủy (*)" FontSize="12.5" FontWeight="SemiBold" Foreground="{StaticResource TextSecondaryBrush}" Margin="0,0,0,6"/>
                     <TextBox Text="{Binding DisposeQty, UpdateSourceTrigger=PropertyChanged}" 

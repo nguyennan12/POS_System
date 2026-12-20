@@ -20,6 +20,9 @@ public interface IProductRepository
     /// <summary>Lấy sản phẩm theo ID (kèm Category và Skus).</summary>
     Task<Product?> GetByIdWithSkusAsync(Guid id, Guid storeId, CancellationToken cancellationToken = default);
 
+    /// <summary>Lấy sản phẩm theo ID bất kể store (kèm Category và Skus) để kiểm tra phân quyền chi nhánh.</summary>
+    Task<Product?> GetByIdWithSkusByIdAsync(Guid id, CancellationToken cancellationToken = default);
+
     /// <summary>
     /// [FIX-7 / BUG-8] Batch pre-fetch: nạp tất cả sản phẩm theo danh sách tên (case-insensitive)
     /// trong 1 query duy nhất. Dùng để tái sử dụng Product đã tồn tại trong DB thay vì tạo trùng lặp.

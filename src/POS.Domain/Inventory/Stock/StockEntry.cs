@@ -10,12 +10,13 @@ public class StockEntry : BaseEntity
   {
   }
 
-  public StockEntry(Guid storeId, Guid skuId, decimal qtyOnHand, decimal minStock = 0, Guid? id = null) : base(id)
+  public StockEntry(Guid storeId, Guid skuId, decimal qtyOnHand, decimal minStock = 0, Guid? id = null, decimal averageCost = 0) : base(id)
   {
     StoreId = storeId;
     SkuId = skuId;
     QtyOnHand = qtyOnHand;
     MinStock = minStock;
+    AverageCost = averageCost;
     LastUpdated = DateTime.UtcNow;
   }
 

@@ -1,5 +1,6 @@
 using FluentAssertions;
 using NSubstitute;
+using POS.Application.Abstractions.Auth;
 using POS.Application.Abstractions.Persistence;
 using POS.Application.UseCases.Promotions.Commands.CreateVoucher;
 using POS.Application.UseCases.Promotions.Commands.DeleteVoucher;
@@ -19,7 +20,18 @@ public class VoucherUseCasesTests
     private readonly IVoucherRepository voucherRepository = Substitute.For<IVoucherRepository>();
     private readonly IPromotionRepository promotionRepository = Substitute.For<IPromotionRepository>();
     private readonly ICustomerRepository customerRepository = Substitute.For<ICustomerRepository>();
+    private readonly IStoreAccessPolicy storeAccessPolicy = Substitute.For<IStoreAccessPolicy>();
     private readonly IUnitOfWork unitOfWork = Substitute.For<IUnitOfWork>();
+
+    public VoucherUseCasesTests()
+    {
+        storeAccessPolicy.EnforceStoreAccess(Arg.Any<Guid?>())
+            .Returns(ci =>
+            {
+                var req = ci.Arg<Guid?>();
+                return POS.Domain.Common.Result<Guid>.Success(req ?? Guid.NewGuid());
+            });
+    }
 
     [Fact]
     public async Task CreateVoucher_UniqueCode_ShouldCreateAndSave()
@@ -29,7 +41,7 @@ public class VoucherUseCasesTests
         promotionRepository.GetByIdAsync(promotion.Id, Arg.Any<CancellationToken>()).Returns(promotion);
         voucherRepository.IsCodeUniqueAsync("SUMMER2026", null, Arg.Any<CancellationToken>()).Returns(true);
 
-        var handler = new CreateVoucherCommandHandler(voucherRepository, promotionRepository, unitOfWork);
+        var handler = new CreateVoucherCommandHandler(voucherRepository, promotionRepository, storeAccessPolicy, unitOfWork);
         var command = new CreateVoucherCommand(promotion.Id, "SUMMER2026", 100, 1);
 
         // Act
@@ -52,7 +64,7 @@ public class VoucherUseCasesTests
         promotionRepository.GetByIdAsync(promotion.Id, Arg.Any<CancellationToken>()).Returns(promotion);
         voucherRepository.IsCodeUniqueAsync("EXISTINGCODE", null, Arg.Any<CancellationToken>()).Returns(false);
 
-        var handler = new CreateVoucherCommandHandler(voucherRepository, promotionRepository, unitOfWork);
+        var handler = new CreateVoucherCommandHandler(voucherRepository, promotionRepository, storeAccessPolicy, unitOfWork);
         var command = new CreateVoucherCommand(promotion.Id, "EXISTINGCODE", 100, 1);
 
         // Act
@@ -71,7 +83,7 @@ public class VoucherUseCasesTests
         var voucher = new Voucher(Guid.NewGuid(), "VOUCHER10", 50, 2);
         voucherRepository.GetByIdWithPromotionAsync(voucher.Id, Arg.Any<CancellationToken>()).Returns(voucher);
 
-        var handler = new UpdateVoucherCommandHandler(voucherRepository, unitOfWork);
+        var handler = new UpdateVoucherCommandHandler(voucherRepository, storeAccessPolicy, unitOfWork);
         var command = new UpdateVoucherCommand(voucher.Id, 100, 3, null, true);
 
         // Act
@@ -89,9 +101,9 @@ public class VoucherUseCasesTests
     {
         // Arrange
         var voucher = new Voucher(Guid.NewGuid(), "VOUCHER10", 50, 2);
-        voucherRepository.GetByIdAsync(voucher.Id, Arg.Any<CancellationToken>()).Returns(voucher);
+        voucherRepository.GetByIdWithPromotionAsync(voucher.Id, Arg.Any<CancellationToken>()).Returns(voucher);
 
-        var handler = new DeleteVoucherCommandHandler(voucherRepository, unitOfWork);
+        var handler = new DeleteVoucherCommandHandler(voucherRepository, storeAccessPolicy, unitOfWork);
 
         // Act
         var result = await handler.Handle(new DeleteVoucherCommand(voucher.Id), CancellationToken.None);
@@ -229,7 +241,7 @@ public class VoucherUseCasesTests
 
         voucherRepository.GetByIdWithPromotionAsync(voucher.Id, Arg.Any<CancellationToken>()).Returns(voucher);
 
-        var handler = new UpdateVoucherCommandHandler(voucherRepository, unitOfWork);
+        var handler = new UpdateVoucherCommandHandler(voucherRepository, storeAccessPolicy, unitOfWork);
         var command = new UpdateVoucherCommand(voucher.Id, 2, 1, null, true); // MaxUses = 2 < UsedCount (3)
 
         // Act
@@ -245,9 +257,9 @@ public class VoucherUseCasesTests
     {
         // Arrange
         var voucher = new Voucher(Guid.NewGuid(), "SOFTDEL", 10, 1);
-        voucherRepository.GetByIdAsync(voucher.Id, Arg.Any<CancellationToken>()).Returns(voucher);
+        voucherRepository.GetByIdWithPromotionAsync(voucher.Id, Arg.Any<CancellationToken>()).Returns(voucher);
 
-        var handler = new DeleteVoucherCommandHandler(voucherRepository, unitOfWork);
+        var handler = new DeleteVoucherCommandHandler(voucherRepository, storeAccessPolicy, unitOfWork);
 
         // Act
         var result = await handler.Handle(new DeleteVoucherCommand(voucher.Id), CancellationToken.None);
@@ -329,5 +341,40 @@ public class VoucherUseCasesTests
         result.IsSuccess.Should().BeTrue();
         result.Value!.IsValid.Should().BeTrue();
         result.Value.DiscountAmount.Should().Be(0); // PercentSku does not apply directly to cart subtotal
+    }
+
+    [Fact]
+    public async Task CreateVoucher_WhenPromotionBelongsToOtherStore_ShouldReturnStoreAccessDenied()
+    {
+        var otherStoreId = Guid.NewGuid();
+        var promo = new Promotion(otherStoreId, "Other Store", PromotionType.CartFixed, 10000);
+        promotionRepository.GetByIdAsync(promo.Id, Arg.Any<CancellationToken>()).Returns(promo);
+        storeAccessPolicy.EnforceStoreAccess(otherStoreId).Returns(PromotionErrors.StoreAccessDenied);
+
+        var handler = new CreateVoucherCommandHandler(voucherRepository, promotionRepository, storeAccessPolicy, unitOfWork);
+        var result = await handler.Handle(new CreateVoucherCommand(promo.Id, "IDORCODE", 10, 1), CancellationToken.None);
+
+        result.IsFailure.Should().BeTrue();
+        result.Error.Should().Be(PromotionErrors.StoreAccessDenied);
+        await unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task DeleteVoucher_WhenOtherStoreAndAccessDenied_ShouldReturnStoreAccessDenied()
+    {
+        var otherStoreId = Guid.NewGuid();
+        var promo = new Promotion(otherStoreId, "Other Store", PromotionType.CartFixed, 10000);
+        var voucher = new Voucher(promo.Id, "OTHERVOUCHER", 10, 1);
+        typeof(Voucher).GetProperty(nameof(Voucher.Promotion))!.SetValue(voucher, promo);
+
+        voucherRepository.GetByIdWithPromotionAsync(voucher.Id, Arg.Any<CancellationToken>()).Returns(voucher);
+        storeAccessPolicy.EnforceStoreAccess(otherStoreId).Returns(PromotionErrors.StoreAccessDenied);
+
+        var handler = new DeleteVoucherCommandHandler(voucherRepository, storeAccessPolicy, unitOfWork);
+        var result = await handler.Handle(new DeleteVoucherCommand(voucher.Id), CancellationToken.None);
+
+        result.IsFailure.Should().BeTrue();
+        result.Error.Should().Be(PromotionErrors.StoreAccessDenied);
+        await unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
     }
 }

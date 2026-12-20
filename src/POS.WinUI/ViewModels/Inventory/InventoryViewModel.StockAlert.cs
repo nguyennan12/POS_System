@@ -38,6 +38,8 @@ public sealed partial class InventoryViewModel
     public bool HasStockEntries => StockEntries.Count > 0;
 
     public ObservableCollection<StockAlertItemModel> StockAlerts { get; } = new();
+    public bool HasStockAlerts => StockAlerts.Count > 0;
+    public bool HasNoStockAlerts => StockAlerts.Count == 0 && !IsLoading;
     public ObservableCollection<CategoryItemModel> CategoriesFilter { get; } = new();
 
     // ── Bộ lọc & Tìm kiếm Tồn kho ──
@@ -204,12 +206,23 @@ public sealed partial class InventoryViewModel
     {
         try
         {
-            var res = await _inventoryApi.GetStockAlertsAsync(nearExpiryDays: 30, pageNumber: 1, pageSize: 50, ct);
+            var storeId = Guid.TryParse(CurrentStoreId, out var sId) && sId != Guid.Empty ? (Guid?)sId : null;
+            var res = await _inventoryApi.GetStockAlertsAsync(nearExpiryDays: 30, pageNumber: 1, pageSize: 100, ct: ct, storeId: storeId);
             StockAlerts.Clear();
             if (res?.Data != null)
             {
+                var items = res.Data.Items.AsEnumerable();
+                if (!string.IsNullOrWhiteSpace(SearchKeyword))
+                {
+                    var kw = SearchKeyword.Trim();
+                    items = items.Where(a =>
+                        a.SkuCode.Contains(kw, StringComparison.OrdinalIgnoreCase) ||
+                        a.Barcode.Contains(kw, StringComparison.OrdinalIgnoreCase) ||
+                        a.ProductName.Contains(kw, StringComparison.OrdinalIgnoreCase));
+                }
+
                 int nearExp = 0;
-                foreach (var alert in res.Data.Items)
+                foreach (var alert in items)
                 {
                     var model = StockAlertItemModel.FromDto(alert);
                     if (model.IsNearExpiry) nearExp++;
@@ -221,6 +234,11 @@ public sealed partial class InventoryViewModel
         catch (Exception ex)
         {
             System.Diagnostics.Debug.WriteLine($"[Inventory] Error loading alerts: {ex.Message}");
+        }
+        finally
+        {
+            OnPropertyChanged(nameof(HasStockAlerts));
+            OnPropertyChanged(nameof(HasNoStockAlerts));
         }
     }
 
@@ -266,17 +284,61 @@ public sealed partial class InventoryViewModel
     [ObservableProperty]
     private string _disposeNote = string.Empty;
 
+    public ObservableCollection<DisposeBatchOption> DisposeBatches { get; } = new();
+
+    [ObservableProperty]
+    private DisposeBatchOption? _selectedDisposeBatch;
+
     [RelayCommand]
     public void OpenDisposeModal(StockEntryItemModel? item)
     {
         if (item == null) return;
-        DisposeSkuId = item.SkuId;
-        DisposeProductName = item.ProductName;
-        DisposeBarcode = item.Barcode;
-        DisposeCurrentStock = item.QtyOnHand;
+        OpenDisposeForSku(item.SkuId, item.ProductName, item.Barcode, item.QtyOnHand);
+    }
+
+    [RelayCommand]
+    public void OpenDisposeAlertModal(StockAlertItemModel? item)
+    {
+        if (item == null) return;
+        OpenDisposeForSku(item.SkuId, item.ProductName, item.Barcode, item.QtyOnHand);
+    }
+
+    private void OpenDisposeForSku(Guid skuId, string productName, string barcode, decimal currentStock)
+    {
+        DisposeSkuId = skuId;
+        DisposeProductName = productName;
+        DisposeBarcode = barcode;
+        DisposeCurrentStock = currentStock;
         DisposeQty = 1;
         DisposeNote = "Hàng hư hỏng / hết hạn sử dụng";
         IsDisposeModalOpen = true;
+        _ = LoadDisposeBatchesAsync(skuId);
+    }
+
+    private async Task LoadDisposeBatchesAsync(Guid skuId)
+    {
+        DisposeBatches.Clear();
+        var autoOption = new DisposeBatchOption(null, "Tự động chọn lô (ưu tiên hết hạn / cận hạn)");
+        DisposeBatches.Add(autoOption);
+        SelectedDisposeBatch = autoOption;
+
+        try
+        {
+            var storeId = Guid.TryParse(CurrentStoreId, out var sId) && sId != Guid.Empty ? (Guid?)sId : null;
+            var res = await _inventoryApi.GetStockBatchesAsync(skuId, null, 1, 50, storeId: storeId);
+            if (res?.Data?.Items != null)
+            {
+                foreach (var b in res.Data.Items.Where(b => b.Qty > 0))
+                {
+                    var expText = b.ExpiryDate.HasValue ? $"HSD: {b.ExpiryDate.Value:dd/MM/yyyy}" : "Không HSD";
+                    DisposeBatches.Add(new DisposeBatchOption(b.Id, $"Lô {b.BatchNo} — Tồn: {b.Qty:0.##} ({expText})"));
+                }
+            }
+        }
+        catch
+        {
+            // Giữ tùy chọn tự động nếu tải lô thất bại
+        }
     }
 
     [RelayCommand]
@@ -303,7 +365,7 @@ public sealed partial class InventoryViewModel
         IsLoading = true;
         try
         {
-            var req = new DisposeStockRequest(DisposeSkuId, DisposeQty, DisposeNote);
+            var req = new DisposeStockRequest(DisposeSkuId, DisposeQty, DisposeNote, SelectedDisposeBatch?.BatchId);
             var res = await _inventoryApi.DisposeStockAsync(req);
 
             if (res != null)
@@ -324,3 +386,5 @@ public sealed partial class InventoryViewModel
         }
     }
 }
+
+public record DisposeBatchOption(Guid? BatchId, string DisplayText);

@@ -1,15 +1,27 @@
 using MediatR;
+using POS.Application.Abstractions.Auth;
 using POS.Application.Abstractions.Persistence;
 using POS.Domain.Common;
 using POS.Domain.Promotions.Enums;
 
 namespace POS.Application.UseCases.Promotions.Queries.GetPromotions;
 
-public class GetPromotionsQueryHandler(IPromotionRepository promotionRepository)
+public class GetPromotionsQueryHandler(
+    IPromotionRepository promotionRepository,
+    IStoreAccessPolicy storeAccessPolicy,
+    ICurrentUser currentUser)
     : IRequestHandler<GetPromotionsQuery, Result<PagedPromotionList>>
 {
     public async Task<Result<PagedPromotionList>> Handle(GetPromotionsQuery request, CancellationToken cancellationToken)
     {
+        Guid? storeId = request.StoreId;
+        if (!currentUser.IsChainOwner)
+        {
+            var storeContext = storeAccessPolicy.EnforceStoreAccess(request.StoreId);
+            if (storeContext.IsFailure) return storeContext.Error;
+            storeId = storeContext.Value;
+        }
+
         PromotionStatus? status = null;
         if (!string.IsNullOrWhiteSpace(request.Status) && Enum.TryParse<PromotionStatus>(request.Status, true, out var parsedStatus))
         {
@@ -23,7 +35,7 @@ public class GetPromotionsQueryHandler(IPromotionRepository promotionRepository)
         }
 
         var (items, totalCount) = await promotionRepository.GetPagedAsync(
-            request.StoreId,
+            storeId,
             status,
             type,
             request.ActiveAt,

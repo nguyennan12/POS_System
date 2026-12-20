@@ -8,6 +8,7 @@ using POS.Application.UseCases.Orders.Services;
 using POS.Domain.Common;
 using POS.Domain.Employees.Enums;
 using POS.Domain.Orders.Enums;
+using POS.Domain.Products.Enums;
 using POS.Domain.Promotions;
 
 namespace POS.Application.UseCases.Orders.Commands.AddOrderItem;
@@ -20,7 +21,9 @@ public class AddOrderItemCommandHandler(
     IVoucherRepository voucherRepository,
     ICartCalculationService cartCalculationService,
     IUnitOfWork unitOfWork,
-    ICurrentUser currentUser) : ICommandHandler<AddOrderItemCommand, OrderDetailDto>
+    ICurrentUser currentUser,
+    IPriceListRepository? priceListRepository = null,
+    ICustomerRepository? customerRepository = null) : ICommandHandler<AddOrderItemCommand, OrderDetailDto>
 {
     public async Task<Result<OrderDetailDto>> Handle(
         AddOrderItemCommand command,
@@ -58,11 +61,41 @@ public class AddOrderItemCommandHandler(
         if (sku.StoreId != order.StoreId)
             return OrderErrors.SkuNotFound;
 
-        if (!sku.IsActive)
+        if (!sku.IsActive || sku.Product?.Status != ProductStatus.Active)
             return OrderErrors.SkuInactive;
 
-        // 1. Thêm / cập nhật SKU vào giỏ hàng
-        order.AddOrUpdateItem(sku, command.Qty);
+        // 1. Xác định số lượng & đơn giá theo UnitConversion / PriceList (nếu có)
+        decimal effectiveQty = command.Qty;
+        decimal? effectiveUnitPrice = null;
+
+        if (command.UnitConversionId.HasValue)
+        {
+            var conversion = sku.UnitConversions?.FirstOrDefault(u => u.Id == command.UnitConversionId.Value);
+            if (conversion is null || conversion.ConversionFactor <= 0)
+                return OrderErrors.SkuNotFound;
+
+            effectiveQty = command.Qty * conversion.ConversionFactor;
+            effectiveUnitPrice = Math.Round(conversion.SellPrice / conversion.ConversionFactor, 2);
+        }
+        else if (priceListRepository != null)
+        {
+            string? customerGroup = null;
+            if (order.CustomerId.HasValue && customerRepository != null)
+            {
+                var customer = await customerRepository.GetByIdAsync(order.CustomerId.Value, cancellationToken);
+                customerGroup = customer?.Customer.MemberTier?.Name.ToString();
+            }
+
+            var activePrice = await priceListRepository.GetActivePriceAsync(
+                sku.Id, order.StoreId, customerGroup, DateTime.UtcNow, cancellationToken);
+            if (activePrice != null)
+            {
+                effectiveUnitPrice = activePrice.Price;
+            }
+        }
+
+        // 2. Thêm / cập nhật SKU vào giỏ hàng
+        order.AddOrUpdateItem(sku, effectiveQty, effectiveUnitPrice);
 
         // 2. Tìm voucher hiện có trên đơn (nếu đã từng áp dụng)
         Voucher? currentVoucher = null;

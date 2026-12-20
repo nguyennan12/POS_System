@@ -50,7 +50,7 @@ public class UpdateStockTakeItemsCommandHandler(
 
         foreach (var item in command.Items)
         {
-            if (!skuMap.ContainsKey(item.SkuId))
+            if (!skuMap.TryGetValue(item.SkuId, out var sku) || sku.StoreId != stockTake.StoreId)
                 return StockTakeErrors.SkuNotFound(item.SkuId);
         }
 

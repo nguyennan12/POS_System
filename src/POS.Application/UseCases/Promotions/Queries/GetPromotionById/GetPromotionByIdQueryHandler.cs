@@ -1,11 +1,14 @@
 using MediatR;
+using POS.Application.Abstractions.Auth;
 using POS.Application.Abstractions.Persistence;
 using POS.Domain.Common;
 using POS.Domain.Promotions.Errors;
 
 namespace POS.Application.UseCases.Promotions.Queries.GetPromotionById;
 
-public class GetPromotionByIdQueryHandler(IPromotionRepository promotionRepository)
+public class GetPromotionByIdQueryHandler(
+    IPromotionRepository promotionRepository,
+    IStoreAccessPolicy storeAccessPolicy)
     : IRequestHandler<GetPromotionByIdQuery, Result<PromotionDetailDto>>
 {
     public async Task<Result<PromotionDetailDto>> Handle(GetPromotionByIdQuery request, CancellationToken cancellationToken)
@@ -14,6 +17,12 @@ public class GetPromotionByIdQueryHandler(IPromotionRepository promotionReposito
         if (promotion is null)
         {
             return PromotionErrors.NotFound;
+        }
+
+        if (promotion.StoreId != Guid.Empty)
+        {
+            var storeContext = storeAccessPolicy.EnforceStoreAccess(promotion.StoreId);
+            if (storeContext.IsFailure) return storeContext.Error;
         }
 
         var targetCategoryIds = promotion.Targets

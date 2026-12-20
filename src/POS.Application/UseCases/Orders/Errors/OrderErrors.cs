@@ -91,6 +91,11 @@ public static class OrderErrors
         "ORDER.VOUCHER_INACTIVE",
         "Mã giảm giá đang bị tạm khóa.");
 
+    public static readonly Error VoucherNotApplicable = new(
+        ErrorType.Invalid,
+        "ORDER.VOUCHER_NOT_APPLICABLE",
+        "Đơn hàng chưa đủ điều kiện hoặc bị khuyến mãi độc quyền khác loại trừ nên mã giảm giá không có hiệu lực.");
+
     public static readonly Error CartEmpty = new(
         ErrorType.Invalid,
         "ORDER.CART_EMPTY",

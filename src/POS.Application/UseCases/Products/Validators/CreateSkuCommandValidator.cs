@@ -12,11 +12,11 @@ public class CreateSkuCommandValidator : AbstractValidator<CreateSkuCommand>
 
         RuleFor(x => x.SkuCode)
             .NotEmpty().WithMessage("Mã SKU không được để trống.")
-            .MaximumLength(100).WithMessage("Mã SKU không được vượt quá 100 ký tự.");
+            .MaximumLength(50).WithMessage("Mã SKU không được vượt quá 50 ký tự.");
 
         RuleFor(x => x.Barcode)
             .NotEmpty().WithMessage("Mã vạch không được để trống.")
-            .MaximumLength(100).WithMessage("Mã vạch không được vượt quá 100 ký tự.");
+            .MaximumLength(50).WithMessage("Mã vạch không được vượt quá 50 ký tự.");
 
         RuleFor(x => x.SellPrice)
             .GreaterThanOrEqualTo(0).WithMessage("Giá bán phải >= 0.");

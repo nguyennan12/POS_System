@@ -12,17 +12,20 @@ public class CreatePriceListCommandHandler : ICommandHandler<CreatePriceListComm
     private readonly IPriceListRepository _priceListRepository;
     private readonly IUnitOfWork _unitOfWork;
     private readonly ICurrentUser _currentUser;
+    private readonly IStoreAccessPolicy _storeAccessPolicy;
 
     public CreatePriceListCommandHandler(
         ISkuRepository skuRepository,
         IPriceListRepository priceListRepository,
         IUnitOfWork unitOfWork,
-        ICurrentUser currentUser)
+        ICurrentUser currentUser,
+        IStoreAccessPolicy storeAccessPolicy)
     {
         _skuRepository = skuRepository;
         _priceListRepository = priceListRepository;
         _unitOfWork = unitOfWork;
         _currentUser = currentUser;
+        _storeAccessPolicy = storeAccessPolicy;
     }
 
     public async Task<Result<PriceListDto>> Handle(CreatePriceListCommand request, CancellationToken cancellationToken)
@@ -49,7 +52,9 @@ public class CreatePriceListCommandHandler : ICommandHandler<CreatePriceListComm
             return Result<PriceListDto>.Failure(new Error("Sku.NotFound", "SKU not found."));
         }
 
-        var storeId = _currentUser.StoreId ?? sku.StoreId;
+        var storeContext = _storeAccessPolicy.EnforceStoreAccess(sku.StoreId);
+        if (storeContext.IsFailure) return storeContext.Error;
+        var storeId = storeContext.Value;
 
         // Validate overlapping using StoreId + NULL-safe CustomerGroup comparison
         var overlapping = await _priceListRepository.IsOverlappingAsync(

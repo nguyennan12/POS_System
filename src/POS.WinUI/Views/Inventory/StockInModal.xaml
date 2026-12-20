@@ -165,6 +165,7 @@
                                   AutoGenerateColumns="False" 
                                   CanUserAddRows="False" 
                                   CanUserDeleteRows="False"
+                                  IsReadOnly="{Binding IsStockInReadOnly}"
                                   HeadersVisibility="Column"
                                   GridLinesVisibility="Horizontal"
                                   HorizontalGridLinesBrush="#F1F5F9"
@@ -191,6 +192,7 @@
                                                     </Grid.ColumnDefinitions>
 
                                                     <Button Grid.Column="0" Command="{Binding DecreaseQtyCommand}"
+                                                            IsEnabled="{Binding DataContext.CanEditStockIn, RelativeSource={RelativeSource AncestorType=DataGrid}}"
                                                             Background="Transparent" BorderThickness="0" Cursor="Hand">
                                                         <TextBlock Text="−" FontSize="16" FontWeight="Bold" Foreground="#334155" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                                                     </Button>
@@ -200,6 +202,7 @@
                                                                HorizontalAlignment="Center" VerticalAlignment="Center"/>
 
                                                     <Button Grid.Column="2" Command="{Binding IncreaseQtyCommand}"
+                                                            IsEnabled="{Binding DataContext.CanEditStockIn, RelativeSource={RelativeSource AncestorType=DataGrid}}"
                                                             Background="Transparent" BorderThickness="0" Cursor="Hand">
                                                         <TextBlock Text="+" FontSize="16" FontWeight="Bold" Foreground="#334155" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                                                     </Button>
@@ -223,6 +226,7 @@
                                     <DataGridTemplateColumn.CellTemplate>
                                         <DataTemplate>
                                             <DatePicker SelectedDate="{Binding ExpiryDate, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" 
+                                                        IsEnabled="{Binding DataContext.CanEditStockIn, RelativeSource={RelativeSource AncestorType=DataGrid}}"
                                                         Height="32" VerticalAlignment="Center" BorderThickness="0" Background="Transparent"/>
                                         </DataTemplate>
                                     </DataGridTemplateColumn.CellTemplate>
@@ -234,6 +238,7 @@
                                         <DataTemplate>
                                             <Button Command="{Binding DataContext.RemoveStockInLineCommand, RelativeSource={RelativeSource AncestorType=DataGrid}}"
                                                     CommandParameter="{Binding}"
+                                                    IsEnabled="{Binding DataContext.CanEditStockIn, RelativeSource={RelativeSource AncestorType=DataGrid}}"
                                                     Background="Transparent" BorderThickness="0" Cursor="Hand" Padding="4" HorizontalAlignment="Center">
                                                 <ui:SymbolIcon Symbol="Delete24" FontSize="16" Foreground="#DC2626"/>
                                             </Button>
@@ -304,6 +309,7 @@
                         </Button>
 
                         <Button Command="{Binding CompleteStockInVoucherCommand}"
+                                IsEnabled="{Binding CanSubmitOrCompleteStockIn}"
                                 Background="#EB7F0E" Foreground="#FFFFFF"
                                 Height="48" Padding="24,0" FontWeight="Bold" Cursor="Hand">
                             <Button.Template>

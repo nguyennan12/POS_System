@@ -59,6 +59,11 @@ public static class PromotionErrors
         "PROMOTION.INACTIVE",
         "Chương trình khuyến mãi liên kết đang không hoạt động hoặc chưa đến thời gian áp dụng.");
 
+    public static readonly Error StoreAccessDenied = new(
+        ErrorType.Forbidden,
+        "PROMOTION.STORE_ACCESS_DENIED",
+        "Bạn không có quyền thao tác khuyến mãi hoặc voucher của cửa hàng khác.");
+
     public static readonly Error MinOrderAmountNotMet = new(
         ErrorType.Invalid,
         "PROMOTION.MIN_ORDER_NOT_MET",

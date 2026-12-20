@@ -22,7 +22,7 @@ public class CreatePriceListCommandValidator : AbstractValidator<CreatePriceList
             .When(x => x.ValidTo.HasValue);
 
         RuleFor(x => x.CustomerGroup)
-            .MaximumLength(100).WithMessage("Nhóm khách hàng không được vượt quá 100 ký tự.")
+            .MaximumLength(50).WithMessage("Nhóm khách hàng không được vượt quá 50 ký tự.")
             .When(x => x.CustomerGroup is not null);
     }
 }

@@ -9,20 +9,19 @@ namespace POS.Application.UseCases.Products.Queries.GetProductById;
 internal sealed class GetProductByIdQueryHandler(
     IProductRepository productRepository,
     IStockEntryRepository stockEntryRepository,
-    ICurrentUser currentUser) : IQueryHandler<GetProductByIdQuery, ProductDetailDto>
+    IStoreAccessPolicy storeAccessPolicy) : IQueryHandler<GetProductByIdQuery, ProductDetailDto>
 {
     public async Task<Result<ProductDetailDto>> Handle(
         GetProductByIdQuery query,
         CancellationToken cancellationToken)
     {
-        if (currentUser.StoreId is null)
-            return ProductErrors.StoreRequired;
-
-        var storeId = currentUser.StoreId.Value;
-
-        var product = await productRepository.GetByIdWithSkusAsync(query.Id, storeId, cancellationToken);
+        var product = await productRepository.GetByIdWithSkusByIdAsync(query.Id, cancellationToken);
         if (product is null)
             return ProductErrors.ProductNotFound(query.Id);
+
+        var storeContext = storeAccessPolicy.EnforceStoreAccess(product.StoreId);
+        if (storeContext.IsFailure) return storeContext.Error;
+        var storeId = storeContext.Value;
 
         // Load all SKU stock entries in parallel for this product's store
         var skuIds = product.Skus?.Select(s => s.Id).ToList() ?? new List<Guid>();

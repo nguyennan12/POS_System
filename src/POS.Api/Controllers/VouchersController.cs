@@ -105,7 +105,7 @@ public class VouchersController(ISender mediator, POS.Application.Abstractions.A
             Code: code,
             OrderSubtotal: request.OrderSubtotal,
             CustomerId: request.CustomerId,
-            StoreId: currentUser.StoreId);
+            StoreId: request.StoreId ?? currentUser.StoreId);
 
         var result = await mediator.Send(query, cancellationToken);
         if (result.IsFailure)
@@ -126,7 +126,7 @@ public class VouchersController(ISender mediator, POS.Application.Abstractions.A
             Code: code,
             OrderSubtotal: request.OrderSubtotal,
             CustomerId: request.CustomerId,
-            StoreId: currentUser.StoreId);
+            StoreId: request.StoreId ?? currentUser.StoreId);
 
         var result = await mediator.Send(query, cancellationToken);
         if (result.IsFailure)

@@ -15,13 +15,14 @@ public partial class StockAlertItemModel : ObservableObject
     public string AlertType { get; set; } = string.Empty;
 
     public bool IsNearExpiry => AlertType == "NearExpiry" || AlertType == "Expired";
-    public bool IsLowStock => AlertType == "LowStock" || AlertType == "OutOfStock";
+    public bool IsLowStock => AlertType == "MinStock" || AlertType == "LowStock" || AlertType == "OutOfStock";
 
     public string AlertTypeText => AlertType switch
     {
         "NearExpiry" => "Cận hạn sử dụng (≤30 ngày)",
         "Expired" => "Đã quá hạn sử dụng",
         "OutOfStock" => "Đã hết hàng tồn kho (0)",
+        "MinStock" => "Dưới định mức tồn an toàn",
         _ => "Dưới định mức tồn an toàn"
     };
 
@@ -30,6 +31,7 @@ public partial class StockAlertItemModel : ObservableObject
         "NearExpiry" => "#FAF5FF",
         "Expired" => "#FEF2F2",
         "OutOfStock" => "#FEF2F2",
+        "MinStock" => "#FFF7ED",
         _ => "#FFF7ED"
     };
 
@@ -38,6 +40,7 @@ public partial class StockAlertItemModel : ObservableObject
         "NearExpiry" => "#7C3AED",
         "Expired" => "#DC2626",
         "OutOfStock" => "#DC2626",
+        "MinStock" => "#EA580C",
         _ => "#EA580C"
     };
 

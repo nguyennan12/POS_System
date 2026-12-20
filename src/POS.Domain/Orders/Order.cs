@@ -108,11 +108,12 @@ public class Order : BaseEntity
         AppliedVoucherCode = null;
     }
 
-    public OrderItem AddOrUpdateItem(Sku sku, decimal qty)
+    public OrderItem AddOrUpdateItem(Sku sku, decimal qty, decimal? unitPriceOverride = null)
     {
         if (Status != OrderStatus.Draft)
             throw new InvalidOperationException("Chỉ có thể chỉnh sửa giỏ hàng khi đơn ở trạng thái Draft.");
 
+        var effectiveUnitPrice = unitPriceOverride ?? sku.SellPrice;
         var existingItem = Items.FirstOrDefault(i => i.SkuId == sku.Id);
         if (existingItem != null)
         {
@@ -121,7 +122,7 @@ public class Order : BaseEntity
             return existingItem;
         }
 
-        var newItem = new OrderItem(Id, sku.Id, qty, sku.SellPrice)
+        var newItem = new OrderItem(Id, sku.Id, qty, effectiveUnitPrice)
         {
             Sku = sku
         };
@@ -148,6 +149,7 @@ public class Order : BaseEntity
 
         Items.Clear();
         Discounts.Clear();
+        ClearAppliedVoucher();
         Subtotal = 0;
         DiscountTotal = 0;
         TaxTotal = 0;

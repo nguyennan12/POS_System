@@ -30,12 +30,14 @@ public sealed class OrderPaidInventoryHandler(
 
             await stockEntryRepository.DeductStockWithBatchesAsync(item.SkuId, order.StoreId, item.Qty, cancellationToken);
 
+            var unitCost = entry?.AverageCost > 0 ? entry.AverageCost : entry?.Sku?.CostPrice;
             var stockTx = StockTransaction.CreateSaleOut(
                 storeId: order.StoreId,
                 skuId: item.SkuId,
                 qty: item.Qty,
                 createdBy: order.CreatedBy,
-                orderId: order.Id);
+                orderId: order.Id,
+                unitCost: unitCost);
 
             await stockTransactionRepository.AddAsync(stockTx, cancellationToken);
 

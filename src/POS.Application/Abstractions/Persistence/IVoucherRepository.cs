@@ -14,7 +14,8 @@ public interface IVoucherRepository
         bool? isActive,
         int pageNumber,
         int pageSize,
-        CancellationToken cancellationToken = default);
+        CancellationToken cancellationToken = default,
+        Guid? storeId = null);
     Task<(List<Voucher> Items, int TotalCount)> GetPagedByPromotionIdAsync(
         Guid promotionId,
         string? code,

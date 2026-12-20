@@ -1,4 +1,5 @@
 using MediatR;
+using POS.Application.Abstractions.Auth;
 using POS.Application.Abstractions.Persistence;
 using POS.Domain.Common;
 using POS.Domain.Promotions.Errors;
@@ -7,6 +8,7 @@ namespace POS.Application.UseCases.Promotions.Commands.UpdateVoucher;
 
 public class UpdateVoucherCommandHandler(
     IVoucherRepository voucherRepository,
+    IStoreAccessPolicy storeAccessPolicy,
     IUnitOfWork unitOfWork)
     : IRequestHandler<UpdateVoucherCommand, Result<VoucherDto>>
 {
@@ -16,6 +18,12 @@ public class UpdateVoucherCommandHandler(
         if (voucher is null)
         {
             return PromotionErrors.VoucherNotFound;
+        }
+
+        if (voucher.Promotion is { StoreId: var pStoreId } && pStoreId != Guid.Empty)
+        {
+            var storeContext = storeAccessPolicy.EnforceStoreAccess(pStoreId);
+            if (storeContext.IsFailure) return storeContext.Error;
         }
 
         if (request.MaxUses < voucher.UsedCount)

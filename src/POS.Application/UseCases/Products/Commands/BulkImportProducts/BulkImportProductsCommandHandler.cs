@@ -108,6 +108,7 @@ public class BulkImportProductsCommandHandler : ICommandHandler<BulkImportProduc
         var categoryMap   = allCategories
             .GroupBy(c => c.Name.Trim(), StringComparer.OrdinalIgnoreCase)
             .ToDictionary(g => g.Key, g => g.First(), StringComparer.OrdinalIgnoreCase);
+        var categoryNameById = allCategories.ToDictionary(c => c.Id, c => c.Name.Trim());
 
         // 2b. SKU đã tồn tại theo SkuCode (1 query) → Dictionary cho Upsert O(1)
         var allSkuCodes = validRowResults
@@ -120,9 +121,9 @@ public class BulkImportProductsCommandHandler : ICommandHandler<BulkImportProduc
         var existingSkuIds = existingSkuMap.Values.Select(s => s.Id).ToList();
         var existingStockEntryMap = await _stockEntryRepository.GetBySkuIdsAsync(existingSkuIds, storeId, cancellationToken);
 
-        // 2c. Barcode đã tồn tại (1 query) → HashSet để check O(1)
+        // 2c. Barcode đã tồn tại (1 query, bao gồm cả fallback SkuCode cho các dòng để trống Barcode)
         var allBarcodes = validRowResults
-            .Select(r => r.Item.Barcode)
+            .Select(r => string.IsNullOrWhiteSpace(r.Item.Barcode) ? r.Item.SkuCode : r.Item.Barcode)
             .Where(b => !string.IsNullOrWhiteSpace(b))
             .Select(b => b!.Trim())
             .Distinct(StringComparer.OrdinalIgnoreCase);
@@ -145,7 +146,11 @@ public class BulkImportProductsCommandHandler : ICommandHandler<BulkImportProduc
 
         var productCache = new Dictionary<string, Product>(StringComparer.OrdinalIgnoreCase);
         foreach (var kvp in existingProductsByName)
-            productCache[kvp.Key] = kvp.Value;
+        {
+            var p = kvp.Value;
+            var catName = categoryNameById.TryGetValue(p.CategoryId, out var cn) ? cn : string.Empty;
+            productCache[BuildProductKey(catName, p.Name, p.Brand, p.BaseUnit)] = p;
+        }
 
         int successCount = 0;
 
@@ -158,15 +163,27 @@ public class BulkImportProductsCommandHandler : ICommandHandler<BulkImportProduc
 
             var taxRate = NormalizeTaxRate(row.TaxRate ?? 0m);
 
-            // --- Validate required fields ---
+            // --- Validate required fields & DB lengths ---
             if (string.IsNullOrWhiteSpace(row.Name))
                 rowErrors.Add($"{prefix} Tên sản phẩm (cột Name) không được để trống.");
+            else if (row.Name.Trim().Length > 300)
+                rowErrors.Add($"{prefix} Tên sản phẩm không được vượt quá 300 ký tự.");
 
             if (string.IsNullOrWhiteSpace(row.BaseUnit))
                 rowErrors.Add($"{prefix} Đơn vị cơ bản (cột BaseUnit) không được để trống.");
+            else if (row.BaseUnit.Trim().Length > 30)
+                rowErrors.Add($"{prefix} Đơn vị cơ bản không được vượt quá 30 ký tự.");
 
             if (string.IsNullOrWhiteSpace(row.SkuCode))
                 rowErrors.Add($"{prefix} Mã SKU (cột SkuCode) không được để trống.");
+            else if (row.SkuCode.Trim().Length > 50)
+                rowErrors.Add($"{prefix} Mã SKU không được vượt quá 50 ký tự.");
+
+            if (!string.IsNullOrWhiteSpace(row.Barcode) && row.Barcode.Trim().Length > 50)
+                rowErrors.Add($"{prefix} Mã vạch không được vượt quá 50 ký tự.");
+
+            if (!string.IsNullOrWhiteSpace(row.BatchNo) && row.BatchNo.Trim().Length > 50)
+                rowErrors.Add($"{prefix} Mã lô không được vượt quá 50 ký tự.");
 
             if (row.SellPrice is null || row.SellPrice < 0)
                 rowErrors.Add($"{prefix} Giá bán (cột SellPrice) phải >= 0.");
@@ -177,11 +194,19 @@ public class BulkImportProductsCommandHandler : ICommandHandler<BulkImportProduc
             if (!AllowedTaxRates.Contains(taxRate))
                 rowErrors.Add($"{prefix} Thuế suất VAT phải là 0, 5, 8 hoặc 10 (nhận: {row.TaxRate} → chuẩn hóa: {taxRate}).");
 
+            var initialQtyCheck = row.InitialStock ?? request.DefaultInitialStock ?? 0m;
+            if (initialQtyCheck > 0 && _currentUser.EmployeeId is null)
+                rowErrors.Add($"{prefix} Không thể khởi tạo tồn kho khi thiếu danh tính nhân viên.");
+
             // --- Category lookup / auto-create ---
             Category? category = null;
             if (string.IsNullOrWhiteSpace(row.CategoryName))
             {
                 rowErrors.Add($"{prefix} Tên danh mục (cột CategoryName) không được để trống.");
+            }
+            else if (row.CategoryName.Trim().Length > 200)
+            {
+                rowErrors.Add($"{prefix} Tên danh mục không được vượt quá 200 ký tự.");
             }
             else
             {
@@ -193,6 +218,7 @@ public class BulkImportProductsCommandHandler : ICommandHandler<BulkImportProduc
                         category = Category.Create(storeId, catName);
                         await _categoryRepository.AddAsync(category, cancellationToken);
                         categoryMap[catName] = category;
+                        categoryNameById[category.Id] = category.Name.Trim();
                     }
                     else
                     {
@@ -212,52 +238,61 @@ public class BulkImportProductsCommandHandler : ICommandHandler<BulkImportProduc
                     skuCodeAdded = true;
             }
 
-            // --- Check barcode conflict ---
+            // --- Check barcode conflict (for both Create and Update) ---
             bool isUpdate = !string.IsNullOrWhiteSpace(row.SkuCode) &&
                             existingSkuMap.ContainsKey(row.SkuCode!.Trim());
 
+            var effectiveBarcode = !string.IsNullOrWhiteSpace(row.Barcode)
+                ? row.Barcode!.Trim()
+                : (!isUpdate && !string.IsNullOrWhiteSpace(row.SkuCode) ? row.SkuCode!.Trim() : null);
+
             bool barcodeAdded = false;
-            if (!isUpdate && !string.IsNullOrWhiteSpace(row.Barcode))
+            if (!string.IsNullOrWhiteSpace(effectiveBarcode))
             {
-                var trimmedBarcode = row.Barcode!.Trim();
-                if (existingBarcodes.Contains(trimmedBarcode))
-                    rowErrors.Add($"{prefix} Mã vạch '{row.Barcode}' đã tồn tại trong cửa hàng.");
-                else if (!batchBarcodes.Add(trimmedBarcode))
-                    rowErrors.Add($"{prefix} Mã vạch '{row.Barcode}' bị trùng trong file.");
-                else
-                    barcodeAdded = true;
+                var isSameBarcodeOnUpdate = isUpdate &&
+                    string.Equals(effectiveBarcode, existingSkuMap[row.SkuCode!.Trim()].Barcode, StringComparison.OrdinalIgnoreCase);
+
+                if (!isSameBarcodeOnUpdate)
+                {
+                    if (existingBarcodes.Contains(effectiveBarcode))
+                        rowErrors.Add($"{prefix} Mã vạch '{effectiveBarcode}' đã tồn tại trong cửa hàng.");
+                    else if (!batchBarcodes.Add(effectiveBarcode))
+                        rowErrors.Add($"{prefix} Mã vạch '{effectiveBarcode}' bị trùng trong file.");
+                    else
+                        barcodeAdded = true;
+                }
+            }
+
+            Dictionary<string, string>? attributes = null;
+            if (!string.IsNullOrWhiteSpace(row.Attributes))
+            {
+                try
+                {
+                    attributes = JsonSerializer.Deserialize<Dictionary<string, string>>(row.Attributes!);
+                }
+                catch
+                {
+                    rowErrors.Add($"{prefix} Cột Attributes JSON không hợp lệ ('{row.Attributes}').");
+                }
             }
 
             if (rowErrors.Count > 0)
             {
                 errors.AddRange(rowErrors);
                 if (skuCodeAdded) batchSkuCodes.Remove(row.SkuCode!.Trim());
-                if (barcodeAdded) batchBarcodes.Remove(row.Barcode!.Trim());
+                if (barcodeAdded && effectiveBarcode != null) batchBarcodes.Remove(effectiveBarcode);
                 continue;
             }
 
             // ── 5. Persist — try/catch từng dòng ─────────────────────────────
             try
             {
-                Dictionary<string, string>? attributes = null;
-                if (!string.IsNullOrWhiteSpace(row.Attributes))
-                {
-                    try
-                    {
-                        attributes = JsonSerializer.Deserialize<Dictionary<string, string>>(row.Attributes!);
-                    }
-                    catch
-                    {
-                        errors.Add($"{prefix} Cột Attributes JSON không hợp lệ, thuộc tính sẽ bị bỏ qua ('{row.Attributes}').");
-                    }
-                }
-
                 if (isUpdate)
                 {
                     var existingSku = existingSkuMap[row.SkuCode!.Trim()];
                     existingSku.Update(
                         skuCode:    existingSku.SkuCode,
-                        barcode:    row.Barcode?.Trim() ?? existingSku.Barcode,
+                        barcode:    effectiveBarcode ?? existingSku.Barcode,
                         sellPrice:  row.SellPrice!.Value,
                         costPrice:  row.CostPrice!.Value,
                         taxRate:    taxRate,
@@ -265,22 +300,18 @@ public class BulkImportProductsCommandHandler : ICommandHandler<BulkImportProduc
                         attributes: attributes ?? existingSku.Attributes
                     );
 
-                    if (!string.IsNullOrWhiteSpace(row.ImageUrl) && existingSku.ProductId != Guid.Empty)
+                    if (!string.IsNullOrWhiteSpace(row.ImageUrl) && existingSku.Product != null)
                     {
-                        if (!string.IsNullOrWhiteSpace(row.Name) &&
-                            existingProductsByName.TryGetValue(row.Name!.Trim(), out var existingProduct))
-                        {
-                            existingProduct.Update(
-                                categoryId:  existingProduct.CategoryId,
-                                name:        existingProduct.Name,
-                                baseUnit:    existingProduct.BaseUnit,
-                                description: existingProduct.Description,
-                                brand:       existingProduct.Brand,
-                                imageUrl:    row.ImageUrl,
-                                status:      existingProduct.Status
-                            );
-                            _productRepository.Update(existingProduct);
-                        }
+                        existingSku.Product.Update(
+                            categoryId:  existingSku.Product.CategoryId,
+                            name:        existingSku.Product.Name,
+                            baseUnit:    existingSku.Product.BaseUnit,
+                            description: existingSku.Product.Description,
+                            brand:       existingSku.Product.Brand,
+                            imageUrl:    row.ImageUrl,
+                            status:      existingSku.Product.Status
+                        );
+                        _productRepository.Update(existingSku.Product);
                     }
 
                     // Nếu SKU đã tồn tại nhưng chưa có StockEntry, khởi tạo tồn đầu kỳ nếu có số lượng
@@ -303,7 +334,7 @@ public class BulkImportProductsCommandHandler : ICommandHandler<BulkImportProduc
                             var stockBatch = new StockBatch(storeId, existingSku.Id, batchNo, initialQty, row.ExpiryDate);
                             await _stockBatchRepository.AddAsync(stockBatch, cancellationToken);
 
-                            var createdBy = _currentUser.EmployeeId ?? Guid.Empty;
+                            var createdBy = _currentUser.EmployeeId!.Value;
                             var tx = StockTransaction.CreateInitialStock(
                                 storeId, existingSku.Id, initialQty, createdBy, costPrice, "Khởi tạo tồn kho đầu kỳ");
                             await _stockTransactionRepository.AddAsync(tx, cancellationToken);
@@ -333,7 +364,7 @@ public class BulkImportProductsCommandHandler : ICommandHandler<BulkImportProduc
                         productId:  product.Id,
                         storeId:    storeId,
                         skuCode:    row.SkuCode!.Trim(),
-                        barcode:    row.Barcode?.Trim() ?? string.Empty,
+                        barcode:    effectiveBarcode ?? row.SkuCode!.Trim(),
                         sellPrice:  row.SellPrice!.Value,
                         costPrice:  row.CostPrice!.Value,
                         taxRate:    taxRate,
@@ -367,7 +398,7 @@ public class BulkImportProductsCommandHandler : ICommandHandler<BulkImportProduc
                         await _stockBatchRepository.AddAsync(stockBatch, cancellationToken);
 
                         // 3. StockTransaction: sổ cái kiểm toán bất biến
-                        var createdBy = _currentUser.EmployeeId ?? Guid.Empty;
+                        var createdBy = _currentUser.EmployeeId!.Value;
                         var fileName = !string.IsNullOrWhiteSpace(request.FileName) ? request.FileName : "Excel";
                         var tx = StockTransaction.CreateInitialStock(
                             storeId:   storeId,
@@ -386,7 +417,7 @@ public class BulkImportProductsCommandHandler : ICommandHandler<BulkImportProduc
             {
                 errors.Add($"{prefix} Lỗi khi chuẩn bị lưu — {ex.Message}");
                 if (skuCodeAdded) batchSkuCodes.Remove(row.SkuCode!.Trim());
-                if (barcodeAdded) batchBarcodes.Remove(row.Barcode!.Trim());
+                if (barcodeAdded && effectiveBarcode != null) batchBarcodes.Remove(effectiveBarcode);
             }
         }
 

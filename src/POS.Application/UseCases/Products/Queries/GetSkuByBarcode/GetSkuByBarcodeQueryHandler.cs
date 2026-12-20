@@ -11,6 +11,7 @@ namespace POS.Application.UseCases.Products.Queries.GetSkuByBarcode;
 internal sealed class GetSkuByBarcodeQueryHandler(
     ISkuRepository skuRepository,
     IStockEntryRepository stockEntryRepository,
+    IPriceListRepository priceListRepository,
     ICacheService cacheService,
     ICurrentUser currentUser) : IQueryHandler<GetSkuByBarcodeQuery, SkuBarcodeLookupDto>
 {
@@ -43,9 +44,11 @@ internal sealed class GetSkuByBarcodeQueryHandler(
         if (sku.Product.Status != ProductStatus.Active)
             return ProductErrors.ProductInactive(sku.Product.Name);
 
-        // Load real stock from StockEntry
+        // Load real stock from StockEntry & active PriceList override
         var stockEntry = await stockEntryRepository.GetBySkuAndStoreAsync(sku.Id, storeId, cancellationToken);
         var qtyOnHand = stockEntry?.QtyOnHand ?? 0m;
+        var activePrice = await priceListRepository.GetActivePriceAsync(sku.Id, storeId, null, DateTime.UtcNow, cancellationToken);
+        var effectiveSellPrice = activePrice?.Price ?? sku.SellPrice;
 
         var unitConversions = sku.UnitConversions?.Select(uc => new UnitConversionDto(
             uc.Id,
@@ -61,7 +64,7 @@ internal sealed class GetSkuByBarcodeQueryHandler(
             sku.Product.Name,
             sku.SkuCode,
             sku.Barcode,
-            sku.SellPrice,
+            effectiveSellPrice,
             sku.TaxRate,
             qtyOnHand,
             sku.Product.BaseUnit,

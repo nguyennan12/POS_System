@@ -6,7 +6,8 @@ public record PromotionCart(
     IReadOnlyList<PromotionCartItem> Items,
     Guid? CustomerId = null,
     Guid? CustomerTierId = null,
-    string? VoucherCode = null)
+    string? VoucherCode = null,
+    TimeSpan? StoreUtcOffset = null)
 {
   public decimal Subtotal => Items.Sum(item => item.OriginalLineTotal);
 }

@@ -30,7 +30,7 @@ public sealed class VoucherApiClient : BaseApiClient
     var queryParams = new List<string>();
 
     if (orderAmount.HasValue)
-      queryParams.Add($"orderAmount={orderAmount.Value}");
+      queryParams.Add($"orderSubtotal={orderAmount.Value.ToString(System.Globalization.CultureInfo.InvariantCulture)}");
 
     if (customerId.HasValue)
       queryParams.Add($"customerId={customerId.Value}");

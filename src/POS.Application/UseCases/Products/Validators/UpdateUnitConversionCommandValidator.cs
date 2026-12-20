@@ -12,7 +12,7 @@ public class UpdateUnitConversionCommandValidator : AbstractValidator<UpdateUnit
 
         RuleFor(x => x.UnitName)
             .NotEmpty().WithMessage("Tên đơn vị không được để trống.")
-            .MaximumLength(50).WithMessage("Tên đơn vị không được vượt quá 50 ký tự.");
+            .MaximumLength(30).WithMessage("Tên đơn vị không được vượt quá 30 ký tự.");
 
         RuleFor(x => x.ConversionFactor)
             .GreaterThan(0).WithMessage("Hệ số quy đổi phải lớn hơn 0.");

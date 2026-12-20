@@ -17,6 +17,7 @@ public sealed partial class InventoryViewModel
     public bool HasStockInVouchers => StockInVouchers.Count > 0;
 
     public ObservableCollection<SupplierOptionModel> Suppliers { get; } = new();
+    public ObservableCollection<SupplierOptionModel> SupplierFilterOptions { get; } = new();
 
     public ObservableCollection<string> VoucherStatusFilterOptions { get; } = new()
     {
@@ -142,7 +143,9 @@ public sealed partial class InventoryViewModel
     // New vouchers (EditingVoucherId == null) are always editable.
     // Existing saved vouchers are read-only regardless of status to prevent duplicate drafts.
     public bool CanEditStockIn => EditingVoucherId == null;
+    public bool IsStockInReadOnly => !CanEditStockIn;
     public bool CanCompleteEditingVoucher => EditingVoucherId.HasValue && EditingVoucherStatus == "Draft";
+    public bool CanSubmitOrCompleteStockIn => CanEditStockIn || CanCompleteEditingVoucher;
 
     // ── Tải danh sách Nhà cung cấp ──
     public async Task LoadSuppliersAsync(CancellationToken ct = default)
@@ -153,19 +156,25 @@ public sealed partial class InventoryViewModel
             if (res?.Data != null)
             {
                 Suppliers.Clear();
+                SupplierFilterOptions.Clear();
+
                 var allSup = new SupplierOptionModel { Id = Guid.Empty, Name = "Tất cả nhà cung cấp" };
-                Suppliers.Add(allSup);
+                SupplierFilterOptions.Add(allSup);
+
                 foreach (var s in res.Data.Items)
                 {
-                    Suppliers.Add(SupplierOptionModel.FromDto(s));
+                    var opt = SupplierOptionModel.FromDto(s);
+                    Suppliers.Add(opt);
+                    SupplierFilterOptions.Add(opt);
                 }
+
                 if (SelectedVoucherSupplierFilter == null)
                 {
                     SelectedVoucherSupplierFilter = allSup;
                 }
-                if (SelectedSupplier == null && Suppliers.Count > 1)
+                if ((SelectedSupplier == null || SelectedSupplier.Id == Guid.Empty) && Suppliers.Count > 0)
                 {
-                    SelectedSupplier = Suppliers[1];
+                    SelectedSupplier = Suppliers[0];
                 }
             }
         }
@@ -190,9 +199,15 @@ public sealed partial class InventoryViewModel
                 _ => null
             };
 
-            var supplierIdParam = SelectedVoucherSupplierFilter?.Id;
-            var fromParam = VoucherFromDate.HasValue ? new DateTimeOffset(VoucherFromDate.Value) : (DateTimeOffset?)null;
-            var toParam = VoucherToDate.HasValue ? new DateTimeOffset(VoucherToDate.Value.Date.AddDays(1).AddTicks(-1)) : (DateTimeOffset?)null;
+            var supplierIdParam = SelectedVoucherSupplierFilter != null && SelectedVoucherSupplierFilter.Id != Guid.Empty
+                ? SelectedVoucherSupplierFilter.Id
+                : (Guid?)null;
+            var fromParam = VoucherFromDate.HasValue
+                ? new DateTimeOffset(DateTime.SpecifyKind(VoucherFromDate.Value.Date, DateTimeKind.Local))
+                : (DateTimeOffset?)null;
+            var toParam = VoucherToDate.HasValue
+                ? new DateTimeOffset(DateTime.SpecifyKind(VoucherToDate.Value.Date.AddHours(23).AddMinutes(59).AddSeconds(59), DateTimeKind.Local))
+                : (DateTimeOffset?)null;
 
             var storeIdParam = Guid.TryParse(CurrentStoreId, out var sId) && sId != Guid.Empty ? (Guid?)sId : null;
             var res = await _inventoryApi.GetStockInVouchersAsync(
@@ -334,6 +349,21 @@ public sealed partial class InventoryViewModel
             if (lookupRes?.Data != null)
             {
                 var sku = lookupRes.Data;
+                decimal defaultCostPrice = 0m;
+                try
+                {
+                    var catCostRes = await _productApi.GetPosCatalogAsync(search: sku.SkuCode, pageNumber: 1, pageSize: 5);
+                    var matchedCatalog = catCostRes?.Data?.Items?.FirstOrDefault(s => s.SkuId == sku.Id);
+                    if (matchedCatalog != null && matchedCatalog.CostPrice > 0)
+                    {
+                        defaultCostPrice = matchedCatalog.CostPrice;
+                    }
+                }
+                catch
+                {
+                    // Fallback về 0 nếu không tra cứu được giá vốn gợi ý
+                }
+
                 var newLine = new StockInLineItemModel
                 {
                     SkuId = sku.Id,
@@ -341,7 +371,7 @@ public sealed partial class InventoryViewModel
                     Barcode = sku.Barcode,
                     ProductName = sku.ProductName,
                     Qty = 1,
-                    UnitPrice = 0m, // Barcode lookup không có CostPrice – operator phải nhập giá vốn
+                    UnitPrice = defaultCostPrice,
                     BatchNo = null,
                     ExpiryDate = null
                 };
@@ -403,7 +433,9 @@ public sealed partial class InventoryViewModel
         OnPropertyChanged(nameof(TotalStockInAmount));
         OnPropertyChanged(nameof(TotalStockInAmountFormatted));
         OnPropertyChanged(nameof(CanEditStockIn));
+        OnPropertyChanged(nameof(IsStockInReadOnly));
         OnPropertyChanged(nameof(CanCompleteEditingVoucher));
+        OnPropertyChanged(nameof(CanSubmitOrCompleteStockIn));
     }
 
     // ── Lưu Bản Nháp Phiếu Nhập Kho ──
