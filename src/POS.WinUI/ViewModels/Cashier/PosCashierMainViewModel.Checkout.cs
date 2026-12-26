@@ -85,6 +85,8 @@ public partial class PosCashierMainViewModel
   [RelayCommand]
   private async Task ClosePaymentModalAsync()
   {
+    if (_qrAutoCreateTask is { IsCompleted: false } pendingAuto)
+      await pendingAuto;
     if (IsProcessingCheckout || _bankQrAutoCreating) return;
     if (_sePayOrderId is { } orderId)
     {
@@ -98,7 +100,7 @@ public partial class PosCashierMainViewModel
           await PausePaymentModalAsync();
           return;
         }
-        var pending = snapshot.Payments.FirstOrDefault(p => p.Method == "BankTransfer" && p.Status == "Pending");
+        var pending = snapshot.Payments.FirstOrDefault(p => p.Method is "BankTransfer" or "MoMo" && p.Status == "Pending");
         if (pending is not null)
         {
           var cancelled = await _orderApiClient.CancelBankPaymentAsync(pending.Id);
@@ -108,15 +110,18 @@ public partial class PosCashierMainViewModel
             if (IsPaymentModalOpen) await PausePaymentModalAsync();
             return;
           }
-          if (cancelled?.Success != true) throw new InvalidOperationException(cancelled?.Error?.Message ?? "Không thể hủy yêu cầu chuyển khoản.");
+          if (cancelled?.Success != true) throw new InvalidOperationException(cancelled?.Error?.Message ?? "Không thể hủy yêu cầu thanh toán QR.");
         }
         var cancelledOrder = await _orderApiClient.CancelOrderAsync(orderId, new CancelOrderRequest("Thu ngân đóng cửa sổ thanh toán"));
         if (cancelledOrder?.Success != true) throw new InvalidOperationException(cancelledOrder?.Error?.Message ?? "Không thể hủy đơn đang chờ.");
         _sePayOrderId = null;
+        SePayAlreadyPaid = 0;
+        SePayOrderTotal = 0;
         ResetDraft();
         _sePayPaymentId = null;
         _sePayQrData = null;
         SePayCodeImage = null;
+        MoMoQrCodeImage = null;
         _localDeviceSettingsService.SavePendingBankOrder(null, _sessionService.EmployeeId);
         OnPropertyChanged(nameof(HasSavedSePayOrder));
         OnPropertyChanged(nameof(CanEditSePaySelection));

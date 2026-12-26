@@ -68,6 +68,9 @@ public partial class PosCashierMainViewModel
         }
         else
         {
+            if (method is not ("BankTransfer" or "MoMo"))
+                _sePayMonitorCts?.Cancel();
+
             SelectedPaymentMethod = method;
             UpdatePaymentMethodInfo(method);
 

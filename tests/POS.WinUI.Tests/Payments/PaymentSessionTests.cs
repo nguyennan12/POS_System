@@ -45,9 +45,45 @@ public sealed class PaymentSessionTests
         f.Vm.SelectPaymentMethodCommand.Execute("MoMo");
         await f.Vm.RefreshMoMoCommand.ExecuteAsync(null);
         f.Vm.StopSePayMonitoring();
-        Assert.Equal(105000, f.RequestedQrAmounts.Single());
+        Assert.NotEmpty(f.RequestedQrAmounts);
+        Assert.Equal(105000, f.RequestedQrAmounts[0]);
         Assert.NotNull(f.Vm.MoMoQrCodeImage);
         Assert.Empty(f.Checkouts);
+    });
+
+    [Fact]
+    public void Selecting_qr_auto_generates_and_allows_switching_methods_or_cancelling() => Run(async f =>
+    {
+        f.Vm.SelectPaymentMethodCommand.Execute("BankTransfer");
+        await f.Vm.RefreshSePayCommand.ExecuteAsync(null);
+        f.Vm.StopSePayMonitoring();
+        Assert.NotNull(f.Vm.SePayCodeImage);
+        Assert.True(f.Vm.CanEditSePaySelection);
+
+        // Switch from VietQR to MoMo: auto-generates MoMo QR immediately
+        f.Vm.SelectPaymentMethodCommand.Execute("MoMo");
+        await f.Vm.RefreshMoMoCommand.ExecuteAsync(null);
+        f.Vm.StopSePayMonitoring();
+        Assert.NotNull(f.Vm.MoMoQrCodeImage);
+        Assert.True(f.Vm.CanEditSePaySelection);
+
+        // Switch from MoMo to Cash and confirm checkout: cancels pending QR and finishes order
+        f.Vm.SelectPaymentMethodCommand.Execute("Cash");
+        await f.Vm.ConfirmPaymentCommand.ExecuteAsync(null);
+        Assert.False(f.Vm.IsPaymentModalOpen);
+        Assert.Single(f.Checkouts);
+        Assert.Equal("Cash", f.Checkouts[0].Single().Method);
+        await f.ReceiptService.Received(1).PrintAsync(Arg.Any<Guid>());
+    });
+
+    [Fact]
+    public void Selecting_bank_qr_then_cancelling_modal_closes_cleanly_and_keeps_cart() => Run(async f =>
+    {
+        f.Vm.SelectPaymentMethodCommand.Execute("BankTransfer");
+        await f.Vm.ClosePaymentModalCommand.ExecuteAsync(null);
+        Assert.False(f.Vm.IsPaymentModalOpen);
+        Assert.False(f.Vm.HasSavedSePayOrder);
+        Assert.Single(f.Vm.CartItems);
     });
 
     [Fact]

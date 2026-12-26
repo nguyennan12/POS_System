@@ -60,6 +60,39 @@ public class AuthorizePaymentSubscriptionQueryTests
     }
 
     [Fact]
+    public async Task ChainOwner_WithNullStoreId_CanAccessStoreShift()
+    {
+        var f = new Fixture();
+        f.Employee.UpdateProfile(f.Employee.Name, f.Employee.RoleId, null, isChainOwner: true);
+        var cashierShift = Shift.Open(f.Order.StoreId, Guid.NewGuid(), 0);
+        Set(f.Order, nameof(Order.ShiftId), cashierShift.Id);
+        Set(f.Order, nameof(Order.CreatedBy), Guid.NewGuid());
+        f.Shifts.GetByIdAsync(f.Order.ShiftId, Arg.Any<CancellationToken>()).Returns(cashierShift);
+
+        var result = await f.Read();
+        Assert.True(result.IsSuccess);
+        Assert.Equal(PaymentStatusDto.From(f.Payment), result.Value);
+    }
+
+    [Theory]
+    [InlineData(RoleNames.StoreManager)]
+    [InlineData(RoleNames.Owner)]
+    public async Task SystemManagerOrOwner_CanAccessCashierShiftInOwnStore(string roleName)
+    {
+        var f = new Fixture();
+        var role = new Role(roleName, isSystemRole: true);
+        f.Employee.UpdateProfile(f.Employee.Name, role.Id, f.Order.StoreId, isChainOwner: false);
+        Set(f.Employee, nameof(Employee.Role), role);
+        var cashierShift = Shift.Open(f.Order.StoreId, Guid.NewGuid(), 0);
+        Set(f.Order, nameof(Order.ShiftId), cashierShift.Id);
+        Set(f.Order, nameof(Order.CreatedBy), Guid.NewGuid());
+        f.Shifts.GetByIdAsync(f.Order.ShiftId, Arg.Any<CancellationToken>()).Returns(cashierShift);
+
+        var result = await f.Read();
+        Assert.True(result.IsSuccess);
+    }
+
+    [Fact]
     public async Task MissingPayment_ReturnsNotFound()
     {
         var f = new Fixture();

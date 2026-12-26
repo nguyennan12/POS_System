@@ -50,12 +50,10 @@ public partial class PosCashierMainViewModel
                 // return Success; reload instead of blindly charging the original allocation.
                 foreach (var pending in snapshot.Payments.Where(p => p.Status == "Pending" && p.Method is "BankTransfer" or "MoMo"))
                 {
-                    if (pending.Method == "MoMo")
-                    { ShowWarning("Chờ MoMo xác nhận rồi xác nhận phần thanh toán còn lại."); return; }
                     var cancelled = await _orderApiClient.CancelBankPaymentAsync(pending.Id);
                     if (cancelled?.Success != true) throw new InvalidOperationException(cancelled?.Error?.Message ?? "Không thể hủy QR cũ.");
                     if (cancelled.Data?.Status == "Success")
-                    { await ApplySePayStatusAsync(cancelled.Data); ShowInfo("Ngân hàng vừa nhận tiền. Kiểm tra lại phần còn thiếu rồi xác nhận."); return; }
+                    { await ApplySePayStatusAsync(cancelled.Data); ShowInfo("Hệ thống vừa nhận tiền thanh toán QR. Kiểm tra lại phần còn thiếu rồi xác nhận."); return; }
                 }
                 var result = await _orderApiClient.CheckoutAsync(orderId, new CheckoutOrderRequest(requested.ToArray(), snapshot.CustomerId));
                 if (result?.Data is not { } updated) throw new InvalidOperationException(result?.Error?.Message ?? "Không thể ghi nhận thanh toán.");

@@ -25,7 +25,7 @@ public sealed class AuthorizePaymentSubscriptionQueryHandler(IPaymentRepository 
         // This repository read is AsNoTracking, including the second snapshot after joining the group.
         var payment = await payments.GetByIdWithOrderAsync(query.PaymentId, ct);
         if (payment is null) return PaymentErrors.PaymentNotFound;
-        if (employee.StoreId != payment.Order.StoreId) return PaymentErrors.InvalidStore;
+        if (!employee.IsChainOwner && employee.StoreId != payment.Order.StoreId) return PaymentErrors.InvalidStore;
 
         var shift = await shifts.GetByIdAsync(payment.Order.ShiftId, ct);
         if (shift is null || !await access.CanAccessShiftAsync(employee, payment.Order, shift, ct))

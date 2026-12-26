@@ -25,6 +25,7 @@ public partial class PosCashierMainViewModel
     private bool _sePaySandbox = true;
     public bool CanEditSePaySelection => SePayAlreadyPaid == 0 && !IsProcessingCheckout && !_bankQrAutoCreating && !_sePayCompleting;
     private bool _bankQrAutoCreating;
+    private Task? _qrAutoCreateTask;
     private string _qrMethod = "BankTransfer";
     private DateTimeOffset _sePayExpiresAt;
     [ObservableProperty] private decimal _sePayOrderTotal;
@@ -137,6 +138,11 @@ public partial class PosCashierMainViewModel
     [RelayCommand]
     private async Task RefreshSePayAsync()
     {
+        if (_qrAutoCreateTask is { IsCompleted: false } pendingAuto)
+        {
+            await pendingAuto;
+            return;
+        }
         if (_sePayOrderId is not { } id)
         {
             await CreatePaymentSessionAsync(prepareQrOnly: true);
@@ -156,13 +162,13 @@ public partial class PosCashierMainViewModel
             {
                 if (!IsSplitFullyAllocated || SplitPayments.Any(p => p.HasInvalidAmount))
                 { ShowWarning("Kiểm tra phân bổ thanh toán trước khi tạo lại QR."); return; }
-                amount = SplitPayments.FirstOrDefault(p => p.Method == _qrMethod)?.Amount;
+                amount = SplitPayments.FirstOrDefault(p => p.IsQrMethod)?.Amount;
             }
             var method = IsSplitPayment ? SplitPayments.FirstOrDefault(p => p.IsQrMethod)?.Method : SelectedPaymentMethod;
             if (method is not ("BankTransfer" or "MoMo")) return;
             await StartSePayAsync(id, method, amount);
         }
-        catch (Exception ex) { SePayStatus = "Chưa thể tải QR/trạng thái. Đơn vẫn được giữ trên máy chủ."; ShowError(ex.Message); }
+        catch (Exception ex) { SePayStatus = "Chưa thể tải QR/trạng thái. Đơn vẫn được giữ trên máy chủ."; MoMoStatus = SePayStatus; ShowError(ex.Message); }
         finally { IsProcessingCheckout = false; }
     }
 
@@ -333,28 +339,78 @@ public partial class PosCashierMainViewModel
     public async Task GenerateDynamicQrsAsync()
     {
         if (!IsPaymentModalOpen || _bankQrAutoCreating || IsProcessingCheckout || _sePayCompleting) return;
-        if (SelectedPaymentMethod != "BankTransfer" && !IsSePayInSplit) return;
-        if (_sePayOrderId.HasValue)
+        var isSingleQr = !IsSplitPayment && SelectedPaymentMethod is "BankTransfer" or "MoMo";
+        if (!isSingleQr && !HasQrInSplit) return;
+
+        if (IsSplitPayment)
         {
-            var selectedAmount = IsSplitPayment ? SplitPayments.FirstOrDefault(p => p.Method == _qrMethod)?.Amount : GrandTotal;
-            if (SePayAlreadyPaid == 0 && selectedAmount != SePayAmount)
+            if (_sePayOrderId.HasValue)
             {
-                SePayCodeImage = null;
-                MoMoQrCodeImage = null;
-                _sePayQrData = null;
-                SePayStatus = "Số tiền đã đổi. Bấm Tạo lại mã để cập nhật QR.";
+                var selectedAmount = SplitPayments.FirstOrDefault(p => p.Method == _qrMethod)?.Amount;
+                if (SePayAlreadyPaid == 0 && selectedAmount != SePayAmount)
+                {
+                    SePayCodeImage = null;
+                    MoMoQrCodeImage = null;
+                    _sePayQrData = null;
+                    SePayStatus = "Số tiền đã đổi. Bấm Tạo lại mã để cập nhật QR.";
+                    MoMoStatus = SePayStatus;
+                    SyncPaymentToCfd();
+                }
+                return;
+            }
+            SePayStatus = "Xác nhận phân bổ thanh toán để tạo mã QR.";
+            MoMoStatus = SePayStatus;
+            return;
+        }
+
+        var targetMethod = SelectedPaymentMethod;
+        if (GrandTotal <= 0)
+        {
+            SePayStatus = "Đơn hàng có giá trị 0 đ, không cần tạo mã QR.";
+            MoMoStatus = SePayStatus;
+            return;
+        }
+
+        if (_sePayOrderId is { } existingOrderId)
+        {
+            var hasCurrentImage = targetMethod == "BankTransfer" ? SePayCodeImage is not null : MoMoQrCodeImage is not null;
+            if (_qrMethod == targetMethod && hasCurrentImage && SePayAmount == GrandTotal)
+            {
+                if (_sePayPaymentId is { } activePaymentId && (_sePayMonitorCts is null || _sePayMonitorCts.IsCancellationRequested))
+                {
+                    _sePayMonitorCts = new System.Threading.CancellationTokenSource();
+                    _ = MonitorSePayAsync(activePaymentId, _sePayMonitorCts.Token);
+                }
+                SyncPaymentToCfd();
+                return;
+            }
+            if (SePayAlreadyPaid > 0) return;
+
+            _bankQrAutoCreating = true;
+            OnPropertyChanged(nameof(CanEditSePaySelection));
+            try
+            {
+                await StartSePayAsync(existingOrderId, targetMethod, GrandTotal);
+            }
+            catch (Exception ex)
+            {
+                SePayStatus = ex.Message;
+                MoMoStatus = ex.Message;
+                ShowError(ex.Message);
+            }
+            finally
+            {
+                _bankQrAutoCreating = false;
+                OnPropertyChanged(nameof(CanEditSePaySelection));
                 SyncPaymentToCfd();
             }
             return;
         }
-        if (IsSplitPayment || PointsDiscountAmount > 0)
-        {
-            SePayStatus = "Xác nhận phân bổ thanh toán để tạo mã QR.";
-            return; // Choosing a method must not automatically collect cash or redeem points.
-        }
+
         _bankQrAutoCreating = true;
         OnPropertyChanged(nameof(CanEditSePaySelection));
         SePayCodeImage = null;
+        MoMoQrCodeImage = null;
         _sePayQrData = null;
         SePayTransferContent = "";
         SePayBankName = "";
@@ -363,30 +419,24 @@ public partial class PosCashierMainViewModel
         SePayAmount = GrandTotal;
         SePayOrderTotal = GrandTotal;
         SePayAlreadyPaid = 0;
-        SePayStatus = "Đang tạo mã QR chuyển khoản...";
+        SePayStatus = targetMethod == "BankTransfer" ? "Đang tạo mã QR chuyển khoản..." : "Đang tạo mã QR MoMo...";
+        MoMoStatus = SePayStatus;
         SyncPaymentToCfd();
         try
         {
-            var settings = await _orderApiClient.GetBankTransferSettingsAsync();
-            if (settings is not { Success: true, Data: not null })
-                throw new InvalidOperationException(settings?.Error?.Message ?? "Không thể tải cấu hình chuyển khoản.");
-            SePayBankName = settings.Data.BankCode;
-            SePayAccountNo = settings.Data.AccountNo;
-            SePayAccountName = settings.Data.AccountName;
-            if (!settings.Data.Configured)
+            if (!IsPaymentModalOpen || SelectedPaymentMethod != targetMethod || IsSplitPayment) return;
+            await CreatePaymentSessionAsync(prepareQrOnly: true);
+            var qrReady = targetMethod == "BankTransfer" ? SePayCodeImage is not null : MoMoQrCodeImage is not null;
+            if (IsPaymentModalOpen && !qrReady)
             {
-                SePayStatus = "Chưa cấu hình tài khoản nhận tiền. Vui lòng kiểm tra cấu hình chuyển khoản trên máy chủ.";
-                SyncPaymentToCfd();
-                return;
-            }
-            if (!IsPaymentModalOpen || SelectedPaymentMethod != "BankTransfer" || IsSplitPayment) return;
-            await CreatePaymentSessionAsync();
-            if (IsPaymentModalOpen && SePayCodeImage is null)
                 SePayStatus = ToastType == "Error" ? ToastMessage ?? "Chưa thể tạo mã QR. Hãy thử lại." : "Chưa thể tạo mã QR. Hãy thử lại.";
+                MoMoStatus = SePayStatus;
+            }
         }
         catch (Exception ex)
         {
             SePayStatus = ex.Message;
+            MoMoStatus = ex.Message;
             ShowError(ex.Message);
         }
         finally
@@ -396,7 +446,7 @@ public partial class PosCashierMainViewModel
             SyncPaymentToCfd();
         }
     }
-    public void GenerateDynamicQrs() => _ = GenerateDynamicQrsAsync();
+    public void GenerateDynamicQrs() => _qrAutoCreateTask = GenerateDynamicQrsAsync();
 
     public static System.Windows.Media.Imaging.BitmapSource ReadSePayImage(string data)
     {
