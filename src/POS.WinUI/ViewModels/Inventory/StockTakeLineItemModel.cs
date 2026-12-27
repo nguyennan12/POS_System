@@ -24,8 +24,8 @@ public partial class StockTakeLineItemModel : ObservableObject
     public string DiffStatus => DiffQty switch
     {
         0 => "Khớp (0)",
-        > 0 => $"+{DiffQty:0.##} (Thừa)",
-        _ => $"{DiffQty:0.##} (Thiếu)"
+        > 0 => $"+{DiffQty:0} (Thừa)",
+        _ => $"{DiffQty:0} (Thiếu)"
     };
 
     public string DiffBadgeBg => DiffQty switch
@@ -59,8 +59,8 @@ public partial class StockTakeLineItemModel : ObservableObject
             SkuCode = dto.SkuCode,
             Barcode = dto.Barcode,
             ProductName = dto.ProductName,
-            SystemQty = dto.SystemQty,
-            ActualQty = dto.ActualQty,
+            SystemQty = Math.Round(dto.SystemQty, 0, MidpointRounding.AwayFromZero),
+            ActualQty = Math.Round(dto.ActualQty, 0, MidpointRounding.AwayFromZero),
             Note = dto.Note
         };
     }

@@ -105,6 +105,7 @@ public sealed partial class InventoryViewModel
     public decimal TotalDiffQty => StockTakeLines.Sum(l => l.DiffQty);
 
     public bool CanEditStockTake => CurrentStockTakeStatus == "Draft";
+    public bool IsStockTakeReadOnly => !CanEditStockTake;
     public bool CanSubmitStockTake => CurrentStockTakeStatus == "Draft" && StockTakeLines.Count > 0;
     public bool CanApproveStockTake => CurrentStockTakeStatus == "Pending" && (IsOwner || IsStoreManager);
 
@@ -157,18 +158,84 @@ public sealed partial class InventoryViewModel
 
     // ── Mở Modal Tạo Đợt Kiểm Kê Mới ──
     [RelayCommand]
-    public void OpenCreateStockTakeModalAsync()
+    public async Task OpenCreateStockTakeModalAsync()
     {
-        // Chỉ reset state cục bộ và mở modal.
+        var storeIdParam = Guid.TryParse(CurrentStoreId, out var sId) && sId != Guid.Empty ? (Guid?)sId : null;
+        if (storeIdParam == null)
+        {
+            ShowNotification("Vui lòng chọn một cửa hàng cụ thể trước khi tạo đợt kiểm kê.", true);
+            return;
+        }
+
+        // Chỉ reset state cục bộ và tải danh sách tồn kho hiện tại của cửa hàng.
         // Draft thực sự chỉ được tạo khi user nhấn Lưu / Gửi duyệt,
         // tránh để lại Draft thừa khi user đóng modal mà không confirm.
-        CurrentStockTakeId = null;
-        CurrentStockTakeStatus = "Draft";
-        StockTakeNote = $"Kiểm kê kho ngày {DateTime.Now:dd/MM/yyyy HH:mm}";
-        StockTakeBarcodeQuery = string.Empty;
-        StockTakeLines.Clear();
-        UpdateStockTakeSummary();
-        IsStockTakeModalOpen = true;
+        IsLoading = true;
+        try
+        {
+            CurrentStockTakeId = null;
+            CurrentStockTakeStatus = "Draft";
+            StockTakeNote = $"Kiểm kê kho ngày {DateTime.Now:dd/MM/yyyy HH:mm}";
+            StockTakeBarcodeQuery = string.Empty;
+            StockTakeLines.Clear();
+
+            int page = 1;
+            const int pageSize = 100;
+            int totalCount = int.MaxValue;
+
+            while (StockTakeLines.Count < totalCount && page <= 20)
+            {
+                var stockRes = await _inventoryApi.GetStockAsync(
+                    pageNumber: page,
+                    pageSize: pageSize,
+                    storeId: storeIdParam);
+
+                var data = stockRes?.Data;
+                if (data == null || data.Items.Count == 0)
+                    break;
+
+                totalCount = data.TotalCount;
+
+                foreach (var entry in data.Items)
+                {
+                    var qty = Math.Round(entry.QtyOnHand, 0, MidpointRounding.AwayFromZero);
+                    var line = new StockTakeLineItemModel
+                    {
+                        SkuId = entry.SkuId,
+                        SkuCode = entry.SkuCode,
+                        Barcode = entry.Barcode,
+                        ProductName = entry.ProductName,
+                        SystemQty = qty,
+                        ActualQty = qty,
+                        Note = null
+                    };
+                    line.PropertyChanged += (_, _) => UpdateStockTakeSummary();
+                    StockTakeLines.Add(line);
+                }
+
+                if (data.Items.Count < pageSize)
+                    break;
+
+                page++;
+            }
+
+            if (StockTakeLines.Count == 0)
+            {
+                ShowNotification("Cửa hàng hiện chưa có mặt hàng nào trong kho để kiểm kê.", true);
+                return;
+            }
+
+            UpdateStockTakeSummary();
+            IsStockTakeModalOpen = true;
+        }
+        catch (Exception ex)
+        {
+            ShowNotification($"Lỗi tải danh sách hàng hóa để kiểm kê: {ex.Message}", true);
+        }
+        finally
+        {
+            IsLoading = false;
+        }
     }
 
     // ── Mở Chi Tiết Đợt Kiểm Kê ──
@@ -232,7 +299,7 @@ public sealed partial class InventoryViewModel
             line.ActualQty += 1;
             StockTakeBarcodeQuery = string.Empty;
             UpdateStockTakeSummary();
-            ShowNotification($"Đã tăng số đếm thực tế của {line.ProductName} lên {line.ActualQty}.");
+            ShowNotification($"Đã tăng số đếm thực tế của {line.ProductName} lên {line.ActualQty:0}.");
         }
         else
         {
@@ -246,6 +313,7 @@ public sealed partial class InventoryViewModel
         OnPropertyChanged(nameof(TotalActualQty));
         OnPropertyChanged(nameof(TotalDiffQty));
         OnPropertyChanged(nameof(CanEditStockTake));
+        OnPropertyChanged(nameof(IsStockTakeReadOnly));
         OnPropertyChanged(nameof(CanSubmitStockTake));
         OnPropertyChanged(nameof(CanApproveStockTake));
     }
@@ -254,6 +322,12 @@ public sealed partial class InventoryViewModel
     [RelayCommand]
     public async Task SaveStockTakeItemsAsync()
     {
+        if (StockTakeLines.Count == 0)
+        {
+            ShowNotification("Phiếu kiểm kê chưa có mặt hàng nào để lưu.", true);
+            return;
+        }
+
         IsLoading = true;
         try
         {
@@ -272,7 +346,7 @@ public sealed partial class InventoryViewModel
 
             var updateItems = StockTakeLines.Select(l => new StockTakeItemUpdateRequest(
                 l.SkuId,
-                l.ActualQty,
+                Math.Round(l.ActualQty, 0, MidpointRounding.AwayFromZero),
                 l.Note
             )).ToList();
 
@@ -299,6 +373,12 @@ public sealed partial class InventoryViewModel
     [RelayCommand]
     public async Task SubmitStockTakeAsync()
     {
+        if (StockTakeLines.Count == 0)
+        {
+            ShowNotification("Phiếu kiểm kê chưa có mặt hàng nào để gửi duyệt.", true);
+            return;
+        }
+
         IsLoading = true;
         try
         {
@@ -317,7 +397,7 @@ public sealed partial class InventoryViewModel
             // Tự động lưu kiểm đếm trước khi submit
             var updateItems = StockTakeLines.Select(l => new StockTakeItemUpdateRequest(
                 l.SkuId,
-                l.ActualQty,
+                Math.Round(l.ActualQty, 0, MidpointRounding.AwayFromZero),
                 l.Note
             )).ToList();
 

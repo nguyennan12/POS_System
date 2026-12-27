@@ -56,7 +56,11 @@
                                 <TextBlock Text="{Binding CurrentStockTakeStatus}" FontSize="11" FontWeight="Bold" Foreground="#D97706"/>
                             </Border>
                         </StackPanel>
-                        <TextBlock Text="{Binding StockTakeNote}" FontSize="12.5" Foreground="{StaticResource TextMutedBrush}" Margin="0,2,0,0"/>
+                        <TextBlock Text="{Binding StockTakeNote}" FontSize="12.5" Foreground="{StaticResource TextMutedBrush}" Margin="0,2,0,0"
+                                   Visibility="{Binding CanEditStockTake, Converter={StaticResource InverseBoolToVis}}"/>
+                        <TextBox Text="{Binding StockTakeNote, UpdateSourceTrigger=PropertyChanged}" FontSize="12.5" Height="30" Padding="8,0" Margin="0,4,16,0"
+                                 VerticalContentAlignment="Center" BorderBrush="{StaticResource InputBorderBrush}"
+                                 Visibility="{Binding CanEditStockTake, Converter={StaticResource BoolToVis}}"/>
                     </StackPanel>
 
                     <Button Grid.Column="2" Width="36" Height="36" 
@@ -73,7 +77,8 @@
                 </Grid>
 
                 <!-- ════════════════════ ROW 1: BARCODE FAST SCANNER ════════════════════ -->
-                <Border Grid.Row="1" Background="#F8FAFC" BorderBrush="{StaticResource InputBorderBrush}" BorderThickness="1" CornerRadius="14" Padding="18,12" Margin="0,0,0,16">
+                <Border Grid.Row="1" Background="#F8FAFC" BorderBrush="{StaticResource InputBorderBrush}" BorderThickness="1" CornerRadius="14" Padding="18,12" Margin="0,0,0,16"
+                        Visibility="{Binding CanEditStockTake, Converter={StaticResource BoolToVis}}">
                     <Grid>
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="Auto"/>
@@ -113,6 +118,7 @@
                                   AutoGenerateColumns="False" 
                                   CanUserAddRows="False" 
                                   CanUserDeleteRows="False"
+                                  IsReadOnly="{Binding IsStockTakeReadOnly}"
                                   HeadersVisibility="Column"
                                   GridLinesVisibility="Horizontal"
                                   HorizontalGridLinesBrush="#F1F5F9"
@@ -122,13 +128,13 @@
                             <DataGrid.Columns>
                                 <DataGridTextColumn Header="Mã SKU" Binding="{Binding SkuCode}" Width="120" IsReadOnly="True" FontWeight="SemiBold"/>
                                 <DataGridTextColumn Header="Tên hàng hóa" Binding="{Binding ProductName}" Width="*" IsReadOnly="True"/>
-                                <DataGridTextColumn Header="Tồn hệ thống" Binding="{Binding SystemQty}" Width="110" IsReadOnly="True" FontWeight="Bold"/>
+                                <DataGridTextColumn Header="Tồn hệ thống" Binding="{Binding SystemQty, StringFormat='{}{0:0}'}" Width="110" IsReadOnly="True" FontWeight="Bold"/>
                                 
                                 <!-- Thực tế đếm (editable TextBox) -->
                                 <DataGridTemplateColumn Header="Thực tế đếm (*)" Width="130">
                                     <DataGridTemplateColumn.CellTemplate>
                                         <DataTemplate>
-                                            <TextBox Text="{Binding ActualQty, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" 
+                                            <TextBox Text="{Binding ActualQty, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged, StringFormat='{}{0:0}'}" 
                                                      IsEnabled="{Binding DataContext.CanEditStockTake, RelativeSource={RelativeSource AncestorType=DataGrid}}"
                                                      Height="32" Width="90" FontWeight="Bold" HorizontalAlignment="Left"
                                                      VerticalContentAlignment="Center" Padding="8,0"/>
@@ -170,7 +176,7 @@
                         <Border Background="#F8FAFC" BorderBrush="{StaticResource InputBorderBrush}" BorderThickness="1" CornerRadius="10" Padding="14,6" Margin="0,0,10,0">
                             <StackPanel>
                                 <TextBlock Text="Tổng tồn hệ thống" FontSize="11" Foreground="{StaticResource TextMutedBrush}"/>
-                                <TextBlock Text="{Binding TotalSystemQty, StringFormat='{}{0:0.##}'}" FontSize="15" FontWeight="Bold" Foreground="{StaticResource TextPrimaryBrush}"/>
+                                <TextBlock Text="{Binding TotalSystemQty, StringFormat='{}{0:0}'}" FontSize="15" FontWeight="Bold" Foreground="{StaticResource TextPrimaryBrush}"/>
                             </StackPanel>
                         </Border>
 
@@ -178,7 +184,7 @@
                         <Border Background="#F8FAFC" BorderBrush="{StaticResource InputBorderBrush}" BorderThickness="1" CornerRadius="10" Padding="14,6" Margin="0,0,10,0">
                             <StackPanel>
                                 <TextBlock Text="Tổng đếm thực tế" FontSize="11" Foreground="{StaticResource TextMutedBrush}"/>
-                                <TextBlock Text="{Binding TotalActualQty, StringFormat='{}{0:0.##}'}" FontSize="15" FontWeight="Bold" Foreground="{StaticResource PrimaryBrush}"/>
+                                <TextBlock Text="{Binding TotalActualQty, StringFormat='{}{0:0}'}" FontSize="15" FontWeight="Bold" Foreground="{StaticResource PrimaryBrush}"/>
                             </StackPanel>
                         </Border>
 
@@ -186,7 +192,7 @@
                         <Border Background="#FEF2F2" BorderBrush="#FECACA" BorderThickness="1" CornerRadius="10" Padding="14,6">
                             <StackPanel>
                                 <TextBlock Text="Tổng chênh lệch" FontSize="11" Foreground="{StaticResource TextMutedBrush}"/>
-                                <TextBlock Text="{Binding TotalDiffQty, StringFormat='{}{0:0.##}'}" FontSize="15" FontWeight="Bold" Foreground="{StaticResource DangerBrush}"/>
+                                <TextBlock Text="{Binding TotalDiffQty, StringFormat='{}{0:0}'}" FontSize="15" FontWeight="Bold" Foreground="{StaticResource DangerBrush}"/>
                             </StackPanel>
                         </Border>
                     </StackPanel>
@@ -195,6 +201,7 @@
                         <!-- Nút Lưu kiểm đếm -->
                         <Button Command="{Binding SaveStockTakeItemsCommand}"
                                 IsEnabled="{Binding CanEditStockTake}"
+                                Visibility="{Binding CanEditStockTake, Converter={StaticResource BoolToVis}}"
                                 Background="#F1F5F9" Foreground="{StaticResource TextPrimaryBrush}"
                                 Height="44" Padding="16,0" Margin="0,0,8,0" FontWeight="SemiBold" Cursor="Hand">
                             <StackPanel Orientation="Horizontal">
@@ -206,6 +213,7 @@
                         <!-- Nút Gửi duyệt -->
                         <Button Command="{Binding SubmitStockTakeCommand}"
                                 IsEnabled="{Binding CanSubmitStockTake}"
+                                Visibility="{Binding CanSubmitStockTake, Converter={StaticResource BoolToVis}}"
                                 Background="#2563EB" Foreground="#FFFFFF"
                                 Height="44" Padding="18,0" Margin="0,0,8,0" FontWeight="Bold" Cursor="Hand">
                             <StackPanel Orientation="Horizontal">
@@ -217,6 +225,7 @@
                         <!-- Nút Phê duyệt cân bằng kho (Chỉ Quản lý) -->
                         <Button Command="{Binding ApproveStockTakeCommand}"
                                 IsEnabled="{Binding CanApproveStockTake}"
+                                Visibility="{Binding CanApproveStockTake, Converter={StaticResource BoolToVis}}"
                                 Background="{StaticResource PrimaryBrush}" Foreground="#FFFFFF"
                                 Height="44" Padding="20,0" Margin="0,0,8,0" FontWeight="Bold" Cursor="Hand">
                             <StackPanel Orientation="Horizontal">

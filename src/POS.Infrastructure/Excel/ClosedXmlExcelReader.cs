@@ -103,6 +103,7 @@ public sealed class ClosedXmlExcelReader : IExcelReader
         {
             var headerText = headerRow.Cell(col).Value.ToString()?.Trim();
             if (string.IsNullOrWhiteSpace(headerText)) continue;
+            var normalizedHeader = NormalizeHeader(headerText);
 
             foreach (var prop in properties)
             {
@@ -111,14 +112,14 @@ public sealed class ClosedXmlExcelReader : IExcelReader
                 var attr = prop.GetCustomAttribute<ExcelColumnAttribute>();
                 if (attr != null)
                 {
-                    if (string.Equals(attr.Name, headerText, StringComparison.OrdinalIgnoreCase) ||
-                        attr.Aliases.Any(a => string.Equals(a, headerText, StringComparison.OrdinalIgnoreCase)))
+                    if (MatchesHeader(attr.Name, headerText, normalizedHeader) ||
+                        attr.Aliases.Any(a => MatchesHeader(a, headerText, normalizedHeader)))
                     {
                         mapping[col] = prop;
                         break;
                     }
                 }
-                else if (string.Equals(prop.Name, headerText, StringComparison.OrdinalIgnoreCase))
+                else if (MatchesHeader(prop.Name, headerText, normalizedHeader))
                 {
                     mapping[col] = prop;
                     break;
@@ -233,6 +234,32 @@ public sealed class ClosedXmlExcelReader : IExcelReader
         }
 
         return Convert.ChangeType(cell.Value.ToString(), underlyingType);
+    }
+
+    private static string NormalizeHeader(string header)
+    {
+        var result = header.Trim();
+        while (true)
+        {
+            var trimmed = result;
+            if (trimmed.EndsWith("(*)", StringComparison.Ordinal))
+                trimmed = trimmed[..^3].TrimEnd();
+            else if (trimmed.EndsWith("(%)", StringComparison.Ordinal))
+                trimmed = trimmed[..^3].TrimEnd();
+            else if (trimmed.EndsWith('*'))
+                trimmed = trimmed[..^1].TrimEnd();
+            else
+                break;
+
+            result = trimmed;
+        }
+        return result;
+    }
+
+    private static bool MatchesHeader(string candidate, string rawHeader, string normalizedHeader)
+    {
+        return string.Equals(candidate, rawHeader, StringComparison.OrdinalIgnoreCase) ||
+               string.Equals(candidate, normalizedHeader, StringComparison.OrdinalIgnoreCase);
     }
 
     private static string GetPropertyDisplayName(PropertyInfo prop)

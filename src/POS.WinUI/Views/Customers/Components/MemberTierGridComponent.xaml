@@ -343,19 +343,19 @@
                                         <!-- Tích điểm đơn hàng -->
                                         <DockPanel Margin="0,0,0,8">
                                             <TextBlock Text="{Binding DataContext.Loc[customers.rate_point], RelativeSource={RelativeSource AncestorType=UserControl}}" FontSize="12" Foreground="#475569"/>
-                                            <TextBlock DockPanel.Dock="Right" Text="{Binding PointRate, StringFormat='{}{0:G29}%'}" FontSize="12.5" FontWeight="Bold" Foreground="#16A34A" HorizontalAlignment="Right"/>
+                                            <TextBlock DockPanel.Dock="Right" Text="{Binding PointRate, StringFormat='{}{0:0.##%}'}" FontSize="12.5" FontWeight="Bold" Foreground="#16A34A" HorizontalAlignment="Right"/>
                                         </DockPanel>
 
                                         <!-- Tỷ lệ chiết khấu giảm giá -->
                                         <DockPanel Margin="0,0,0,8">
                                             <TextBlock Text="{Binding DataContext.Loc[customers.rate_discount], RelativeSource={RelativeSource AncestorType=UserControl}}" FontSize="12" Foreground="#475569"/>
-                                            <TextBlock DockPanel.Dock="Right" Text="{Binding DiscountRate, StringFormat='{}{0:G29}%'}" FontSize="12.5" FontWeight="Bold" Foreground="#EA580C" HorizontalAlignment="Right"/>
+                                            <TextBlock DockPanel.Dock="Right" Text="{Binding DiscountRate, StringFormat='{}{0:0.##%}'}" FontSize="12.5" FontWeight="Bold" Foreground="#EA580C" HorizontalAlignment="Right"/>
                                         </DockPanel>
 
                                         <!-- Quy đổi điểm -->
                                         <DockPanel>
                                             <TextBlock Text="{Binding DataContext.Loc[customers.point_exchange], RelativeSource={RelativeSource AncestorType=UserControl}}" FontSize="12" Foreground="#475569"/>
-                                            <TextBlock DockPanel.Dock="Right" Text="{Binding PointRedemptionRate, StringFormat='{}1 đ = {0:N0}đ'}" FontSize="12" FontWeight="SemiBold" Foreground="#64748B" HorizontalAlignment="Right"/>
+                                            <TextBlock DockPanel.Dock="Right" Text="{Binding PointRedemptionRate, StringFormat='{}1 điểm = {0:N0} đ'}" FontSize="12" FontWeight="SemiBold" Foreground="#64748B" HorizontalAlignment="Right"/>
                                         </DockPanel>
                                     </StackPanel>
                                 </Border>

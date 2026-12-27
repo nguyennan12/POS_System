@@ -277,8 +277,7 @@ public partial class PosCashierMainViewModel : ObservableObject
     {
         if (_sessionService.IsManager)
         {
-            _ = StopPhoneScannerAsync();
-            _clockTimer.Stop();
+            OnViewUnloaded();
             _navigationService.NavigateTo<ManagementMainView>();
         }
     }
@@ -300,6 +299,7 @@ public partial class PosCashierMainViewModel : ObservableObject
     [RelayCommand]
     private async Task LogoutAsync()
     {
+        _phoneScannerDisposed = true;
         await StopPhoneScannerAsync();
         _clockTimer.Stop();
         try

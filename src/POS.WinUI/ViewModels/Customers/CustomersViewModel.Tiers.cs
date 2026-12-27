@@ -55,8 +55,8 @@ public sealed partial class CustomersViewModel
 
         EditingTier = tier;
         TierMinSpendingText = tier.MinSpending.ToString("N0");
-        TierPointRateText = tier.PointRate.ToString("G29");
-        TierDiscountRateText = tier.DiscountRate.ToString("G29");
+        TierPointRateText = (tier.PointRate * 100m).ToString("G29");
+        TierDiscountRateText = (tier.DiscountRate * 100m).ToString("G29");
         TierErrorMessage = null;
         IsTierModalOpen = true;
     }
@@ -97,8 +97,8 @@ public sealed partial class CustomersViewModel
         {
             var req = new UpdateMemberTierRequest(
                 MinSpending: minSpending,
-                PointRate: pointRate,
-                DiscountRate: discountRate,
+                PointRate: Math.Round(pointRate / 100m, 4),
+                DiscountRate: Math.Round(discountRate / 100m, 4),
                 DisplayColor: EditingTier.DisplayColor,
                 PointRedemptionRate: EditingTier.PointRedemptionRate
             );
