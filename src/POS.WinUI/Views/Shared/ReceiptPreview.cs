@@ -19,6 +19,9 @@ public sealed class ReceiptPreview : FlowDocumentScrollViewer
     public ReceiptPreview()
     {
         IsToolBarVisible = false;
+        Background = System.Windows.Media.Brushes.White;
+        BorderThickness = new Thickness(0);
+        Padding = new Thickness(0);
         HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled;
         VerticalScrollBarVisibility = ScrollBarVisibility.Auto;
     }

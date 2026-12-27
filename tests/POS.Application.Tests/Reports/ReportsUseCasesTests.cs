@@ -504,13 +504,14 @@ public class ReportsUseCasesTests
         // Arrange
         var validator = new GetDashboardSummaryQueryValidator();
 
-        // Valid (7 to 30)
+        // Valid (1 to 30)
+        validator.Validate(new GetDashboardSummaryQuery(null, 1)).IsValid.Should().BeTrue();
         validator.Validate(new GetDashboardSummaryQuery(null, 7)).IsValid.Should().BeTrue();
         validator.Validate(new GetDashboardSummaryQuery(null, 14)).IsValid.Should().BeTrue();
         validator.Validate(new GetDashboardSummaryQuery(null, 30)).IsValid.Should().BeTrue();
 
-        // Invalid (less than 7 or greater than 30)
-        validator.Validate(new GetDashboardSummaryQuery(null, 6)).IsValid.Should().BeFalse();
+        // Invalid (less than 1 or greater than 30)
+        validator.Validate(new GetDashboardSummaryQuery(null, 0)).IsValid.Should().BeFalse();
         validator.Validate(new GetDashboardSummaryQuery(null, 31)).IsValid.Should().BeFalse();
     }
 

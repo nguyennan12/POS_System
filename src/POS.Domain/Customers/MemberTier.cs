@@ -64,4 +64,11 @@ public class MemberTier : BaseEntity
         if (points <= 0) return 0m;
         return points * PointRedemptionRate;
     }
+
+    /// <summary>Calculates loyalty points earned from a paid currency amount: (amount * PointRate) / PointRedemptionRate.</summary>
+    public decimal CalculateEarnedPoints(decimal currencyAmount)
+    {
+        if (currencyAmount <= 0 || PointRate <= 0 || PointRedemptionRate <= 0) return 0m;
+        return Math.Round((currencyAmount * PointRate) / PointRedemptionRate, 2, MidpointRounding.AwayFromZero);
+    }
 }

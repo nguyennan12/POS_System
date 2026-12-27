@@ -58,7 +58,7 @@
                         <Grid>
                             <DataGrid ItemsSource="{Binding Vouchers}" SelectedItem="{Binding Selected, Mode=TwoWay}" Style="{StaticResource WorkspaceTable}" IsEnabled="{Binding CanChangeContext}" MinHeight="220" MaxHeight="360">
                                 <DataGrid.Columns>
-                                    <DataGridTextColumn Header="Mã voucher" Binding="{Binding Code}" Width="150" FontWeight="Bold"/>
+                                    <DataGridTextColumn Header="Mã voucher" Binding="{Binding Code}" Width="195" FontWeight="Bold"/>
                                     <DataGridTextColumn Header="Khuyến mãi" Binding="{Binding PromotionName}" Width="2*"/>
                                     <DataGridTextColumn Header="Đã dùng" Binding="{Binding UsedCount}" Width="90"/>
                                     <DataGridTextColumn Header="Tổng lượt" Binding="{Binding MaxUses}" Width="95"/>

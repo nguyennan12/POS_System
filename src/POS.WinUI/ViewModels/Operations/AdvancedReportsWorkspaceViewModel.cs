@@ -49,6 +49,7 @@ public sealed partial class AdvancedReportsWorkspaceViewModel(ReportApiClient re
     [ObservableProperty] private bool _showTypeSelector = true;
     [ObservableProperty] private DateTime? _from = DateTime.Today.AddDays(-29);
     [ObservableProperty] private DateTime? _to = DateTime.Today;
+    private bool _hasInitialized;
     [ObservableProperty] private EmployeeResponse? _employee;
     [ObservableProperty] private CategoryResponse? _category;
     [ObservableProperty] private ShiftChoice? _shift;
@@ -72,8 +73,16 @@ public sealed partial class AdvancedReportsWorkspaceViewModel(ReportApiClient re
     public bool IsSlowMoving => ReportType == "slow-moving";
     public bool IsShift => ReportType == "shift";
     public bool UsesDateRange => IsRevenue || IsTopSelling || IsShift;
-    partial void OnFromChanged(DateTime? value) { ResetShiftsList(); ClearResults(); }
-    partial void OnToChanged(DateTime? value) { ResetShiftsList(); ClearResults(); }
+    partial void OnFromChanged(DateTime? value) { ResetShiftsList(); TriggerAutoDateFilter(); }
+    partial void OnToChanged(DateTime? value) { ResetShiftsList(); TriggerAutoDateFilter(); }
+    private void TriggerAutoDateFilter()
+    {
+        if (!_hasInitialized || IsLoading || !UsesDateRange || !From.HasValue || !To.HasValue) { ClearResults(); return; }
+        if (From.Value.Date > To.Value.Date) { ClearResults(); Error = "Ngày bắt đầu phải trước hoặc bằng ngày kết thúc."; return; }
+        Error = null;
+        if (IsShift) _ = FindShiftsAsync();
+        else _ = RunAsync(LoadReportAsync);
+    }
     partial void OnEmployeeChanged(EmployeeResponse? value) => ClearResults();
     partial void OnCategoryChanged(CategoryResponse? value) => ClearResults();
     partial void OnShiftChanged(ShiftChoice? value)
@@ -149,6 +158,7 @@ public sealed partial class AdvancedReportsWorkspaceViewModel(ReportApiClient re
         void AddCategories(IEnumerable<CategoryResponse> items) { foreach (var item in items) { Categories.Add(item); if (item.SubCategories != null) AddCategories(item.SubCategories); } }
         AddCategories(categoryItems);
         Employee = null; Category = null; Shifts.Clear(); Shift = null;
+        _hasInitialized = true;
 
         if (initialType == "shift")
             await FindShiftsCoreAsync(ct);
@@ -184,19 +194,64 @@ public sealed partial class AdvancedReportsWorkspaceViewModel(ReportApiClient re
         else if (IsInventory)
         {
             var result = await reports.GetInventoryReportAsync(new(StoreId, Category?.Id), ct);
-            Require(result is { Success: true, Data: not null }, "Không tải được tồn kho."); ct.ThrowIfCancellationRequested(); Replace(Inventory, result!.Data!.Items);
-            Summary = $"{result.Data.TotalSkus} SKU — Giá trị tồn: {result.Data.TotalStockValue:N0} đ";
+            Require(result is { Success: true, Data: not null }, "Không tải được tồn kho."); ct.ThrowIfCancellationRequested();
+            var items = result!.Data!.Items;
+            if (!StoreId.HasValue && items.Count > 1)
+            {
+                items = items
+                    .GroupBy(i => string.IsNullOrWhiteSpace(i.SkuCode) ? i.SkuId.ToString("N") : i.SkuCode.Trim().ToUpperInvariant())
+                    .Select(g =>
+                    {
+                        var first = g.OrderByDescending(x => x.QtyOnHand).First();
+                        var qty = g.Sum(x => x.QtyOnHand);
+                        var val = g.Sum(x => x.StockValue);
+                        return new InventoryReportItem(first.SkuId, first.SkuCode, first.ProductName, first.CategoryName, qty, qty > 0 ? Math.Round(val / qty, 2) : first.CostPrice, val);
+                    })
+                    .OrderByDescending(i => i.StockValue)
+                    .ToList();
+            }
+            Replace(Inventory, items);
+            Summary = $"{Inventory.Count} SKU — Giá trị tồn: {Inventory.Sum(i => i.StockValue):N0} đ";
         }
         else if (IsTopSelling)
         {
             var result = await reports.TopSellingAsync(f.From, f.To, f.Limit, StoreId, ct);
-            Require(result is { Success: true, Data: not null }, "Không tải được báo cáo bán chạy."); ct.ThrowIfCancellationRequested(); Replace(TopSelling, result!.Data!); Summary = $"{TopSelling.Count} sản phẩm bán chạy trong kỳ";
+            Require(result is { Success: true, Data: not null }, "Không tải được báo cáo bán chạy."); ct.ThrowIfCancellationRequested();
+            var topItems = result!.Data!;
+            if (!StoreId.HasValue && topItems.Count > 1)
+            {
+                topItems = topItems
+                    .GroupBy(i => string.IsNullOrWhiteSpace(i.SkuCode) ? i.SkuId.ToString("N") : i.SkuCode.Trim().ToUpperInvariant())
+                    .Select(g =>
+                    {
+                        var first = g.OrderByDescending(x => x.QuantitySold).First();
+                        return new TopSellingProductItem(first.SkuId, first.SkuCode, first.ProductName, g.Sum(x => x.QuantitySold), g.Sum(x => x.TotalRevenue));
+                    })
+                    .OrderByDescending(x => x.QuantitySold)
+                    .ThenByDescending(x => x.TotalRevenue)
+                    .ToList();
+            }
+            Replace(TopSelling, topItems); Summary = $"{TopSelling.Count} sản phẩm bán chạy trong kỳ";
             RebuildTopSellingAnalytics();
         }
         else if (IsSlowMoving)
         {
             var result = await reports.SlowMovingAsync(f.Days, StoreId, ct);
-            Require(result is { Success: true, Data: not null }, "Không tải được báo cáo bán chậm."); ct.ThrowIfCancellationRequested(); Replace(SlowMoving, result!.Data!); Summary = $"{SlowMoving.Count} sản phẩm không bán trong {f.Days} ngày";
+            Require(result is { Success: true, Data: not null }, "Không tải được báo cáo bán chậm."); ct.ThrowIfCancellationRequested();
+            var slowItems = result!.Data!;
+            if (!StoreId.HasValue && slowItems.Count > 1)
+            {
+                slowItems = slowItems
+                    .GroupBy(i => string.IsNullOrWhiteSpace(i.SkuCode) ? i.SkuId.ToString("N") : i.SkuCode.Trim().ToUpperInvariant())
+                    .Select(g =>
+                    {
+                        var first = g.OrderByDescending(x => x.QtyOnHand).First();
+                        return new SlowMovingItemResponse(first.SkuId, first.SkuCode, first.ProductName, g.Sum(x => x.QtyOnHand), g.Min(x => x.DaysWithoutSale), g.Max(x => x.LastSoldAt));
+                    })
+                    .OrderByDescending(x => x.DaysWithoutSale)
+                    .ToList();
+            }
+            Replace(SlowMoving, slowItems); Summary = $"{SlowMoving.Count} sản phẩm không bán trong {f.Days} ngày";
             RebuildSlowMovingAnalytics();
         }
         else

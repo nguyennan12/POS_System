@@ -43,15 +43,30 @@ public sealed partial class DashboardViewModel : ManagementTabViewModelBase
     [ObservableProperty]
     private int _selectedDays = 7;
 
+    public bool IsTodaySelected => SelectedDays == 1;
     public bool Is7DaysSelected => SelectedDays == 7;
     public bool Is14DaysSelected => SelectedDays == 14;
     public bool Is30DaysSelected => SelectedDays == 30;
+    public string SelectedPeriodLabel => SelectedDays switch
+    {
+        1 => "hôm nay",
+        7 => "7 ngày",
+        14 => "14 ngày",
+        30 => "30 ngày",
+        _ => $"{SelectedDays} ngày"
+    };
+    public string ChartSubtitle => SelectedDays == 1
+        ? "Biến động doanh thu theo từng khung giờ hôm nay"
+        : $"Thống kê doanh số bán lẻ {SelectedDays} ngày gần nhất";
 
     partial void OnSelectedDaysChanged(int value)
     {
+        OnPropertyChanged(nameof(IsTodaySelected));
         OnPropertyChanged(nameof(Is7DaysSelected));
         OnPropertyChanged(nameof(Is14DaysSelected));
         OnPropertyChanged(nameof(Is30DaysSelected));
+        OnPropertyChanged(nameof(SelectedPeriodLabel));
+        OnPropertyChanged(nameof(ChartSubtitle));
     }
 
     [ObservableProperty]
@@ -79,6 +94,12 @@ public sealed partial class DashboardViewModel : ManagementTabViewModelBase
     private decimal _averageOrderValue;
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsGrowthPositive))]
+    [NotifyPropertyChangedFor(nameof(GrowthPercentageFormatted))]
+    [NotifyPropertyChangedFor(nameof(GrowthBadgeBackground))]
+    [NotifyPropertyChangedFor(nameof(GrowthBadgeBorderBrush))]
+    [NotifyPropertyChangedFor(nameof(GrowthForeground))]
+    [NotifyPropertyChangedFor(nameof(GrowthIcon))]
     private decimal _revenueGrowthPercentage;
 
     [ObservableProperty]
@@ -91,6 +112,10 @@ public sealed partial class DashboardViewModel : ManagementTabViewModelBase
     private int _pendingStockTakeCount;
 
     public bool IsGrowthPositive => RevenueGrowthPercentage >= 0;
+    public string GrowthBadgeBackground => IsGrowthPositive ? "#ECFDF5" : "#FEF2F2";
+    public string GrowthBadgeBorderBrush => IsGrowthPositive ? "#A7F3D0" : "#FECACA";
+    public string GrowthForeground => IsGrowthPositive ? "#059669" : "#DC2626";
+    public SymbolRegular GrowthIcon => IsGrowthPositive ? SymbolRegular.ArrowTrending24 : SymbolRegular.ArrowTrendingDown24;
     public string TodayRevenueFormatted => TodayRevenue.ToString("N0") + " đ";
     public string AverageOrderValueFormatted => AverageOrderValue.ToString("N0") + " đ";
     public string GrowthPercentageFormatted => (RevenueGrowthPercentage >= 0 ? "+" : "") + RevenueGrowthPercentage.ToString("F1") + "%";
@@ -223,7 +248,7 @@ public sealed partial class DashboardViewModel : ManagementTabViewModelBase
                         var normalizedHeight = item.Revenue == 0 ? 6.0 : Math.Max(12.0, (double)(item.Revenue / maxRevenue) * 160.0);
                         ChartBars.Add(new DashboardChartBarItem
                         {
-                            DateLabel = item.Date.ToString("dd/MM"),
+                            DateLabel = !string.IsNullOrWhiteSpace(item.Label) ? item.Label : item.Date.ToString("dd/MM"),
                             Revenue = item.Revenue,
                             OrderCount = item.OrderCount,
                             BarHeight = normalizedHeight

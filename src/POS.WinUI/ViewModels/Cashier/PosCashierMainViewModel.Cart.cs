@@ -138,6 +138,7 @@ public partial class PosCashierMainViewModel
         if (CurrentDraftOrderId.HasValue) { _ = CancelServerDraftAsync(); return; }
         CartItems.Clear();
         SelectedCartItem = null;
+        _hasValidatedVoucher = false;
         VoucherCode = string.Empty;
         VoucherDiscount = 0;
         VoucherMessage = string.Empty;
@@ -179,6 +180,8 @@ public partial class PosCashierMainViewModel
         TaxTotal = CurrentDraftOrderId.HasValue ? _serverTax : 0;
         TotalDiscount = (CurrentDraftOrderId.HasValue ? _serverDiscount : VoucherDiscount) + LoyaltyDiscount;
         GrandTotal = Math.Max(0, SubTotal - TotalDiscount + TaxTotal);
+        OnPropertyChanged(nameof(OtherDiscountAmount));
+        OnPropertyChanged(nameof(HasOtherDiscount));
 
         if (NumpadMode == "Tiền KH")
         {

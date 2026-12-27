@@ -48,12 +48,13 @@ public partial class PosCashierMainViewModel
 
     // Khởi tạo điểm dùng trong checkout
     var basePayable = BasePayable;
-    var maxPointsForBill = (decimal)Math.Ceiling((double)basePayable / 1000.0);
+    var rate = EffectiveRedemptionRate;
+    var maxPointsForBill = Math.Ceiling(basePayable / rate);
     MaxRedeemablePoints = Math.Min(CustomerLoyaltyPoints, maxPointsForBill);
 
     if (HasSelectedCustomer && CustomerLoyaltyPoints > 0 && UseLoyaltyPoints)
     {
-      PointsToRedeem = Math.Min(CustomerLoyaltyPoints, (int)Math.Ceiling(LoyaltyDiscount / 1000m));
+      PointsToRedeem = Math.Min(CustomerLoyaltyPoints, Math.Ceiling(LoyaltyDiscount / rate));
     }
     else
     {
@@ -77,6 +78,8 @@ public partial class PosCashierMainViewModel
     OnPropertyChanged(nameof(HasCustomerPoints));
     OnPropertyChanged(nameof(HasPointsDiscount));
     OnPropertyChanged(nameof(HasVoucherDiscount));
+    OnPropertyChanged(nameof(OtherDiscountAmount));
+    OnPropertyChanged(nameof(HasOtherDiscount));
 
     IsPaymentModalOpen = true;
     SyncPaymentToCfd();
@@ -386,6 +389,7 @@ public partial class PosCashierMainViewModel
 
     try
     {
+      var expectedPayable = BasePayable;
       var orderId = CurrentDraftOrderId ?? Guid.Empty;
       if (orderId == Guid.Empty)
       {
@@ -403,8 +407,8 @@ public partial class PosCashierMainViewModel
         }
         _draftNeedsInitialSync = false;
       }
-      // 3. Áp dụng voucher nếu có
-      if (!string.IsNullOrWhiteSpace(VoucherCode) && VoucherDiscount > 0)
+      // 3. Áp dụng voucher nếu có (bao gồm cả mã BuyXGetY / theo SKU có DiscountAmount tạm tính = 0)
+      if (!string.IsNullOrWhiteSpace(VoucherCode) && (VoucherDiscount > 0 || _hasValidatedVoucher))
       {
         var voucherRes = await _orderApiClient.ApplyVoucherAsync(orderId, new ApplyVoucherRequest(VoucherCode.Trim()));
         if (voucherRes?.Success != true)
@@ -419,7 +423,7 @@ public partial class PosCashierMainViewModel
         ?? throw new InvalidOperationException("Không thể kiểm tra đơn hàng.");
       if (current.Status == "Paid") { ResetDraft(); ClearCart(); IsPaymentModalOpen = false; return; }
       if (current.Status != "Draft") throw new InvalidOperationException("Đơn đã được xác nhận. Hãy mở lại đơn để tiếp tục xử lý.");
-      if (current.GrandTotal != SubTotal - _serverDiscount + _serverTax)
+      if (current.GrandTotal != expectedPayable)
       {
         SyncCartFromOrder(current);
         ShowWarning("Tổng tiền đã được máy chủ cập nhật. Kiểm tra lại và mở thanh toán lần nữa.");

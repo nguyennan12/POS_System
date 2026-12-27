@@ -90,7 +90,23 @@ public sealed partial class PromotionsViewModel
                 TotalPages = Math.Max(1, (int)Math.Ceiling((double)res.Data.TotalCount / PageSize));
                 IsPromoEmpty = Promotions.Count == 0;
 
-                ActivePromotionsCount = Promotions.Count(p => p.Status == "Active");
+                if (string.Equals(SelectedStatusFilter, "Active", StringComparison.OrdinalIgnoreCase))
+                {
+                    ActivePromotionsCount = res.Data.TotalCount;
+                }
+                else
+                {
+                    var activeReq = new PromotionFilterRequest(
+                        StoreId: Guid.TryParse(CurrentStoreId, out var activeStoreId) ? activeStoreId : null,
+                        Status: "Active",
+                        PageNumber: 1,
+                        PageSize: 1
+                    );
+                    var activeRes = await _api.GetPromotionsAsync(activeReq, ct);
+                    ActivePromotionsCount = activeRes?.Success == true && activeRes.Data != null
+                        ? activeRes.Data.TotalCount
+                        : Promotions.Count(p => p.Status == "Active");
+                }
             }
             else
             {

@@ -21,6 +21,18 @@ public partial class PosCashierMainViewModel
     [ObservableProperty]
     private bool _isApplyingVoucher = false;
 
+    private bool _hasValidatedVoucher;
+
+    partial void OnVoucherCodeChanged(string value)
+    {
+        if (string.IsNullOrWhiteSpace(value))
+        {
+            _hasValidatedVoucher = false;
+            VoucherDiscount = 0;
+            VoucherMessage = string.Empty;
+        }
+    }
+
     [RelayCommand]
     private async Task ApplyVoucherAsync(string? code)
     {
@@ -57,13 +69,18 @@ public partial class PosCashierMainViewModel
             {
                 if (res.Data.IsValid)
                 {
+                    _hasValidatedVoucher = true;
+                    VoucherCode = voucher.Trim();
                     VoucherDiscount = res.Data.DiscountAmount;
-                    VoucherMessage = $"Áp dụng voucher thành công: -{res.Data.DiscountAmount:N0} đ";
+                    VoucherMessage = res.Data.DiscountAmount > 0
+                        ? $"Áp dụng voucher thành công: -{res.Data.DiscountAmount:N0} đ"
+                        : "Mã voucher hợp lệ — mức giảm theo sản phẩm sẽ được tính khi thanh toán.";
                     ShowSuccess(VoucherMessage);
                     RecalculateTotals();
                 }
                 else
                 {
+                    _hasValidatedVoucher = false;
                     VoucherDiscount = 0;
                     VoucherMessage = res.Data.ErrorMessage ?? "Mã voucher không hợp lệ";
                     ShowError(VoucherMessage);

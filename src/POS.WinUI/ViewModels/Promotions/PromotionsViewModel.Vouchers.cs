@@ -78,9 +78,20 @@ public sealed partial class PromotionsViewModel
                 }
 
                 VoucherTotalPages = Math.Max(1, (int)Math.Ceiling((double)vRes.Data.TotalCount / VoucherPageSize));
-                ActiveVouchersCount = vRes.Data.Items.Count(v => v.IsActive);
-                TotalVouchersUsed = vRes.Data.Items.Sum(v => v.UsedCount);
-                PromotionRevenueEstimate = TotalVouchersUsed * 50000m; // Ước tính doanh thu từ voucher
+
+                var summaryRes = await _api.GetAllVouchersAsync(new VoucherFilterRequest(PageNumber: 1, PageSize: 200));
+                if (summaryRes?.Success == true && summaryRes.Data != null)
+                {
+                    TotalVouchersCount = summaryRes.Data.TotalCount;
+                    ActiveVouchersCount = summaryRes.Data.Items.Count(v => v.IsActive);
+                    TotalVouchersUsed = summaryRes.Data.Items.Sum(v => v.UsedCount);
+                }
+                else
+                {
+                    TotalVouchersCount = vRes.Data.TotalCount;
+                    ActiveVouchersCount = vRes.Data.Items.Count(v => v.IsActive);
+                    TotalVouchersUsed = vRes.Data.Items.Sum(v => v.UsedCount);
+                }
             }
 
             IsVoucherEmpty = Vouchers.Count == 0;

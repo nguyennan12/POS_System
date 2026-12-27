@@ -16,6 +16,13 @@ public class ReportRepository : IReportRepository
         public decimal Revenue { get; set; }
         public int OrderCount { get; set; }
     }
+
+    private sealed class DashboardHourlyAggregate
+    {
+        public int Hour { get; set; }
+        public decimal Revenue { get; set; }
+        public int OrderCount { get; set; }
+    }
     private readonly AppDbContext _context;
     private readonly IShiftRepository _shiftRepository;
 
@@ -122,9 +129,52 @@ public class ReportRepository : IReportRepository
         if (storeId.HasValue)
         {
             query = query.Where(oi => oi.Order.StoreId == storeId.Value);
+
+            var grouped = await query
+                .GroupBy(oi => oi.SkuId)
+                .Select(g => new
+                {
+                    SkuId = g.Key,
+                    QuantitySold = g.Sum(x => x.Qty),
+                    TotalRevenue = g.Sum(x => x.LineTotal)
+                })
+                .OrderByDescending(x => x.QuantitySold)
+                .ThenByDescending(x => x.TotalRevenue)
+                .Take(takeCount)
+                .ToListAsync(cancellationToken);
+
+            if (!grouped.Any())
+            {
+                return Array.Empty<TopSellingProductItem>();
+            }
+
+            var skuIds = grouped.Select(x => x.SkuId).ToList();
+            var skuDict = await _context.Skus.AsNoTracking()
+                .Include(s => s.Product)
+                .Where(s => skuIds.Contains(s.Id))
+                .ToDictionaryAsync(s => s.Id, cancellationToken);
+
+            return grouped
+                .Select(g =>
+                {
+                    skuDict.TryGetValue(g.SkuId, out var sku);
+                    return new TopSellingProductItem(
+                        SkuId: g.SkuId,
+                        SkuCode: sku?.SkuCode ?? string.Empty,
+                        ProductName: sku?.Product?.Name ?? string.Empty,
+                        QuantitySold: g.QuantitySold,
+                        TotalRevenue: g.TotalRevenue);
+                })
+                .OrderByDescending(x => x.QuantitySold)
+                .ThenByDescending(x => x.TotalRevenue)
+                .ThenBy(x => x.SkuCode, StringComparer.OrdinalIgnoreCase)
+                .ToList();
         }
 
-        var grouped = await query
+        // Chain-wide view ("Tất cả chi nhánh"): each branch has its own SkuId for the same SkuCode.
+        // Aggregate across branches by SkuCode (fallback to SkuId when code is empty) so identical
+        // products do not appear multiple times in Top N.
+        var allSkuTotals = await query
             .GroupBy(oi => oi.SkuId)
             .Select(g => new
             {
@@ -132,32 +182,45 @@ public class ReportRepository : IReportRepository
                 QuantitySold = g.Sum(x => x.Qty),
                 TotalRevenue = g.Sum(x => x.LineTotal)
             })
-            .OrderByDescending(x => x.QuantitySold)
-            .Take(takeCount)
             .ToListAsync(cancellationToken);
 
-        if (!grouped.Any())
+        if (allSkuTotals.Count == 0)
         {
             return Array.Empty<TopSellingProductItem>();
         }
 
-        var skuIds = grouped.Select(x => x.SkuId).ToList();
-        var skuDict = await _context.Skus.AsNoTracking()
+        var allSkuIds = allSkuTotals.Select(x => x.SkuId).ToList();
+        var allSkus = await _context.Skus.AsNoTracking()
             .Include(s => s.Product)
-            .Where(s => skuIds.Contains(s.Id))
+            .Where(s => allSkuIds.Contains(s.Id))
             .ToDictionaryAsync(s => s.Id, cancellationToken);
 
-        return grouped
+        return allSkuTotals
+            .GroupBy(x =>
+            {
+                allSkus.TryGetValue(x.SkuId, out var sku);
+                return !string.IsNullOrWhiteSpace(sku?.SkuCode)
+                    ? sku.SkuCode.Trim().ToUpperInvariant()
+                    : x.SkuId.ToString("N");
+            })
             .Select(g =>
             {
-                skuDict.TryGetValue(g.SkuId, out var sku);
+                var representative = g
+                    .OrderByDescending(x => x.QuantitySold)
+                    .ThenByDescending(x => x.TotalRevenue)
+                    .First();
+                allSkus.TryGetValue(representative.SkuId, out var sku);
                 return new TopSellingProductItem(
-                    SkuId: g.SkuId,
+                    SkuId: representative.SkuId,
                     SkuCode: sku?.SkuCode ?? string.Empty,
                     ProductName: sku?.Product?.Name ?? string.Empty,
-                    QuantitySold: g.QuantitySold,
-                    TotalRevenue: g.TotalRevenue);
+                    QuantitySold: g.Sum(x => x.QuantitySold),
+                    TotalRevenue: g.Sum(x => x.TotalRevenue));
             })
+            .OrderByDescending(x => x.QuantitySold)
+            .ThenByDescending(x => x.TotalRevenue)
+            .ThenBy(x => x.SkuCode, StringComparer.OrdinalIgnoreCase)
+            .Take(takeCount)
             .ToList();
     }
 
@@ -214,11 +277,19 @@ public class ReportRepository : IReportRepository
         }
         else
         {
+            // Chain-wide ("Tất cả chi nhánh"): each branch owns a separate Sku row with the same SkuCode.
+            // Group by normalized SkuCode (fallback to SkuId) so products are aggregated across branches
+            // instead of appearing duplicated once per branch.
             var aggregated = entries
-                .GroupBy(e => e.SkuId)
+                .GroupBy(e => !string.IsNullOrWhiteSpace(e.Sku?.SkuCode)
+                    ? e.Sku!.SkuCode.Trim().ToUpperInvariant()
+                    : e.SkuId.ToString("N"))
                 .Select(g =>
                 {
-                    var first = g.First();
+                    var first = g
+                        .OrderByDescending(x => x.QtyOnHand)
+                        .ThenBy(x => x.SkuId)
+                        .First();
                     var qtyOnHand = g.Sum(x => x.QtyOnHand);
                     var stockValue = g.Sum(x => x.QtyOnHand * (x.AverageCost > 0 ? x.AverageCost : (x.Sku?.CostPrice ?? 0)));
                     var costPrice = qtyOnHand > 0
@@ -239,7 +310,8 @@ public class ReportRepository : IReportRepository
                         MinStock = minStock
                     };
                 })
-                .OrderBy(x => x.Item.ProductName, StringComparer.OrdinalIgnoreCase)
+                .OrderByDescending(x => x.Item.StockValue)
+                .ThenBy(x => x.Item.ProductName, StringComparer.OrdinalIgnoreCase)
                 .ThenBy(x => x.Item.SkuCode, StringComparer.OrdinalIgnoreCase)
                 .ToList();
 
@@ -297,17 +369,26 @@ public class ReportRepository : IReportRepository
             .ToDictionaryAsync(x => x.SkuId, x => x.LastSoldAt, cancellationToken);
 
         var groupedStock = stockEntries
-            .GroupBy(e => e.SkuId)
+            .GroupBy(e => storeId.HasValue
+                ? e.SkuId.ToString("N")
+                : (!string.IsNullOrWhiteSpace(e.Sku?.SkuCode)
+                    ? e.Sku!.SkuCode.Trim().ToUpperInvariant()
+                    : e.SkuId.ToString("N")))
             .Select(g =>
             {
-                var first = g.First();
+                var first = g.OrderByDescending(x => x.QtyOnHand).First();
+                DateTime? groupLastSoldAt = g
+                    .Select(x => lastSales.TryGetValue(x.SkuId, out var soldAt) ? soldAt : (DateTime?)null)
+                    .Where(dt => dt.HasValue)
+                    .Max();
                 return new
                 {
-                    SkuId = g.Key,
+                    SkuId = first.SkuId,
                     SkuCode = first.Sku?.SkuCode ?? string.Empty,
                     ProductName = first.Sku?.Product?.Name ?? string.Empty,
                     QtyOnHand = g.Sum(x => x.QtyOnHand),
-                    SkuCreatedAt = first.Sku?.CreatedAt ?? nowUtc
+                    SkuCreatedAt = g.Min(x => x.Sku?.CreatedAt ?? nowUtc),
+                    LastSoldAt = groupLastSoldAt
                 };
             })
             .ToList();
@@ -316,7 +397,7 @@ public class ReportRepository : IReportRepository
 
         foreach (var entry in groupedStock)
         {
-            lastSales.TryGetValue(entry.SkuId, out var lastSoldAt);
+            var lastSoldAt = entry.LastSoldAt;
 
             int daysWithoutSale;
             if (lastSoldAt.HasValue)
@@ -456,16 +537,50 @@ public class ReportRepository : IReportRepository
             growthPercentage = Math.Round(((todayRevenue - yesterdayRevenue) / yesterdayRevenue) * 100m, 2);
         }
 
-        // 3. Dynamic revenue chart
-        var chartItems = new List<DailyRevenueChartItem>(chartDays);
-        for (int i = chartDays - 1; i >= 0; i--)
+        // 3. Dynamic revenue chart (hourly buckets when days == 1 "Hôm nay", daily otherwise)
+        List<DailyRevenueChartItem> chartItems;
+        if (chartDays == 1)
         {
-            var date = DateOnly.FromDateTime(todayLocal.AddDays(-i));
-            dailyByDate.TryGetValue(date, out var dayAggregate);
-            chartItems.Add(new DailyRevenueChartItem(
-                Date: date,
-                Revenue: dayAggregate?.Revenue ?? 0m,
-                OrderCount: dayAggregate?.OrderCount ?? 0));
+            var todayStartUtc = TimeZoneInfo.ConvertTimeToUtc(todayLocal, timezone);
+            var hourlySql = """
+                SELECT EXTRACT(HOUR FROM (paid_at AT TIME ZONE {0}))::integer AS "Hour",
+                       COALESCE(SUM(grand_total), 0)::numeric AS "Revenue",
+                       COUNT(*)::integer AS "OrderCount"
+                FROM orders
+                WHERE paid_at IS NOT NULL AND status = 'Paid'
+                  AND paid_at >= {2} AND paid_at < {3}
+                  AND ({1}::uuid IS NULL OR store_id = {1}::uuid)
+                GROUP BY EXTRACT(HOUR FROM (paid_at AT TIME ZONE {0}))::integer
+                """;
+            var hourlyRows = await _context.Database.SqlQueryRaw<DashboardHourlyAggregate>(
+                hourlySql, ianaId, (object?)storeId, todayStartUtc, tomorrowStartUtc)
+                .ToListAsync(cancellationToken);
+            var byHour = hourlyRows.ToDictionary(x => x.Hour, x => x);
+
+            chartItems = new List<DailyRevenueChartItem>(24);
+            for (int hour = 0; hour < 24; hour++)
+            {
+                byHour.TryGetValue(hour, out var agg);
+                chartItems.Add(new DailyRevenueChartItem(
+                    Date: todayDate,
+                    Revenue: agg?.Revenue ?? 0m,
+                    OrderCount: agg?.OrderCount ?? 0,
+                    Label: $"{hour:00}:00"));
+            }
+        }
+        else
+        {
+            chartItems = new List<DailyRevenueChartItem>(chartDays);
+            for (int i = chartDays - 1; i >= 0; i--)
+            {
+                var date = DateOnly.FromDateTime(todayLocal.AddDays(-i));
+                dailyByDate.TryGetValue(date, out var dayAggregate);
+                chartItems.Add(new DailyRevenueChartItem(
+                    Date: date,
+                    Revenue: dayAggregate?.Revenue ?? 0m,
+                    OrderCount: dayAggregate?.OrderCount ?? 0,
+                    Label: date.ToString("dd/MM")));
+            }
         }
 
         // 4. Top 5 selling products (last 30 days)

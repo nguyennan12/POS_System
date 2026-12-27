@@ -5,6 +5,7 @@
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
              xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
              xmlns:shared="clr-namespace:POS.WinUI.Views.Shared"
+             xmlns:dashComp="clr-namespace:POS.WinUI.Views.Dashboard.Components"
              mc:Ignorable="d" 
              d:DesignHeight="850" d:DesignWidth="1200">
 
@@ -42,72 +43,15 @@
                     </StackPanel>
                 </StackPanel>
 
-                <!-- Filter Controls: Store & Timeframe & Refresh -->
+                <!-- Filter Controls: Store & Refresh -->
                 <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
                     <!-- Store Selector for Chain Owner -->
                     <ComboBox ItemsSource="{Binding Stores}"
                               SelectedItem="{Binding SelectedStore, Mode=TwoWay}"
                               DisplayMemberPath="DisplayText"
                               Visibility="{Binding IsOwner, Converter={StaticResource BoolToVis}}"
-                              Height="38" Width="180" Margin="0,0,10,0"
+                              Height="38" Width="190" Margin="0,0,10,0"
                               VerticalContentAlignment="Center"/>
-
-                    <!-- Timeframe Toggle (7 - 14 - 30 days) -->
-                    <Border Background="#F1F5F9" CornerRadius="10" Padding="3" Margin="0,0,10,0">
-                        <StackPanel Orientation="Horizontal">
-                            <Button Content="7 ngày" Height="32" Padding="12,0"
-                                    Command="{Binding SetDaysFilterCommand}" CommandParameter="7"
-                                    BorderThickness="0" FontWeight="SemiBold" FontSize="12.5" Cursor="Hand">
-                                <Button.Style>
-                                    <Style TargetType="Button">
-                                        <Setter Property="Background" Value="Transparent"/>
-                                        <Setter Property="Foreground" Value="#475569"/>
-                                        <Style.Triggers>
-                                            <DataTrigger Binding="{Binding Is7DaysSelected}" Value="True">
-                                                <Setter Property="Background" Value="#FFFFFF"/>
-                                                <Setter Property="Foreground" Value="{StaticResource PrimaryBrush}"/>
-                                                <Setter Property="FontWeight" Value="Bold"/>
-                                            </DataTrigger>
-                                        </Style.Triggers>
-                                    </Style>
-                                </Button.Style>
-                            </Button>
-                            <Button Content="14 ngày" Height="32" Padding="12,0"
-                                    Command="{Binding SetDaysFilterCommand}" CommandParameter="14"
-                                    BorderThickness="0" FontWeight="SemiBold" FontSize="12.5" Cursor="Hand">
-                                <Button.Style>
-                                    <Style TargetType="Button">
-                                        <Setter Property="Background" Value="Transparent"/>
-                                        <Setter Property="Foreground" Value="#475569"/>
-                                        <Style.Triggers>
-                                            <DataTrigger Binding="{Binding Is14DaysSelected}" Value="True">
-                                                <Setter Property="Background" Value="#FFFFFF"/>
-                                                <Setter Property="Foreground" Value="{StaticResource PrimaryBrush}"/>
-                                                <Setter Property="FontWeight" Value="Bold"/>
-                                            </DataTrigger>
-                                        </Style.Triggers>
-                                    </Style>
-                                </Button.Style>
-                            </Button>
-                            <Button Content="30 ngày" Height="32" Padding="12,0"
-                                    Command="{Binding SetDaysFilterCommand}" CommandParameter="30"
-                                    BorderThickness="0" FontWeight="SemiBold" FontSize="12.5" Cursor="Hand">
-                                <Button.Style>
-                                    <Style TargetType="Button">
-                                        <Setter Property="Background" Value="Transparent"/>
-                                        <Setter Property="Foreground" Value="#475569"/>
-                                        <Style.Triggers>
-                                            <DataTrigger Binding="{Binding Is30DaysSelected}" Value="True">
-                                                <Setter Property="Background" Value="#FFFFFF"/>
-                                                <Setter Property="Foreground" Value="{StaticResource PrimaryBrush}"/>
-                                                <Setter Property="FontWeight" Value="Bold"/>
-                                            </DataTrigger>
-                                        </Style.Triggers>
-                                    </Style>
-                                </Button.Style>
-                            </Button>
-                        </StackPanel>
-                    </Border>
 
                     <!-- Refresh Button -->
                     <Button Command="{Binding LoadDashboardCommand}" 
@@ -161,44 +105,16 @@
 
                         <!-- Growth Badge -->
                         <StackPanel Grid.Row="2" Orientation="Horizontal">
-                            <Border CornerRadius="6" Padding="8,3" BorderThickness="1">
-                                <Border.Style>
-                                    <Style TargetType="Border">
-                                        <Setter Property="Background" Value="#ECFDF5"/>
-                                        <Setter Property="BorderBrush" Value="#A7F3D0"/>
-                                        <Style.Triggers>
-                                            <DataTrigger Binding="{Binding IsGrowthPositive}" Value="False">
-                                                <Setter Property="Background" Value="#FEF2F2"/>
-                                                <Setter Property="BorderBrush" Value="#FECACA"/>
-                                            </DataTrigger>
-                                        </Style.Triggers>
-                                    </Style>
-                                </Border.Style>
+                            <Border CornerRadius="6" Padding="8,3" BorderThickness="1"
+                                    Background="{Binding GrowthBadgeBackground}"
+                                    BorderBrush="{Binding GrowthBadgeBorderBrush}">
                                 <StackPanel Orientation="Horizontal">
-                                    <ui:SymbolIcon Symbol="ArrowTrending24" FontSize="13" Margin="0,0,4,0" VerticalAlignment="Center">
-                                        <ui:SymbolIcon.Style>
-                                            <Style TargetType="ui:SymbolIcon">
-                                                <Setter Property="Foreground" Value="#059669"/>
-                                                <Style.Triggers>
-                                                    <DataTrigger Binding="{Binding IsGrowthPositive}" Value="False">
-                                                        <Setter Property="Foreground" Value="#DC2626"/>
-                                                    </DataTrigger>
-                                                </Style.Triggers>
-                                            </Style>
-                                        </ui:SymbolIcon.Style>
-                                    </ui:SymbolIcon>
-                                    <TextBlock Text="{Binding GrowthPercentageFormatted}" FontSize="11.5" FontWeight="Bold" VerticalAlignment="Center">
-                                        <TextBlock.Style>
-                                            <Style TargetType="TextBlock">
-                                                <Setter Property="Foreground" Value="#059669"/>
-                                                <Style.Triggers>
-                                                    <DataTrigger Binding="{Binding IsGrowthPositive}" Value="False">
-                                                        <Setter Property="Foreground" Value="#DC2626"/>
-                                                    </DataTrigger>
-                                                </Style.Triggers>
-                                            </Style>
-                                        </TextBlock.Style>
-                                    </TextBlock>
+                                    <ui:SymbolIcon Symbol="{Binding GrowthIcon}"
+                                                   Foreground="{Binding GrowthForeground}"
+                                                   FontSize="13" Margin="0,0,4,0" VerticalAlignment="Center"/>
+                                    <TextBlock Text="{Binding GrowthPercentageFormatted}"
+                                               Foreground="{Binding GrowthForeground}"
+                                               FontSize="11.5" FontWeight="Bold" VerticalAlignment="Center"/>
                                 </StackPanel>
                             </Border>
                             <TextBlock Text="so với hôm qua" FontSize="11" Foreground="{StaticResource TextMutedBrush}" VerticalAlignment="Center" Margin="6,0,0,0"/>
@@ -322,55 +238,116 @@
                         <Grid.RowDefinitions>
                             <RowDefinition Height="Auto"/>
                             <RowDefinition Height="*"/>
+                            <RowDefinition Height="Auto"/>
                         </Grid.RowDefinitions>
 
                         <!-- Chart Header -->
-                        <Grid Grid.Row="0" Margin="0,0,0,20">
+                        <Grid Grid.Row="0" Margin="0,0,0,10">
                             <StackPanel>
                                 <TextBlock Text="Biểu đồ biến động doanh thu" FontSize="16" FontWeight="Bold" Foreground="{StaticResource TextPrimaryBrush}"/>
-                                <TextBlock Text="Thống kê doanh số bán lẻ theo từng ngày" FontSize="12" Foreground="{StaticResource TextMutedBrush}" Margin="0,2,0,0"/>
+                                <TextBlock Text="{Binding ChartSubtitle}" FontSize="12" Foreground="{StaticResource TextMutedBrush}" Margin="0,2,0,0"/>
                             </StackPanel>
                         </Grid>
 
-                        <!-- Chart Bars Container -->
-                        <Border Grid.Row="1" MinHeight="220" VerticalAlignment="Bottom" Background="#FAFBFD" CornerRadius="12" Padding="16,20,16,10" BorderBrush="#F1F5F9" BorderThickness="1">
-                            <ItemsControl ItemsSource="{Binding ChartBars}">
-                                <ItemsControl.ItemsPanel>
-                                    <ItemsPanelTemplate>
-                                        <UniformGrid Rows="1"/>
-                                    </ItemsPanelTemplate>
-                                </ItemsControl.ItemsPanel>
-                                <ItemsControl.ItemTemplate>
-                                    <DataTemplate>
-                                        <Grid VerticalAlignment="Bottom" Margin="4,0" ToolTip="{Binding TooltipText}">
-                                            <Grid.RowDefinitions>
-                                                <RowDefinition Height="*"/>
-                                                <RowDefinition Height="Auto"/>
-                                            </Grid.RowDefinitions>
+                        <!-- Smooth Spline Area Chart -->
+                        <dashComp:RevenueSplineChart Grid.Row="1"
+                                                     ItemsSource="{Binding ChartBars}"
+                                                     PeriodLabel="{Binding SelectedPeriodLabel}"
+                                                     Margin="0,4,0,14"/>
 
-                                            <!-- Bar Column -->
-                                            <Border Grid.Row="0" Width="28" Height="{Binding BarHeight}" 
-                                                    CornerRadius="6,6,2,2" 
-                                                    VerticalAlignment="Bottom" HorizontalAlignment="Center">
-                                                <Border.Background>
-                                                    <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
-                                                        <GradientStop Color="#ED7A1C" Offset="0"/>
-                                                        <GradientStop Color="#F97316" Offset="1"/>
-                                                    </LinearGradientBrush>
-                                                </Border.Background>
-                                                <Border.Effect>
-                                                    <DropShadowEffect BlurRadius="6" Color="#EA580C" Opacity="0.25" ShadowDepth="2" Direction="270"/>
-                                                </Border.Effect>
-                                            </Border>
+                        <!-- Timeframe Capsule Selector (Hôm nay | 7 ngày | 14 ngày | 30 ngày) -->
+                        <Border Grid.Row="2"
+                                Background="#FFFFFF"
+                                BorderBrush="#E2E8F0"
+                                BorderThickness="1"
+                                CornerRadius="20"
+                                Padding="4"
+                                HorizontalAlignment="Center">
+                            <Border.Resources>
+                                <Style x:Key="ChartRangePillStyle" TargetType="Button">
+                                    <Setter Property="Height" Value="32"/>
+                                    <Setter Property="MinWidth" Value="78"/>
+                                    <Setter Property="Padding" Value="14,0"/>
+                                    <Setter Property="FontSize" Value="12.5"/>
+                                    <Setter Property="FontWeight" Value="SemiBold"/>
+                                    <Setter Property="Foreground" Value="#334155"/>
+                                    <Setter Property="Background" Value="Transparent"/>
+                                    <Setter Property="BorderThickness" Value="0"/>
+                                    <Setter Property="Cursor" Value="Hand"/>
+                                    <Setter Property="Template">
+                                        <Setter.Value>
+                                            <ControlTemplate TargetType="Button">
+                                                <Border x:Name="PillBorder"
+                                                        Background="{TemplateBinding Background}"
+                                                        CornerRadius="16"
+                                                        Padding="{TemplateBinding Padding}">
+                                                    <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                                </Border>
+                                                <ControlTemplate.Triggers>
+                                                    <Trigger Property="IsMouseOver" Value="True">
+                                                        <Setter TargetName="PillBorder" Property="Opacity" Value="0.9"/>
+                                                    </Trigger>
+                                                </ControlTemplate.Triggers>
+                                            </ControlTemplate>
+                                        </Setter.Value>
+                                    </Setter>
+                                </Style>
+                            </Border.Resources>
 
-                                            <!-- Date Label Below Bar -->
-                                            <TextBlock Grid.Row="1" Text="{Binding DateLabel}" 
-                                                       FontSize="10.5" FontWeight="Medium" Foreground="{StaticResource TextMutedBrush}" 
-                                                       HorizontalAlignment="Center" Margin="0,8,0,0"/>
-                                        </Grid>
-                                    </DataTemplate>
-                                </ItemsControl.ItemTemplate>
-                            </ItemsControl>
+                            <UniformGrid Rows="1" Columns="4">
+                                <Button Content="Hôm nay" Command="{Binding SetDaysFilterCommand}" CommandParameter="1">
+                                    <Button.Style>
+                                        <Style TargetType="Button" BasedOn="{StaticResource ChartRangePillStyle}">
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding IsTodaySelected}" Value="True">
+                                                    <Setter Property="Background" Value="#0F172A"/>
+                                                    <Setter Property="Foreground" Value="#FFFFFF"/>
+                                                    <Setter Property="FontWeight" Value="Bold"/>
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </Button.Style>
+                                </Button>
+                                <Button Content="7 ngày" Command="{Binding SetDaysFilterCommand}" CommandParameter="7">
+                                    <Button.Style>
+                                        <Style TargetType="Button" BasedOn="{StaticResource ChartRangePillStyle}">
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding Is7DaysSelected}" Value="True">
+                                                    <Setter Property="Background" Value="#0F172A"/>
+                                                    <Setter Property="Foreground" Value="#FFFFFF"/>
+                                                    <Setter Property="FontWeight" Value="Bold"/>
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </Button.Style>
+                                </Button>
+                                <Button Content="14 ngày" Command="{Binding SetDaysFilterCommand}" CommandParameter="14">
+                                    <Button.Style>
+                                        <Style TargetType="Button" BasedOn="{StaticResource ChartRangePillStyle}">
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding Is14DaysSelected}" Value="True">
+                                                    <Setter Property="Background" Value="#0F172A"/>
+                                                    <Setter Property="Foreground" Value="#FFFFFF"/>
+                                                    <Setter Property="FontWeight" Value="Bold"/>
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </Button.Style>
+                                </Button>
+                                <Button Content="30 ngày" Command="{Binding SetDaysFilterCommand}" CommandParameter="30">
+                                    <Button.Style>
+                                        <Style TargetType="Button" BasedOn="{StaticResource ChartRangePillStyle}">
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding Is30DaysSelected}" Value="True">
+                                                    <Setter Property="Background" Value="#0F172A"/>
+                                                    <Setter Property="Foreground" Value="#FFFFFF"/>
+                                                    <Setter Property="FontWeight" Value="Bold"/>
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </Button.Style>
+                                </Button>
+                            </UniformGrid>
                         </Border>
                     </Grid>
                 </Border>

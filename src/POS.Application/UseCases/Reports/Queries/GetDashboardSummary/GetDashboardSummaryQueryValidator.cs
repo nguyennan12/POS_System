@@ -7,8 +7,8 @@ public class GetDashboardSummaryQueryValidator : AbstractValidator<GetDashboardS
     public GetDashboardSummaryQueryValidator()
     {
         RuleFor(x => x.Days)
-            .InclusiveBetween(7, 30)
-            .WithMessage("Khoảng thời gian biểu đồ phải từ 7 đến 30 ngày.")
+            .InclusiveBetween(1, 30)
+            .WithMessage("Khoảng thời gian biểu đồ phải từ 1 đến 30 ngày.")
             .When(x => !x.CurrentStoreOnly);
 
         RuleFor(x => x.Days)

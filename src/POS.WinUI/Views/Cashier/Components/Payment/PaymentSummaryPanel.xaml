@@ -328,10 +328,10 @@
                                HorizontalAlignment="Right"/>
                 </Grid>
 
-                <!-- Giảm giá khuyến mãi / Chiết khấu khác -->
-                <Grid Margin="0,0,0,8">
+                <!-- Giảm giá khuyến mãi / Chiết khấu khác (không trùng Voucher & Điểm thưởng) -->
+                <Grid Margin="0,0,0,8" Visibility="{Binding HasOtherDiscount, Converter={StaticResource BoolToVis}}">
                     <TextBlock Text="Giảm giá khác" FontSize="12.5" Foreground="{StaticResource TextMutedBrush}"/>
-                    <TextBlock Text="{Binding TotalDiscount, StringFormat='-{0:N0} đ'}" 
+                    <TextBlock Text="{Binding OtherDiscountAmount, StringFormat='-{0:N0} đ'}" 
                                FontSize="13" 
                                FontWeight="SemiBold" 
                                Foreground="{StaticResource SuccessBrush}" 

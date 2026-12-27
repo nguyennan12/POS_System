@@ -113,13 +113,11 @@ public sealed class InvoiceOutputService(IConfiguration configuration) : IInvoic
         var highlightBrush = new SolidColorBrush(Color.FromRgb(0xD9, 0x77, 0x06)); // Cam ấm chuẩn POS
         static string Money(decimal amount) => InvoiceViewItem.Money(amount);
 
-        UIElement DottedDivider() => new TextBlock
+        UIElement DottedDivider() => new Border
         {
-            Text = "- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -",
-            FontSize = 10,
-            Foreground = borderMuted,
-            TextAlignment = TextAlignment.Center,
-            Margin = new Thickness(0, 4, 0, 4)
+            Height = 1,
+            Background = borderMuted,
+            Margin = new Thickness(0, 7, 0, 7)
         };
 
         // 1. Header Block: Cửa hàng & Thông tin chung
@@ -183,15 +181,44 @@ public sealed class InvoiceOutputService(IConfiguration configuration) : IInvoic
             headerPanel.Children.Add(reprintBorder);
         }
 
-        // Separate wrapped lines prevent long cashier, buyer and invoice names from overlapping.
-        foreach (var text in new[] {
-            $"Ngày: {receipt.IssuedAt ?? receipt.CreatedAt:dd/MM/yyyy HH:mm}",
-            $"Số: {receipt.InvoiceNo ?? receipt.OrderNo}",
-            $"Thu ngân: {receipt.CashierName}",
-            $"Khách: {receipt.BuyerName ?? "Khách lẻ"}" })
-            headerPanel.Children.Add(new TextBlock {
-                Text = text, FontSize = isK58 ? 8.5 : 9.5, Foreground = textMuted,
-                TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 1, 0, 2) });
+        // Separate wrapped lines matching InvoiceDocument.cs (exported PDF) verbatim.
+        var issuedVn = (receipt.IssuedAt ?? receipt.CreatedAt).ToOffset(TimeSpan.FromHours(7));
+        headerPanel.Children.Add(new TextBlock
+        {
+            Text = $"Ngày: {issuedVn:dd/MM/yyyy HH:mm:ss} +07:00",
+            FontSize = isK58 ? 8.5 : 9.5,
+            Foreground = textMuted,
+            TextWrapping = TextWrapping.Wrap,
+            Margin = new Thickness(0, 2, 0, 1)
+        });
+        headerPanel.Children.Add(new TextBlock
+        {
+            Text = $"Số: {receipt.InvoiceNo ?? receipt.OrderNo}",
+            FontSize = isK58 ? 8.5 : 9.5,
+            FontWeight = FontWeights.Bold,
+            Foreground = Brushes.Black,
+            TextWrapping = TextWrapping.Wrap,
+            Margin = new Thickness(0, 1, 0, 1)
+        });
+        headerPanel.Children.Add(new TextBlock
+        {
+            Text = $"Thu ngân: {receipt.CashierName}",
+            FontSize = isK58 ? 8.5 : 9.5,
+            Foreground = textMuted,
+            TextWrapping = TextWrapping.Wrap,
+            Margin = new Thickness(0, 1, 0, 1)
+        });
+        if (!string.IsNullOrWhiteSpace(receipt.BuyerName))
+        {
+            headerPanel.Children.Add(new TextBlock
+            {
+                Text = $"Người mua: {receipt.BuyerName}",
+                FontSize = isK58 ? 8.5 : 9.5,
+                Foreground = textMuted,
+                TextWrapping = TextWrapping.Wrap,
+                Margin = new Thickness(0, 1, 0, 1)
+            });
+        }
 
         if (!string.IsNullOrWhiteSpace(receipt.BuyerTaxCode))
         {
@@ -391,20 +418,20 @@ public sealed class InvoiceOutputService(IConfiguration configuration) : IInvoic
         utilGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
 
         // Left Column: QR Code
-        var qrPanel = new StackPanel { HorizontalAlignment = HorizontalAlignment.Center };
+        var qrPanel = new StackPanel { HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Top };
         // A persisted invoice is already settled; never manufacture another bank payment request on a bill.
         const string qrTitle = "Tra cứu hóa đơn";
-        const string qrSub = "Quét mã để tra cứu";
+        const string qrSub = "Quét mã tra cứu";
         var qrContent = $"https://orapos.vn/tra-cuu/{receipt.InvoiceNo ?? receipt.OrderNo}";
 
         qrPanel.Children.Add(new TextBlock
         {
             Text = qrTitle,
             FontSize = isK58 ? 8.5 : 9.5,
-            FontWeight = FontWeights.SemiBold,
+            FontWeight = FontWeights.Bold,
             TextAlignment = TextAlignment.Center,
-            Foreground = new SolidColorBrush(Color.FromRgb(0x33, 0x41, 0x55)),
-            Margin = new Thickness(0, 0, 0, 3)
+            Foreground = Brushes.Black,
+            Margin = new Thickness(0, 0, 0, 4)
         });
 
         var qrBmp = GenerateQrBitmap(qrContent, 160);
@@ -413,10 +440,10 @@ public sealed class InvoiceOutputService(IConfiguration configuration) : IInvoic
             var qrImg = new Image
             {
                 Source = qrBmp,
-                Width = isK58 ? 48 : 58,
-                Height = isK58 ? 48 : 58,
+                Width = isK58 ? 52 : 66,
+                Height = isK58 ? 52 : 66,
                 HorizontalAlignment = HorizontalAlignment.Center,
-                Margin = new Thickness(0, 1, 0, 3)
+                Margin = new Thickness(0, 1, 0, 4)
             };
             qrPanel.Children.Add(qrImg);
         }
@@ -425,22 +452,22 @@ public sealed class InvoiceOutputService(IConfiguration configuration) : IInvoic
         {
             Text = qrSub,
             FontSize = isK58 ? 7.5 : 8.5,
-            Foreground = textMuted,
+            Foreground = new SolidColorBrush(Color.FromRgb(0x64, 0x74, 0x8B)),
             TextAlignment = TextAlignment.Center
         });
 
         Grid.SetColumn(qrPanel, 0);
         utilGrid.Children.Add(qrPanel);
 
-        // Right Column: WiFi
-        var wifiPanel = new StackPanel { HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
+        // Right Column: WiFi (matches InvoiceDocument.cs — clean text, top aligned)
+        var wifiPanel = new StackPanel { HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Top };
         wifiPanel.Children.Add(new TextBlock
         {
-            Text = "📶 WiFi Miễn Phí",
+            Text = "WiFi Miễn Phí",
             FontSize = isK58 ? 8.5 : 9.5,
-            FontWeight = FontWeights.SemiBold,
+            FontWeight = FontWeights.Bold,
             TextAlignment = TextAlignment.Center,
-            Foreground = new SolidColorBrush(Color.FromRgb(0x33, 0x41, 0x55)),
+            Foreground = Brushes.Black,
             Margin = new Thickness(0, 0, 0, 4)
         });
 
@@ -478,7 +505,7 @@ public sealed class InvoiceOutputService(IConfiguration configuration) : IInvoic
         var footerPanel = new StackPanel { Width = innerWidth, Margin = new Thickness(0, 2, 0, 4) };
         footerPanel.Children.Add(new TextBlock
         {
-            Text = "Cảm ơn và hẹn gặp lại quý khách! ♥",
+            Text = "Cảm ơn và hẹn gặp lại quý khách!",
             FontSize = isK58 ? 9.5 : 10.5,
             FontWeight = FontWeights.Bold,
             TextAlignment = TextAlignment.Center,

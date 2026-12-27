@@ -22,8 +22,22 @@ public sealed class ListActivePromotionsToolHandler(ISender sender) : IAiToolHan
             return error!;
 
         var result = await sender.Send(new GetActivePromotionDetailsQuery(type, limit), cancellationToken);
-        return result.IsSuccess
-            ? AiToolExecutionResult.Ok(result.Value!, result.Value!.Count)
-            : AiToolErrors.FromDomainError(result.Error);
+        if (!result.IsSuccess)
+            return AiToolErrors.FromDomainError(result.Error);
+
+        // Giữ tối đa 5 target mẫu mỗi chương trình khi gửi sang LLM để tránh vượt giới hạn token của Groq
+        // khi một chi nhánh có nhiều chương trình áp dụng hàng chục SKU.
+        const int maxSampleTargets = 5;
+        var compact = result.Value!
+            .Select(p => p.TargetSkus.Count > maxSampleTargets || p.TargetCategories.Count > maxSampleTargets
+                ? p with
+                {
+                    TargetSkus = p.TargetSkus.Count > maxSampleTargets ? p.TargetSkus.Take(maxSampleTargets).ToList() : p.TargetSkus,
+                    TargetCategories = p.TargetCategories.Count > maxSampleTargets ? p.TargetCategories.Take(maxSampleTargets).ToList() : p.TargetCategories
+                }
+                : p)
+            .ToList();
+
+        return AiToolExecutionResult.Ok(compact, compact.Count);
     }
 }

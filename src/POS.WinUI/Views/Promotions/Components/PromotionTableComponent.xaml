@@ -4,6 +4,39 @@
              xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
              xmlns:shared="clr-namespace:POS.WinUI.Views.Shared">
 
+    <UserControl.Resources>
+        <Style x:Key="TableIconActionButton" TargetType="Button">
+            <Setter Property="Width" Value="32"/>
+            <Setter Property="Height" Value="32"/>
+            <Setter Property="Padding" Value="0"/>
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="HorizontalContentAlignment" Value="Center"/>
+            <Setter Property="VerticalContentAlignment" Value="Center"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="BtnBg"
+                                Background="{TemplateBinding Background}"
+                                CornerRadius="8"
+                                SnapsToDevicePixels="True">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="BtnBg" Property="Background" Value="#F1F5F9"/>
+                            </Trigger>
+                            <Trigger Property="IsPressed" Value="True">
+                                <Setter TargetName="BtnBg" Property="Background" Value="#E2E8F0"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+    </UserControl.Resources>
+
     <Grid>
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto"/>
@@ -48,44 +81,97 @@
                           RowHeight="52">
                     <DataGrid.Columns>
                             <!-- Tên chương trình -->
-                            <DataGridTemplateColumn Header="TÊN CHƯƠNG TRÌNH KHUYẾN MÃI" Width="*">
+                            <DataGridTemplateColumn Header="TÊN CHƯƠNG TRÌNH KHUYẾN MÃI" Width="*" MinWidth="230">
                                 <DataGridTemplateColumn.CellTemplate>
                                     <DataTemplate>
-                                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="14,0">
-                                            <Border Width="32" Height="32" CornerRadius="10" Background="#FFF7ED" Margin="0,0,10,0">
-                                                <ui:SymbolIcon Symbol="TicketDiagonal24" FontSize="16" Foreground="{StaticResource PrimaryBrush}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                            <Border Width="30" Height="30" CornerRadius="9" Background="#FFF7ED" Margin="0,0,10,0">
+                                                <ui:SymbolIcon Symbol="TicketDiagonal24" FontSize="15" Foreground="{StaticResource PrimaryBrush}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                                             </Border>
-                                            <TextBlock Text="{Binding Name}" FontSize="13" FontWeight="Bold" Foreground="#0F172A" VerticalAlignment="Center"/>
+                                            <TextBlock Text="{Binding Name}" ToolTip="{Binding Name}" FontSize="13" FontWeight="Bold" Foreground="#0F172A" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
                                         </StackPanel>
                                     </DataTemplate>
                                 </DataGridTemplateColumn.CellTemplate>
                             </DataGridTemplateColumn>
 
                             <!-- Loại khuyến mãi -->
-                            <DataGridTemplateColumn Header="LOẠI HÌNH ƯU ĐÃI" Width="180">
+                            <DataGridTemplateColumn Header="LOẠI HÌNH ƯU ĐÃI" Width="168">
                                 <DataGridTemplateColumn.CellTemplate>
                                     <DataTemplate>
-                                        <Border CornerRadius="6" Padding="8,3" HorizontalAlignment="Left" VerticalAlignment="Center" Margin="14,0" Background="#F1F5F9" BorderBrush="#E2E8F0" BorderThickness="1">
-                                            <TextBlock Text="{Binding Type}" FontSize="11.5" FontWeight="SemiBold" Foreground="#334155"/>
+                                        <Border CornerRadius="6" Padding="8,3" HorizontalAlignment="Left" VerticalAlignment="Center" Background="#F1F5F9" BorderBrush="#E2E8F0" BorderThickness="1">
+                                            <TextBlock FontSize="11.5" FontWeight="SemiBold" Foreground="#334155">
+                                                <TextBlock.Style>
+                                                    <Style TargetType="TextBlock">
+                                                        <Setter Property="Text" Value="{Binding Type}"/>
+                                                        <Style.Triggers>
+                                                            <DataTrigger Binding="{Binding Type}" Value="CartPercent">
+                                                                <Setter Property="Text" Value="Giảm % đơn hàng"/>
+                                                            </DataTrigger>
+                                                            <DataTrigger Binding="{Binding Type}" Value="CartFixed">
+                                                                <Setter Property="Text" Value="Giảm tiền đơn hàng"/>
+                                                            </DataTrigger>
+                                                            <DataTrigger Binding="{Binding Type}" Value="PercentSku">
+                                                                <Setter Property="Text" Value="Giảm % sản phẩm"/>
+                                                            </DataTrigger>
+                                                            <DataTrigger Binding="{Binding Type}" Value="FixedSku">
+                                                                <Setter Property="Text" Value="Giảm tiền sản phẩm"/>
+                                                            </DataTrigger>
+                                                            <DataTrigger Binding="{Binding Type}" Value="BuyXGetY">
+                                                                <Setter Property="Text" Value="Mua tặng (Combo)"/>
+                                                            </DataTrigger>
+                                                            <DataTrigger Binding="{Binding Type}" Value="HappyHour">
+                                                                <Setter Property="Text" Value="Giờ vàng giảm %"/>
+                                                            </DataTrigger>
+                                                        </Style.Triggers>
+                                                    </Style>
+                                                </TextBlock.Style>
+                                            </TextBlock>
                                         </Border>
                                     </DataTemplate>
                                 </DataGridTemplateColumn.CellTemplate>
                             </DataGridTemplateColumn>
 
                             <!-- Mức giảm -->
-                            <DataGridTemplateColumn Header="MỨC GIẢM" Width="130">
+                            <DataGridTemplateColumn Header="MỨC GIẢM" Width="125">
                                 <DataGridTemplateColumn.CellTemplate>
                                     <DataTemplate>
-                                        <TextBlock Text="{Binding Value, StringFormat='{}{0:G29}'}" FontSize="13" FontWeight="Bold" Foreground="{StaticResource PrimaryBrush}" VerticalAlignment="Center" Margin="14,0"/>
+                                        <TextBlock FontSize="13" FontWeight="Bold" Foreground="{StaticResource PrimaryBrush}" VerticalAlignment="Center">
+                                            <TextBlock.Style>
+                                                <Style TargetType="TextBlock">
+                                                    <Setter Property="Text" Value="{Binding Value, StringFormat='{}{0:N0}'}"/>
+                                                    <Style.Triggers>
+                                                        <DataTrigger Binding="{Binding Type}" Value="CartPercent">
+                                                            <Setter Property="Text" Value="{Binding Value, StringFormat='{}{0:G29}%'}"/>
+                                                        </DataTrigger>
+                                                        <DataTrigger Binding="{Binding Type}" Value="PercentSku">
+                                                            <Setter Property="Text" Value="{Binding Value, StringFormat='{}{0:G29}%'}"/>
+                                                        </DataTrigger>
+                                                        <DataTrigger Binding="{Binding Type}" Value="HappyHour">
+                                                            <Setter Property="Text" Value="{Binding Value, StringFormat='{}{0:G29}%'}"/>
+                                                        </DataTrigger>
+                                                        <DataTrigger Binding="{Binding Type}" Value="CartFixed">
+                                                            <Setter Property="Text" Value="{Binding Value, StringFormat='{}{0:N0} đ'}"/>
+                                                        </DataTrigger>
+                                                        <DataTrigger Binding="{Binding Type}" Value="FixedSku">
+                                                            <Setter Property="Text" Value="{Binding Value, StringFormat='{}{0:N0} đ'}"/>
+                                                        </DataTrigger>
+                                                        <DataTrigger Binding="{Binding Type}" Value="BuyXGetY">
+                                                            <Setter Property="Text" Value="Mua tặng"/>
+                                                            <Setter Property="Foreground" Value="#2563EB"/>
+                                                        </DataTrigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </TextBlock.Style>
+                                        </TextBlock>
                                     </DataTemplate>
                                 </DataGridTemplateColumn.CellTemplate>
                             </DataGridTemplateColumn>
 
                             <!-- Thời hạn -->
-                            <DataGridTemplateColumn Header="THỜI HẠN ÁP DỤNG" Width="180">
+                            <DataGridTemplateColumn Header="THỜI HẠN ÁP DỤNG" Width="158">
                                 <DataGridTemplateColumn.CellTemplate>
                                     <DataTemplate>
-                                        <StackPanel VerticalAlignment="Center" Margin="14,0">
+                                        <StackPanel VerticalAlignment="Center">
                                             <TextBlock Text="{Binding ValidFrom, StringFormat='{}Từ: {0:dd/MM/yyyy}'}" FontSize="12" Foreground="#0F172A"/>
                                             <TextBlock Text="{Binding ValidTo, StringFormat='{}Đến: {0:dd/MM/yyyy}', TargetNullValue='Đến: Vô thời hạn'}" FontSize="11.5" Foreground="#64748B" Margin="0,2,0,0"/>
                                         </StackPanel>
@@ -94,10 +180,10 @@
                             </DataGridTemplateColumn>
 
                             <!-- Trạng thái -->
-                            <DataGridTemplateColumn Header="TRẠNG THÁI" Width="130">
+                            <DataGridTemplateColumn Header="TRẠNG THÁI" Width="120">
                                 <DataGridTemplateColumn.CellTemplate>
                                     <DataTemplate>
-                                        <Border CornerRadius="6" Padding="8,3" HorizontalAlignment="Left" VerticalAlignment="Center" Margin="14,0">
+                                        <Border CornerRadius="6" Padding="8,3" HorizontalAlignment="Left" VerticalAlignment="Center">
                                             <Border.Style>
                                                 <Style TargetType="Border">
                                                     <Setter Property="Background" Value="#ECFDF5"/>
@@ -111,9 +197,10 @@
                                                     </Style.Triggers>
                                                 </Style>
                                             </Border.Style>
-                                            <TextBlock Text="{Binding Status}" FontSize="11.5" FontWeight="Bold">
+                                            <TextBlock FontSize="11.5" FontWeight="Bold">
                                                 <TextBlock.Style>
                                                     <Style TargetType="TextBlock">
+                                                        <Setter Property="Text" Value="{Binding Status}"/>
                                                         <Setter Property="Foreground" Value="#059669"/>
                                                         <Style.Triggers>
                                                             <DataTrigger Binding="{Binding Status}" Value="Active">
@@ -133,7 +220,7 @@
                             </DataGridTemplateColumn>
 
                             <!-- Thao tác -->
-                            <DataGridTemplateColumn Header="THAO TÁC" Width="140">
+                            <DataGridTemplateColumn Header="THAO TÁC" Width="132">
                                 <DataGridTemplateColumn.CellTemplate>
                                     <DataTemplate>
                                         <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="0">
@@ -141,7 +228,8 @@
                                             <Button Command="{Binding DataContext.OpenEditPromotionCommand, RelativeSource={RelativeSource AncestorType=DataGrid}}"
                                                     CommandParameter="{Binding}"
                                                     ToolTip="Chỉnh sửa chương trình"
-                                                    Width="32" Height="32" Background="Transparent" BorderThickness="0" Cursor="Hand" Margin="0,0,4,0">
+                                                    Style="{StaticResource TableIconActionButton}"
+                                                    Margin="0,0,4,0">
                                                 <ui:SymbolIcon Symbol="Edit24" FontSize="15" Foreground="#2563EB"/>
                                             </Button>
 
@@ -149,7 +237,8 @@
                                             <Button Command="{Binding DataContext.OpenIssueVoucherForPromoCommand, RelativeSource={RelativeSource AncestorType=DataGrid}}"
                                                     CommandParameter="{Binding}"
                                                     ToolTip="Phát hành mã Voucher cho chương trình này"
-                                                    Width="32" Height="32" Background="Transparent" BorderThickness="0" Cursor="Hand" Margin="0,0,4,0">
+                                                    Style="{StaticResource TableIconActionButton}"
+                                                    Margin="0,0,4,0">
                                                 <ui:SymbolIcon Symbol="TicketDiagonal24" FontSize="15" Foreground="#EA580C"/>
                                             </Button>
 
@@ -157,7 +246,7 @@
                                             <Button Command="{Binding DataContext.DeletePromotionCommand, RelativeSource={RelativeSource AncestorType=DataGrid}}"
                                                     CommandParameter="{Binding}"
                                                     ToolTip="Ngừng chương trình"
-                                                    Width="32" Height="32" Background="Transparent" BorderThickness="0" Cursor="Hand">
+                                                    Style="{StaticResource TableIconActionButton}">
                                                 <ui:SymbolIcon Symbol="Delete24" FontSize="15" Foreground="#DC2626"/>
                                             </Button>
                                         </StackPanel>

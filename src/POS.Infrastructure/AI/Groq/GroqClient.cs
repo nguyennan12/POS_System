@@ -368,6 +368,8 @@ public sealed class GroqClient(
         {
             HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden =>
                 ("AI_CONFIGURATION_ERROR", "Dịch vụ AI chưa được cấu hình đúng."),
+            HttpStatusCode.RequestEntityTooLarge =>
+                ("AI_CONTEXT_TOO_LARGE", "Dữ liệu trả về quá lớn cho lượt hỏi AI. Vui lòng thu hẹp câu hỏi (ví dụ lọc theo loại hoặc sản phẩm cụ thể)."),
             _ when statusCode >= 500 =>
                 ("AI_PROVIDER_UNAVAILABLE", "Dịch vụ AI đang tạm thời không khả dụng."),
             _ =>

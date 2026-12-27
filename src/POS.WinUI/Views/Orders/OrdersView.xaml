@@ -306,36 +306,60 @@
         </ScrollViewer>
         <Grid Visibility="{Binding IsReprintOpen, Converter={StaticResource BoolToVis}}" Panel.ZIndex="10">
             <Border Background="{StaticResource TextPrimaryBrush}" Opacity="0.4"/>
-            <Border x:Name="ReprintDialog" Style="{StaticResource InvoiceCard}" Margin="24" MaxWidth="900" MaxHeight="760" VerticalAlignment="Center" KeyboardNavigation.TabNavigation="Cycle" Focusable="True">
+            <Border x:Name="ReprintDialog" Style="{StaticResource InvoiceCard}" Margin="24" MaxWidth="920" MaxHeight="740" VerticalAlignment="Center" KeyboardNavigation.TabNavigation="Cycle" Focusable="True">
                 <Grid>
                     <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
-                    <DockPanel Margin="24,20"><Button DockPanel.Dock="Right" Content="✕" Command="{Binding CloseReprintCommand}" Style="{StaticResource InvoiceSecondaryButton}" Width="44" ToolTip="Đóng (Esc)"/><StackPanel><TextBlock Text="{Binding DialogTitle}" FontSize="22" FontWeight="Bold"/><TextBlock Text="{Binding OutputInvoice.InvoiceNo}" FontSize="12" Foreground="{StaticResource TextMutedBrush}" Margin="0,5,0,0"/></StackPanel></DockPanel>
-                    <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" IsEnabled="{Binding IsOutputBusy, Converter={StaticResource InverseBoolConverter}}">
-                        <Grid Margin="24,0,24,20">
-                            <Grid.ColumnDefinitions><ColumnDefinition Width="0.95*"/><ColumnDefinition Width="1.05*"/></Grid.ColumnDefinitions>
-                            <StackPanel Margin="0,0,24,0">
+                    <DockPanel Margin="24,16,24,14">
+                        <Button DockPanel.Dock="Right" Content="✕" Padding="0" Command="{Binding CloseReprintCommand}" Style="{StaticResource InvoiceSecondaryButton}" Width="36" Height="36" ToolTip="Đóng (Esc)"/>
+                        <StackPanel>
+                            <TextBlock Text="{Binding DialogTitle}" FontSize="20" FontWeight="Bold"/>
+                            <TextBlock Text="{Binding OutputInvoice.InvoiceNo}" FontSize="12" Foreground="{StaticResource TextMutedBrush}" Margin="0,3,0,0"/>
+                        </StackPanel>
+                    </DockPanel>
+                    <Grid Grid.Row="1" Margin="24,0,24,16" IsEnabled="{Binding IsOutputBusy, Converter={StaticResource InverseBoolConverter}}">
+                        <Grid.ColumnDefinitions><ColumnDefinition Width="0.78*"/><ColumnDefinition Width="1.22*"/></Grid.ColumnDefinitions>
+                        <ScrollViewer Grid.Column="0" VerticalScrollBarVisibility="Auto" Margin="0,0,20,0">
+                            <StackPanel>
                                 <TextBlock Text="TÙY CHỌN BẢN SAO" Style="{StaticResource Caption}" FontWeight="Bold"/>
-                                <TextBlock Text="PDF theo khổ giấy đã chọn · Có dấu BẢN SAO / REPRINT" TextWrapping="Wrap" Margin="0,18,0,0" Visibility="{Binding IsPdfPreview, Converter={StaticResource BoolToVis}}"/>
-                                <StackPanel Visibility="{Binding IsPdfPreview, Converter={StaticResource InverseBoolToVis}}">
-                                <TextBlock Text="Máy in" Style="{StaticResource Caption}" Margin="0,18,0,6"/><ComboBox ItemsSource="{Binding PrinterOptions}" SelectedItem="{Binding SelectedPrinter}" Height="44" AutomationProperties.Name="Máy in"/>
-                                <Grid Margin="0,16,0,0"><Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
-                                    <StackPanel Margin="0,0,12,0"><TextBlock Text="Khổ giấy (mm)" Style="{StaticResource Caption}"/><ComboBox ItemsSource="{Binding PaperWidths}" SelectedItem="{Binding PaperWidth}" Height="44" AutomationProperties.Name="Khổ giấy"/></StackPanel>
-                                    <StackPanel Grid.Column="1"><TextBlock Text="Số bản" Style="{StaticResource Caption}"/><ComboBox ItemsSource="{Binding CopyOptions}" SelectedItem="{Binding Copies}" Height="44" AutomationProperties.Name="Số bản in"/></StackPanel>
+                                <StackPanel Margin="0,14,0,0" Visibility="{Binding IsPdfPreview, Converter={StaticResource InverseBoolToVis}}">
+                                    <TextBlock Text="Máy in" Style="{StaticResource Caption}" Margin="0,0,0,6"/>
+                                    <ComboBox ItemsSource="{Binding PrinterOptions}" SelectedItem="{Binding SelectedPrinter}" Height="40" AutomationProperties.Name="Máy in"/>
+                                </StackPanel>
+                                <Grid Margin="0,14,0,0">
+                                    <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                                    <StackPanel Margin="0,0,8,0">
+                                        <TextBlock Text="Khổ giấy (mm)" Style="{StaticResource Caption}" Margin="0,0,0,6"/>
+                                        <ComboBox ItemsSource="{Binding PaperWidths}" SelectedItem="{Binding PaperWidth}" Height="40" AutomationProperties.Name="Khổ giấy"/>
+                                    </StackPanel>
+                                    <StackPanel Grid.Column="1" Visibility="{Binding IsPdfPreview, Converter={StaticResource InverseBoolToVis}}">
+                                        <TextBlock Text="Số bản" Style="{StaticResource Caption}" Margin="0,0,0,6"/>
+                                        <ComboBox ItemsSource="{Binding CopyOptions}" SelectedItem="{Binding Copies}" Height="40" AutomationProperties.Name="Số bản in"/>
+                                    </StackPanel>
                                 </Grid>
-                                </StackPanel>
-                                <Border Background="{StaticResource PrimaryLightBrush}" BorderBrush="{StaticResource PrimaryBorderBrush}" BorderThickness="1" CornerRadius="12" Padding="14" Margin="0,22,0,0"><StackPanel><TextBlock Text="BẢN SAO / REPRINT" Foreground="{StaticResource PrimaryBrush}" FontWeight="Bold" FontSize="13"/><TextBlock Text="Nhãn bản sao luôn xuất hiện trên hóa đơn in lại và bản PDF." Foreground="{StaticResource TextSecondaryBrush}" TextWrapping="Wrap" FontSize="12" Margin="0,8,0,0"/></StackPanel></Border>
-                                <TextBlock Text="{Binding OutputHint}" FontSize="12" Foreground="{StaticResource TextMutedBrush}" TextWrapping="Wrap" Margin="0,16,0,0"/>
-                                <TextBlock Text="{Binding OutputError}" Foreground="{StaticResource DangerTextBrush}" TextWrapping="Wrap" Margin="0,16,0,0" Visibility="{Binding OutputError, Converter={StaticResource NullOrEmptyToVis}}"/>
+                                <Border Background="{StaticResource PrimaryLightBrush}" BorderBrush="{StaticResource PrimaryBorderBrush}" BorderThickness="1" CornerRadius="12" Padding="14" Margin="0,18,0,0">
+                                    <StackPanel>
+                                        <TextBlock Text="BẢN SAO / REPRINT" Foreground="{StaticResource PrimaryBrush}" FontWeight="Bold" FontSize="13"/>
+                                        <TextBlock Text="Bản xem trước hiển thị đúng bố cục, khổ giấy và nội dung như file PDF / bản in thực tế." Foreground="{StaticResource TextSecondaryBrush}" TextWrapping="Wrap" FontSize="12" Margin="0,6,0,0"/>
+                                    </StackPanel>
+                                </Border>
+                                <TextBlock Text="{Binding OutputHint}" FontSize="12" Foreground="{StaticResource TextMutedBrush}" TextWrapping="Wrap" Margin="0,14,0,0"/>
+                                <TextBlock Text="{Binding OutputError}" Foreground="{StaticResource DangerTextBrush}" TextWrapping="Wrap" Margin="0,14,0,0" Visibility="{Binding OutputError, Converter={StaticResource NullOrEmptyToVis}}"/>
                             </StackPanel>
-                            <Border Grid.Column="1" Background="{StaticResource SegmentedBackgroundBrush}" CornerRadius="12" Padding="16">
-                                <StackPanel>
-                                    <TextBlock Text="XEM TRƯỚC PHIẾU IN" Style="{StaticResource Caption}" HorizontalAlignment="Center" FontSize="10" Margin="0,0,0,8"/>
-                                    <shared:ReceiptPreview Receipt="{Binding OutputReceipt}" Height="600" HorizontalAlignment="Center"/>
-                                </StackPanel>
-                            </Border>
-                        </Grid>
-                    </ScrollViewer>
-                    <Border Grid.Row="2" BorderThickness="0,1,0,0" BorderBrush="{StaticResource InputBorderBrush}" Padding="24,16"><StackPanel Orientation="Horizontal" HorizontalAlignment="Right"><Button Content="Hủy" Command="{Binding CloseReprintCommand}" Style="{StaticResource InvoiceSecondaryButton}" MinWidth="84" Margin="0,0,10,0"/><Button Content="{Binding DialogActionText}" Command="{Binding ConfirmOutputCommand}" Style="{StaticResource InvoicePrimaryButton}"/></StackPanel></Border>
+                        </ScrollViewer>
+                        <Border Grid.Column="1" Background="#E2E8F0" CornerRadius="12" Padding="18,12,18,16">
+                            <Grid>
+                                <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
+                                <TextBlock Grid.Row="0" Text="XEM TRƯỚC ĐÚNG BỐ CỤC PDF / PHIẾU IN" Style="{StaticResource Caption}" HorizontalAlignment="Center" FontSize="10.5" FontWeight="SemiBold" Foreground="#475569" Margin="0,0,0,10"/>
+                                <Border Grid.Row="1" Background="#FFFFFF" BorderBrush="#CBD5E1" BorderThickness="1" CornerRadius="4" Padding="6,4" HorizontalAlignment="Center" VerticalAlignment="Stretch">
+                                    <Border.Effect>
+                                        <DropShadowEffect BlurRadius="16" ShadowDepth="4" Direction="270" Color="#0F172A" Opacity="0.16"/>
+                                    </Border.Effect>
+                                    <shared:ReceiptPreview Receipt="{Binding OutputReceipt}" MaxHeight="520" VerticalAlignment="Top"/>
+                                </Border>
+                            </Grid>
+                        </Border>
+                    </Grid>
+                    <Border Grid.Row="2" BorderThickness="0,1,0,0" BorderBrush="{StaticResource InputBorderBrush}" Padding="24,14"><StackPanel Orientation="Horizontal" HorizontalAlignment="Right"><Button Content="Hủy" Command="{Binding CloseReprintCommand}" Style="{StaticResource InvoiceSecondaryButton}" MinWidth="84" Margin="0,0,10,0"/><Button Content="{Binding DialogActionText}" Command="{Binding ConfirmOutputCommand}" Style="{StaticResource InvoicePrimaryButton}"/></StackPanel></Border>
                 </Grid>
             </Border>
         </Grid>

@@ -31,7 +31,7 @@ public sealed partial class PromotionsViewModel : ManagementTabViewModelBase
     [ObservableProperty] private int _activePromotionsCount;
     [ObservableProperty] private int _activeVouchersCount;
     [ObservableProperty] private int _totalVouchersUsed;
-    [ObservableProperty] private decimal _promotionRevenueEstimate;
+    [ObservableProperty] private int _totalVouchersCount;
 
     // Modals
     [ObservableProperty] private PromotionFormDialogViewModel? _promotionFormDialog;

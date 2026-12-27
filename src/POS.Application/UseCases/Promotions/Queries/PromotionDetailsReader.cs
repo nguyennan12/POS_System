@@ -86,7 +86,15 @@ public sealed class PromotionDetailsReader(
 
         var targets = promotion.AppliesTo == PromotionAppliesTo.Category ? categories : skus;
         if (targets.Count > 0)
-            offer += $". Áp dụng cho {string.Join(", ", targets.Select(t => t.Name))}";
+        {
+            const int maxListedTargets = 5;
+            var preview = string.Join(", ", targets.Take(maxListedTargets).Select(t => t.Name));
+            var remainder = targets.Count - maxListedTargets;
+            var unit = promotion.AppliesTo == PromotionAppliesTo.Category ? "danh mục" : "sản phẩm";
+            offer += remainder > 0
+                ? $". Áp dụng cho {targets.Count} {unit} (gồm {preview} và {remainder} {unit} khác)"
+                : $". Áp dụng cho {preview}";
+        }
         else if (promotion.AppliesTo == PromotionAppliesTo.All)
             offer += ". Áp dụng cho tất cả sản phẩm";
 

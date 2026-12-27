@@ -75,12 +75,24 @@ public sealed partial class ReportsViewModel : ManagementTabViewModelBase
 
     partial void OnFromDateChanged(DateTime? value)
     {
-        if (!_suppressFilterReload) ActivePreset = string.Empty;
+        if (_suppressFilterReload) return;
+        ActivePreset = string.Empty;
+        if (_isInitialized && value.HasValue && ToDate.HasValue)
+        {
+            if (value.Value.Date <= ToDate.Value.Date) _ = LoadCurrentReportAsync();
+            else ShowWarning("Ngày bắt đầu phải trước hoặc bằng ngày kết thúc.");
+        }
     }
 
     partial void OnToDateChanged(DateTime? value)
     {
-        if (!_suppressFilterReload) ActivePreset = string.Empty;
+        if (_suppressFilterReload) return;
+        ActivePreset = string.Empty;
+        if (_isInitialized && FromDate.HasValue && value.HasValue)
+        {
+            if (FromDate.Value.Date <= value.Value.Date) _ = LoadCurrentReportAsync();
+            else ShowWarning("Ngày bắt đầu phải trước hoặc bằng ngày kết thúc.");
+        }
     }
 
     // ── Store Filters ───────────────────────────────────────────────────────
@@ -132,7 +144,16 @@ public sealed partial class ReportsViewModel : ManagementTabViewModelBase
     [ObservableProperty]
     private ObservableCollection<InventoryReportItem> _inventoryItems = new();
 
+    [ObservableProperty]
+    private ObservableCollection<InventoryReportItem> _filteredInventoryItems = new();
+
+    [ObservableProperty]
+    private string _inventorySearchText = string.Empty;
+
+    partial void OnInventorySearchTextChanged(string value) => ApplyInventorySearchFilter();
+
     public bool HasInventoryItems => InventoryItems.Count > 0;
+    public int FilteredInventoryCount => FilteredInventoryItems.Count;
     public string TotalStockValueFormatted => TotalStockValue.ToString("N0") + " đ";
 
     // ── Export State ────────────────────────────────────────────────────────
@@ -299,9 +320,32 @@ public sealed partial class ReportsViewModel : ManagementTabViewModelBase
         LowStockCount = 0;
         OnPropertyChanged(nameof(TotalStockValueFormatted));
         InventoryItems.Clear();
+        FilteredInventoryItems.Clear();
         OnPropertyChanged(nameof(HasInventoryItems));
+        OnPropertyChanged(nameof(FilteredInventoryCount));
         OnPropertyChanged(nameof(HasNoInventoryItems));
         RebuildInventoryAnalytics();
+    }
+
+    private void ApplyInventorySearchFilter()
+    {
+        var query = (InventorySearchText ?? string.Empty).Trim();
+        FilteredInventoryItems.Clear();
+        IEnumerable<InventoryReportItem> source = InventoryItems;
+        if (!string.IsNullOrEmpty(query))
+        {
+            source = source.Where(i =>
+                i.SkuCode.Contains(query, StringComparison.OrdinalIgnoreCase) ||
+                i.ProductName.Contains(query, StringComparison.OrdinalIgnoreCase) ||
+                i.CategoryName.Contains(query, StringComparison.OrdinalIgnoreCase));
+        }
+
+        foreach (var item in source)
+        {
+            FilteredInventoryItems.Add(item);
+        }
+
+        OnPropertyChanged(nameof(FilteredInventoryCount));
     }
 
     private Guid? ResolveEffectiveStoreId()
@@ -398,18 +442,67 @@ public sealed partial class ReportsViewModel : ManagementTabViewModelBase
                 if (response?.Success == true && response.Data != null)
                 {
                     var data = response.Data;
-                    TotalSkus = data.TotalSkus;
-                    TotalStockValue = data.TotalStockValue;
-                    OutOfStockCount = data.OutOfStockCount;
-                    LowStockCount = data.LowStockCount;
+                    IReadOnlyList<InventoryReportItem> displayItems = data.Items;
+                    var totalSkus = data.TotalSkus;
+                    var outOfStock = data.OutOfStockCount;
+                    var lowStock = data.LowStockCount;
+
+                    // Safety-net aggregation when viewing "Tất cả chi nhánh" against a backend
+                    // returning per-branch SKU rows with identical SkuCode.
+                    if (!storeId.HasValue && data.Items.Count > 1)
+                    {
+                        var distinctCodes = data.Items
+                            .Select(i => string.IsNullOrWhiteSpace(i.SkuCode) ? i.SkuId.ToString("N") : i.SkuCode.Trim().ToUpperInvariant())
+                            .Distinct()
+                            .Count();
+
+                        if (distinctCodes < data.Items.Count)
+                        {
+                            var merged = data.Items
+                                .GroupBy(i => string.IsNullOrWhiteSpace(i.SkuCode) ? i.SkuId.ToString("N") : i.SkuCode.Trim().ToUpperInvariant())
+                                .Select(g =>
+                                {
+                                    var first = g.OrderByDescending(x => x.QtyOnHand).First();
+                                    var qty = g.Sum(x => x.QtyOnHand);
+                                    var val = g.Sum(x => x.StockValue);
+                                    var avgCost = qty > 0 ? Math.Round(val / qty, 2) : first.CostPrice;
+                                    return new InventoryReportItem(
+                                        first.SkuId,
+                                        first.SkuCode,
+                                        first.ProductName,
+                                        first.CategoryName,
+                                        qty,
+                                        avgCost,
+                                        val);
+                                })
+                                .ToList();
+
+                            displayItems = merged;
+                            totalSkus = merged.Count;
+                            outOfStock = merged.Count(i => i.QtyOnHand <= 0);
+                            var scaledLow = (int)Math.Round((double)data.LowStockCount * merged.Count / data.Items.Count);
+                            lowStock = Math.Clamp(scaledLow, 0, Math.Max(0, totalSkus - outOfStock));
+                        }
+                    }
+
+                    var sortedItems = displayItems
+                        .OrderByDescending(i => i.StockValue)
+                        .ThenBy(i => i.ProductName, StringComparer.OrdinalIgnoreCase)
+                        .ToList();
+
+                    TotalSkus = totalSkus;
+                    TotalStockValue = sortedItems.Sum(i => i.StockValue);
+                    OutOfStockCount = outOfStock;
+                    LowStockCount = lowStock;
 
                     OnPropertyChanged(nameof(TotalStockValueFormatted));
 
                     InventoryItems.Clear();
-                    foreach (var item in data.Items)
+                    foreach (var item in sortedItems)
                     {
                         InventoryItems.Add(item);
                     }
+                    ApplyInventorySearchFilter();
                     OnPropertyChanged(nameof(HasInventoryItems));
                     RebuildInventoryAnalytics();
                 }

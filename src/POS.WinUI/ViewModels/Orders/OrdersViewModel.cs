@@ -89,6 +89,23 @@ public sealed partial class OrdersViewModel : ManagementTabViewModelBase
         await ApplyFiltersAsync();
     }
 
+    private bool _suppressAutoFilter;
+
+    partial void OnFromDateChanged(DateTime? value) => TriggerAutoFilter();
+    partial void OnToDateChanged(DateTime? value) => TriggerAutoFilter();
+    partial void OnPaymentFilterChanged(string value) => TriggerAutoFilter();
+
+    private void TriggerAutoFilter()
+    {
+        if (!_initialized || _disposed || _suppressAutoFilter) return;
+        if (FromDate.HasValue && ToDate.HasValue && FromDate.Value.Date > ToDate.Value.Date)
+        {
+            FilterError = "Ngày bắt đầu phải trước hoặc bằng ngày kết thúc.";
+            return;
+        }
+        _ = ApplyFiltersAsync();
+    }
+
     partial void OnSelectedInvoiceChanged(InvoiceViewItem? value)
     {
         if (!_settingSelection) _ = LoadDetailAsync(value);
@@ -225,11 +242,26 @@ public sealed partial class OrdersViewModel : ManagementTabViewModelBase
     [RelayCommand] private async Task RetryDetailAsync() => await LoadDetailAsync(SelectedInvoice);
     [RelayCommand] private async Task RefreshAsync() => await LoadPageAsync(PageNumber);
     [RelayCommand] private async Task ClearFiltersAsync()
-    { Search = ""; FromDate = null; ToDate = null; PaymentFilter = PaymentMethods[0]; await ApplyFiltersAsync(); }
+    {
+        _suppressAutoFilter = true;
+        try { Search = ""; FromDate = null; ToDate = null; PaymentFilter = PaymentMethods[0]; }
+        finally { _suppressAutoFilter = false; }
+        await ApplyFiltersAsync();
+    }
     [RelayCommand] private async Task FilterTodayAsync()
-    { FromDate = DateTime.Today; ToDate = DateTime.Today; await ApplyFiltersAsync(); }
+    {
+        _suppressAutoFilter = true;
+        try { FromDate = DateTime.Today; ToDate = DateTime.Today; }
+        finally { _suppressAutoFilter = false; }
+        await ApplyFiltersAsync();
+    }
     [RelayCommand] private async Task FilterWeekAsync()
-    { FromDate = DateTime.Today.AddDays(-6); ToDate = DateTime.Today; await ApplyFiltersAsync(); }
+    {
+        _suppressAutoFilter = true;
+        try { FromDate = DateTime.Today.AddDays(-6); ToDate = DateTime.Today; }
+        finally { _suppressAutoFilter = false; }
+        await ApplyFiltersAsync();
+    }
     private bool CanPrevious() => PageNumber > 1 && !IsLoading;
     private bool CanNext() => PageNumber * PageSize < _totalCount && !IsLoading;
     [RelayCommand(CanExecute = nameof(CanPrevious))] private async Task PreviousPageAsync() => await LoadPageAsync(PageNumber - 1);
