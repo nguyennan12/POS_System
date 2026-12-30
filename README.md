@@ -18,6 +18,12 @@ Hệ thống quản lý bán hàng (**POS**) đa chi nhánh xây dựng theo ki�
 
 ---
 
+## 🎬 Video Demo (Có thuyết minh)
+
+- **Xem Video Demo:** <https://drive.google.com/file/d/1LXF0fsJbZr8DRj3PR6XUrLWanspMML8t/view?usp=sharing>
+
+---
+
 ## 🛠 Công nghệ sử dụng, Phiên bản & Các Package NuGet
 
 ### 1. Môi trường & Phiên bản phần mềm
@@ -257,17 +263,6 @@ Hệ thống hỗ trợ sinh mã VietQR động và tự động gạch nợ đ�
   SEPAY_TRANSFER_PREFIX=ORAPOS        # Tiền tố nội dung chuyển khoản
   ```
   *(Khi chạy trực tiếp không dùng Docker, dùng khóa cấu hình .NET chuẩn `Payments__SePay__Enabled`, `Payments__SePay__BankCode`, `Payments__SePay__WebhookSecret`, ... — xem thêm [`.env.example`](.env.example).)*
-
-### 3. Điện thoại quét mã vạch (Phone Scanner) & Máy in nhiệt (ESC/POS)
-
-- **Phone Scanner:** Đặt `SCANNER_PUBLIC_BASE_URL=http://<IP_LAN_MÁY_POS>:5000` (hoặc URL HTTPS ở production) trong `.env`, sau đó đăng nhập `Owner`/`StoreManager` vào **Cài đặt → Điện thoại quét mã** để ghép thiết bị theo quầy. Xem chi tiết tại [docs/phone_scanner_pos.md](docs/phone_scanner_pos.md).
-- **Máy in hóa đơn nhiệt (ESC/POS):** Cấu hình tên máy in tại mục `PrinterSettings` trong `src/POS.WinUI/appsettings.json` hoặc trực tiếp trong giao diện **Cài đặt → Máy in** của ứng dụng Desktop (hỗ trợ khổ giấy 80mm/58mm, chế độ Raster tiếng Việt và xuất PDF).
-
-### 4. Observability (Serilog + Grafana Alloy & Cloud)
-
-Hệ thống thu thập Metrics và Logs theo mô hình Gateway tập trung:
-1. **Metrics:** `pos-api` xuất metrics tại `/metrics`, **Grafana Alloy** (`global_alloy`) thu thập mỗi 15s và `remote_write` lên Grafana Cloud Prometheus.
-2. **Logs:** Serilog trong `pos-api` đẩy log nội bộ qua `SERILOG_LOKI_URL` (`http://global_alloy:3100`) lên Grafana Cloud Loki kèm thông tin request/response (tự động che dữ liệu nhạy cảm như mật khẩu, PIN, token).
 
 ---
 
