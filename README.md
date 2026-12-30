@@ -2,9 +2,19 @@
 
 Hệ thống quản lý bán hàng (**POS**) đa chi nhánh xây dựng theo kiến trúc **Clean Architecture & CQRS**, tích hợp trợ lý AI (Groq), thanh toán QR chuyển khoản realtime (SePay Webhook + SignalR), quét mã vạch bằng điện thoại (Phone Scanner) và bản đồ kho/quầy hàng thông minh.
 
-- **Landing page:** <https://nguyennan12.github.io/POS_System/>
+- **Landing page tải ứng dụng:** <https://nguyennan12.github.io/POS_System/>
 - **Bản phát hành (Releases):** <https://github.com/nguyennan12/POS_System/releases>
 - **Tài liệu kỹ thuật bổ sung:** [Kiến trúc hệ thống](docs/pos_system_architecture.md) · [Thiết kế CSDL](docs/pos_database_design.md) · [Trợ lý AI](docs/ai_assistant.md) · [Điện thoại quét mã](docs/phone_scanner_pos.md) · [Deploy Render](docs/deployment_render.md) · [Phân phối Desktop](docs/desktop_distribution.md)
+
+---
+
+## ⚡ Trải nghiệm nhanh (Không cần build hay cài CSDL)
+
+Ứng dụng Desktop đã được đóng gói **self-contained (tích hợp sẵn .NET 10 runtime)** và cấu hình kết nối sẵn tới Backend Production, có thể tải về và chạy ngay trên Windows 10/11 (x64):
+
+1. **Cách 1 — Tải từ Landing page:** Truy cập **<https://nguyennan12.github.io/POS_System/>**, bấm tải bộ cài **`POS-Setup.exe`**, cài đặt và mở ứng dụng **OraPos** là sử dụng được ngay.
+2. **Cách 2 — Tải bản nén `.zip` từ GitHub Releases:** Vào mục [Releases](https://github.com/nguyennan12/POS_System/releases), tải **`OraPos-win-x64-self-contained.zip`**, giải nén và mở trực tiếp **`POS.WinUI.exe`** để chạy ngay không cần cài đặt.
+3. Đăng nhập bằng một trong các tài khoản test ở mục [Tài khoản Test theo từng Vai trò](#-tài-khoản-test-theo-từng-vai-trò) bên dưới (VD: `owner` / `Owner@123`).
 
 ---
 
@@ -198,8 +208,9 @@ Dự án quản lý lược đồ CSDL bằng **EF Core Migrations** (`src/POS.I
   docker compose up -d --build
   ```
 - **Bản Publish Desktop (Self-contained Windows x64):**
-  - Tải bản phát hành mới nhất tại mục [Releases](https://github.com/nguyennan12/POS_System/releases):
-    - **`OraPos-win-x64-self-contained.zip`** *(bản portable nén `.zip` đã đóng gói sẵn .NET 10 runtime — giải nén và chạy trực tiếp `POS.WinUI.exe`)*
+  - **Tải nhanh tại Landing page:** <https://nguyennan12.github.io/POS_System/> (tải `POS-Setup.exe`, cài đặt và mở lên là chạy được ngay).
+  - **Hoặc tải tại mục [Releases](https://github.com/nguyennan12/POS_System/releases):**
+    - **`OraPos-win-x64-self-contained.zip`** *(bản portable nén `.zip` đã đóng gói sẵn .NET 10 runtime — giải nén và mở trực tiếp `POS.WinUI.exe` là chạy ngay)*
     - **`POS-Setup.exe`** *(bộ cài đặt Windows Inno Setup self-contained)*
   - Bản phát hành mặc định trỏ tới API production (`https://pos-system-ngxx.onrender.com/`). Nếu muốn chạy với Backend cục bộ, sửa `ApiSettings.BaseUrl` và `ApiSettings.SignalRHubUrl` trong file `appsettings.json` cùng thư mục ứng dụng.
 
