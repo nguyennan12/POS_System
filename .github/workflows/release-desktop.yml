@@ -51,6 +51,7 @@ jobs:
           name: OraPos-${{ env.RELEASE_VERSION }}-windows-x64
           path: |
             artifacts/installer/POS-Setup.exe
+            artifacts/installer/OraPos-win-x64-self-contained.zip
             artifacts/installer/SHA256SUMS.txt
             artifacts/installer/release-manifest.json
           if-no-files-found: error
@@ -60,7 +61,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create $env:RELEASE_TAG --target $env:GITHUB_SHA --title "OraPos $env:RELEASE_VERSION" --generate-notes --draft artifacts/installer/POS-Setup.exe artifacts/installer/SHA256SUMS.txt artifacts/installer/release-manifest.json
+          gh release create $env:RELEASE_TAG --target $env:GITHUB_SHA --title "OraPos $env:RELEASE_VERSION" --generate-notes --draft artifacts/installer/POS-Setup.exe artifacts/installer/OraPos-win-x64-self-contained.zip artifacts/installer/SHA256SUMS.txt artifacts/installer/release-manifest.json
           if ($LASTEXITCODE -ne 0) { throw 'Release creation failed; existing versions are never overwritten' }
       - name: Publish completed release
         if: env.KEEP_DRAFT != 'true'

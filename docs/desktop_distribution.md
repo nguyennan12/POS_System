@@ -68,6 +68,7 @@ Install .NET 10 SDK and Inno Setup 6/7. Run from the repository root:
 The script always publishes fresh desktop binaries before compiling Inno Setup. Outputs:
 
 - `artifacts/installer/POS-Setup.exe`
+- `artifacts/installer/OraPos-win-x64-self-contained.zip`
 - `artifacts/installer/SHA256SUMS.txt`
 - `artifacts/installer/release-manifest.json`
 
