@@ -579,7 +579,7 @@ BEGIN
                     WHERE id=v_customer;
                     SELECT mt.point_rate INTO v_rate FROM customers c JOIN member_tiers mt ON mt.id=c.member_tier_id WHERE c.id=v_customer;
                     INSERT INTO point_transactions(id,customer_id,order_id,type,points,note,created_at)
-                    VALUES(md5('seed-points:'||v_order::text)::uuid,v_customer,v_order,'Earn',round(v_total*COALESCE(v_rate,0.01),0),'Tích điểm theo hạng thành viên sau hóa đơn POS',v_paid_at)
+                    VALUES(md5('seed-points:'||v_order::text)::uuid,v_customer,v_order,'Earn',round((v_total*COALESCE(v_rate,0.01))/1000.0,2),'Tích điểm theo hạng thành viên sau hóa đơn POS',v_paid_at)
                     ON CONFLICT (id) DO NOTHING;
                     UPDATE loyalty_accounts SET points_balance=COALESCE((SELECT sum(CASE WHEN type='Redeem' THEN -points ELSE points END) FROM point_transactions WHERE customer_id=v_customer),0),last_updated=v_paid_at
                     WHERE customer_id=v_customer;
@@ -959,7 +959,7 @@ BEGIN
             WHERE id=v_customer;
             SELECT mt.point_rate INTO v_rate FROM customers c JOIN member_tiers mt ON mt.id=c.member_tier_id WHERE c.id=v_customer;
             INSERT INTO point_transactions(id,customer_id,order_id,type,points,note,created_at)
-            VALUES(md5('seed-promotion-example-points:'||v_sample.kind)::uuid,v_customer,v_order,'Earn',round(v_total*COALESCE(v_rate,0.01),0),'Điểm từ đơn hàng khuyến mãi',v_paid_at);
+            VALUES(md5('seed-promotion-example-points:'||v_sample.kind)::uuid,v_customer,v_order,'Earn',round((v_total*COALESCE(v_rate,0.01))/1000.0,2),'Điểm từ đơn hàng khuyến mãi',v_paid_at);
             UPDATE loyalty_accounts SET points_balance=(SELECT COALESCE(sum(CASE WHEN type='Redeem' THEN -points ELSE points END),0) FROM point_transactions WHERE customer_id=v_customer),last_updated=v_paid_at
             WHERE customer_id=v_customer;
         END IF;

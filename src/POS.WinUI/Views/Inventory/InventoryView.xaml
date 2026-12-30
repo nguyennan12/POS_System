@@ -430,12 +430,12 @@
 
                             <!-- Date From -->
                             <Border Grid.Column="3" Background="#F8FAFC" BorderBrush="#E2E8F0" BorderThickness="1" CornerRadius="8" Height="36" Margin="0,0,8,0" Padding="4,0">
-                                <DatePicker SelectedDate="{Binding VoucherFromDate, Mode=TwoWay}" Background="Transparent" BorderThickness="0" FontSize="11.5" VerticalAlignment="Center"/>
+                                <DatePicker SelectedDate="{Binding VoucherFromDate, Mode=TwoWay}" SelectedDateFormat="Short" Background="Transparent" BorderThickness="0" FontSize="12" VerticalAlignment="Center"/>
                             </Border>
 
                             <!-- Date To -->
                             <Border Grid.Column="4" Background="#F8FAFC" BorderBrush="#E2E8F0" BorderThickness="1" CornerRadius="8" Height="36" Margin="0,0,8,0" Padding="4,0">
-                                <DatePicker SelectedDate="{Binding VoucherToDate, Mode=TwoWay}" Background="Transparent" BorderThickness="0" FontSize="11.5" VerticalAlignment="Center"/>
+                                <DatePicker SelectedDate="{Binding VoucherToDate, Mode=TwoWay}" SelectedDateFormat="Short" Background="Transparent" BorderThickness="0" FontSize="12" VerticalAlignment="Center"/>
                             </Border>
 
                             <!-- Filter Button -->

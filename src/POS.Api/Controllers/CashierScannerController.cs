@@ -25,7 +25,7 @@ public sealed class CashierScannerController(
     IConfiguration configuration,
     IHostEnvironment environment) : ControllerBase
 {
-    private static readonly TimeSpan ReceiverLifetime = TimeSpan.FromSeconds(15);
+    private static readonly TimeSpan ReceiverLifetime = TimeSpan.FromSeconds(45);
     private static readonly TimeSpan QueueLifetime = TimeSpan.FromHours(8);
     private static readonly string[] BarcodeFields =
         ["barcode", "barcodeData", "code", "value", "text", "data", "content", "scanResult"];

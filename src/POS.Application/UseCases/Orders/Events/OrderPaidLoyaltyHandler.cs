@@ -29,11 +29,17 @@ public sealed class OrderPaidLoyaltyHandler(
             return;
 
         var availableTiers = await memberTierRepository.GetAllAsync(cancellationToken);
-        customer.RecordSpending(order.GrandTotal, availableTiers);
+        var pointsPaidAmount = order.Payments
+            .Where(p => p.Method == PaymentMethod.Points && p.Status == PaymentStatus.Success)
+            .Sum(p => p.Amount);
+        var eligibleAmount = Math.Max(0m, order.GrandTotal - pointsPaidAmount);
+
+        customer.RecordSpending(eligibleAmount, availableTiers);
 
         var tier = customer.MemberTier ?? availableTiers.FirstOrDefault(t => t.Id == customer.MemberTierId);
-        var rate = tier?.PointRate ?? 0.01m;
-        var pointsEarned = Math.Round(order.GrandTotal * rate, 0, MidpointRounding.AwayFromZero);
+        var pointsEarned = tier is not null
+            ? tier.CalculateEarnedPoints(eligibleAmount)
+            : Math.Round((eligibleAmount * 0.01m) / 1000m, 2, MidpointRounding.AwayFromZero);
 
         if (pointsEarned <= 0)
             return;

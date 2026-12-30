@@ -148,6 +148,7 @@ public partial class PosCashierMainViewModel
 
     private void AddOrFocusSplitMethod(string method)
     {
+        if (!CanEditSePaySelection) return;
         var existing = SplitPayments.FirstOrDefault(p => p.Method.Equals(method, StringComparison.OrdinalIgnoreCase));
         if (existing != null)
         {
@@ -178,6 +179,7 @@ public partial class PosCashierMainViewModel
     [RelayCommand]
     private void AutoSplitEqually()
     {
+        if (!CanEditSePaySelection) return;
         var count = SplitPayments.Count;
         if (count == 0 || GrandTotal <= 0) return;
 
@@ -203,6 +205,7 @@ public partial class PosCashierMainViewModel
     [RelayCommand]
     private void FillRemainingAmount(PosSplitPaymentItem? item)
     {
+        if (!CanEditSePaySelection) return;
         if (item == null) return;
         var target = Math.Max(0, item.Amount + RemainingSplitAmount);
         item.Amount = target;
@@ -219,12 +222,14 @@ public partial class PosCashierMainViewModel
     [RelayCommand]
     private void ResetSplitPayments()
     {
+        if (!CanEditSePaySelection) return;
         InitializeSplitPayments();
     }
 
     [RelayCommand]
     private void RemoveSplitPaymentItem(PosSplitPaymentItem? item)
     {
+        if (!CanEditSePaySelection) return;
         if (item == null) return;
 
         if (SplitPayments.Count <= 1)

@@ -6,7 +6,8 @@ namespace POS.Contracts.V1.Reports;
 public record DailyRevenueChartItem(
     DateOnly Date,
     decimal Revenue,
-    int OrderCount
+    int OrderCount,
+    string? Label = null
 );
 
 public record TopSellingProductItem(

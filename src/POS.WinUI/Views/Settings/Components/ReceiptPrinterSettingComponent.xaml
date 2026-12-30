@@ -45,7 +45,7 @@
 
                     <!-- Cổng kết nối -->
                     <StackPanel Grid.Column="2">
-                        <TextBlock Text="{Binding Loc[settings.printer_port]}" FontSize="12.5" FontWeight="SemiBold" Foreground="#334155" Margin="0,0,0,8"/>
+                        <TextBlock Text="Máy in trên Windows" FontSize="12.5" FontWeight="SemiBold" Foreground="#334155" Margin="0,0,0,8"/>
                         <Grid>
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="*"/>
@@ -57,7 +57,7 @@
                             <Button Grid.Column="1" Command="{Binding RefreshPortsCommand}"
                                     Width="42" Height="42" Margin="8,0,0,0" Padding="0"
                                     Background="#F1F5F9" BorderBrush="#CBD5E1" BorderThickness="1"
-                                    ToolTip="Quét lại các cổng kết nối USB/COM" Cursor="Hand">
+                                    ToolTip="Làm mới danh sách máy in Windows" Cursor="Hand">
                                 <ui:SymbolIcon Symbol="ArrowClockwise24" FontSize="16" Foreground="#475569"/>
                             </Button>
                         </Grid>

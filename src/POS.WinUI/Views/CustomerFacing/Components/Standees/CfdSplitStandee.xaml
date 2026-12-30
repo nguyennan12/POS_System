@@ -285,8 +285,8 @@
                 </StackPanel>
 
                 <StackPanel Grid.Column="1" VerticalAlignment="Center" HorizontalAlignment="Right">
-                    <TextBlock Text="Tiền thối lại:" FontSize="10" Foreground="#64748B" HorizontalAlignment="Right"/>
-                    <TextBlock Text="{Binding PaymentChangeAmount, StringFormat='{}{0:N0} đ'}" FontSize="16" FontWeight="Black" Foreground="#16A34A" HorizontalAlignment="Right"/>
+                    <TextBlock Text="{Binding PaymentCashBalanceLabel}" FontSize="10" Foreground="#64748B" HorizontalAlignment="Right"/>
+                    <TextBlock Text="{Binding PaymentCashBalanceAmount, StringFormat='{}{0:N0} đ'}" FontSize="16" FontWeight="Black" Foreground="#16A34A" HorizontalAlignment="Right"/>
                 </StackPanel>
             </Grid>
         </Border>

@@ -61,7 +61,7 @@ public sealed class SectionNavigationFactory(IServiceProvider services, SessionS
                 }
                 Report("TopSelling", "Bán chạy", "top-selling", Can("reports:revenue_view"));
                 Report("SlowMoving", "Bán chậm", "slow-moving", Can("reports:inventory_view"));
-                Report("ShiftReport", "Báo cáo ca", "shift", Can("shifts:read") && Can("reports:revenue_view") && Can("orders:read"));
+                Report("ShiftReport", "Báo cáo ca", "shift", Can("shifts:read") && Can("reports:revenue_view"));
                 navigation.BindNativeState(vm, () => vm.IsInventoryTab ? "Inventory" : "Revenue", nameof(vm.SelectedReportType));
                 break;
             case SettingsViewModel vm:

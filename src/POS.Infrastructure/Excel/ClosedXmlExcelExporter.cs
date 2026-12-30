@@ -205,7 +205,25 @@ public sealed class ClosedXmlExcelExporter : IExcelExporter
             }
             else if (options.AutoFitColumns)
             {
-                worksheet.Column(c + 1).AdjustToContents();
+                try
+                {
+                    worksheet.Column(c + 1).AdjustToContents();
+                }
+                catch
+                {
+                    // Fallback when system fonts (e.g. Segoe UI) are unavailable in minimal Linux containers
+                    var maxLen = col.Header?.Length ?? 10;
+                    foreach (var item in dataList)
+                    {
+                        var text = col.ValueSelector(item)?.ToString();
+                        if (text != null && text.Length > maxLen)
+                        {
+                            maxLen = text.Length;
+                        }
+                    }
+
+                    worksheet.Column(c + 1).Width = Math.Clamp(maxLen + 4, 12, 42);
+                }
             }
         }
 

@@ -18,6 +18,20 @@ public sealed partial class OrderManagementWorkspaceViewModel(OrderApiClient api
     [ObservableProperty] private string _status = "";
     [ObservableProperty] private DateTime? _from = DateTime.Today.AddDays(-7);
     [ObservableProperty] private DateTime? _to = DateTime.Today;
+    private bool _hasInitialized;
+
+    partial void OnStatusChanged(string value) => TriggerAutoSearch();
+    partial void OnFromChanged(DateTime? value) => TriggerAutoSearch();
+    partial void OnToChanged(DateTime? value) => TriggerAutoSearch();
+
+    private void TriggerAutoSearch()
+    {
+        if (!_hasInitialized || !CanInteract) return;
+        if (From.HasValue && To.HasValue && From.Value.Date > To.Value.Date) { Error = "Ngày bắt đầu phải trước hoặc bằng ngày kết thúc."; return; }
+        Error = null;
+        Page = 1;
+        _ = InitializeAsync();
+    }
     [ObservableProperty] private int _page = 1;
     [ObservableProperty] private int _totalCount;
     [ObservableProperty] private OrderSummaryResponse? _selected;
@@ -31,7 +45,7 @@ public sealed partial class OrderManagementWorkspaceViewModel(OrderApiClient api
     public override bool HasUnsavedChanges => !string.IsNullOrWhiteSpace(CancelReason);
     partial void OnSelectedChanged(OrderSummaryResponse? value) { Detail = null; CancelReason = ""; }
     partial void OnDetailChanged(OrderDetailResponse? value) { OnPropertyChanged(nameof(PaidAmount)); OnPropertyChanged(nameof(RemainingAmount)); OnPropertyChanged(nameof(CanCancelSelected)); }
-    public override Task InitializeAsync() => RunAsync(async ct => { RequireSavedChanges(); await LoadAsync(ct); }, "orders:read");
+    public override Task InitializeAsync() => RunAsync(async ct => { RequireSavedChanges(); await LoadAsync(ct); _hasInitialized = true; }, "orders:read");
     private async Task LoadAsync(CancellationToken ct)
     {
         Require(!From.HasValue || !To.HasValue || From.Value.Date <= To.Value.Date, "Ngày bắt đầu phải trước hoặc bằng ngày kết thúc.");

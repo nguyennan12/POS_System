@@ -1,6 +1,7 @@
 using System;
 using System.Windows;
 using Microsoft.Extensions.DependencyInjection;
+using POS.WinUI.ViewModels.Operations;
 using POS.WinUI.ViewModels.Reports;
 
 namespace POS.WinUI.Views.Reports;
@@ -20,6 +21,11 @@ public partial class frmReport : Window
     public frmReport(ReportsViewModel viewModel)
     {
         ViewModel = viewModel ?? throw new ArgumentNullException(nameof(viewModel));
+        if (ViewModel.Sections == null)
+        {
+            var factory = App.Services?.GetService<SectionNavigationFactory>();
+            if (factory != null) ViewModel.ConfigureSections(factory);
+        }
         DataContext = ViewModel;
 
         Title = "Báo cáo & Thống kê kinh doanh (Report Visualizer) - OraPos";

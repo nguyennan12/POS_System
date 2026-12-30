@@ -26,7 +26,7 @@ public class RoleRepository(AppDbContext context) : IRoleRepository
 
         if (storeId.HasValue)
         {
-            query = query.Where(r => r.IsSystemRole || r.StoreId == storeId.Value);
+            query = query.Where(r => r.IsSystemRole || r.StoreId == null || r.StoreId == storeId.Value);
         }
 
         return await query

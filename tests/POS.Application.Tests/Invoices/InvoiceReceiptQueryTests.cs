@@ -21,6 +21,23 @@ namespace POS.Application.Tests.Invoices;
 public class InvoiceReceiptQueryTests
 {
     [Fact]
+    public async Task Receipt_and_pdf_use_the_invoiced_stores_printer_and_wifi_settings()
+    {
+        using var fixture = new Fixture();
+        var storeId = fixture.Invoice.Order.StoreId;
+        fixture.Configs.GetByStoreAsync(storeId, Arg.Any<CancellationToken>()).Returns([
+            POS.Domain.Configuration.SystemConfig.Create(storeId, "printer_model", "K80"),
+            POS.Domain.Configuration.SystemConfig.Create(storeId, "wifi_ssid", "Configured WiFi"),
+            POS.Domain.Configuration.SystemConfig.Create(storeId, "wifi_password", "configured-password")]);
+        var receipt = (await fixture.Sender.Send(new GetReceiptDataQuery(fixture.Invoice.Id))).Value!;
+        Assert.Equal(80, receipt.PaperWidth);
+        Assert.Equal("Configured WiFi", receipt.WifiSsid);
+        Assert.Equal("configured-password", receipt.WifiPassword);
+        await fixture.Sender.Send(new GetInvoicePdfQuery(fixture.Invoice.Id, Download: true, PaperWidth: 58));
+        fixture.Pdf.Received(1).Render(Arg.Is<InvoiceReceiptDto>(r => r.PaperWidth == 58 && r.WifiSsid == "Configured WiFi"), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
     public async Task Receipt_UsesOriginalCashierInvoiceSnapshotSuccessfulPaymentsAndStoreTimezone()
     {
         using var fixture = new Fixture();
@@ -167,6 +184,7 @@ public class InvoiceReceiptQueryTests
         private readonly IServiceProvider provider = Substitute.For<IServiceProvider>();
         public ISender Sender { get; } = Substitute.For<ISender>();
         public IInvoiceRepository Invoices { get; } = Substitute.For<IInvoiceRepository>();
+        public ISystemConfigRepository Configs { get; } = Substitute.For<ISystemConfigRepository>();
         public IEmployeeRepository Employees { get; } = Substitute.For<IEmployeeRepository>();
         public ICurrentUser User { get; } = Substitute.For<ICurrentUser>();
         public ICacheService Cache { get; } = Substitute.For<ICacheService>();
@@ -177,6 +195,7 @@ public class InvoiceReceiptQueryTests
 
         public Fixture()
         {
+            Configs.GetByStoreAsync(Arg.Any<Guid?>(), Arg.Any<CancellationToken>()).Returns([]);
             User.IsAuthenticated.Returns(true);
             User.EmployeeId.Returns(Employee.Id);
             Employees.GetByIdAsync(Employee.Id, Arg.Any<CancellationToken>()).Returns(Employee);
@@ -206,7 +225,7 @@ public class InvoiceReceiptQueryTests
                 var query = call.Arg<GetReceiptDataQuery>();
                 var ct = call.Arg<CancellationToken>();
                 return Authorize<GetReceiptDataQuery, InvoiceReceiptDto>(query, ct,
-                    () => new GetReceiptDataQueryHandler(Invoices, Employees, User, new ReceiptSettings(58)).Handle(query, ct));
+                    () => new GetReceiptDataQueryHandler(Invoices, Employees, User, new ReceiptSettings(58), Configs).Handle(query, ct));
             });
             Sender.Send(Arg.Any<GetInvoicePdfQuery>(), Arg.Any<CancellationToken>()).Returns(call =>
             {

@@ -292,7 +292,7 @@
                         </Ellipse>
 
                         <TextBlock Grid.Column="1" 
-                                   Text="Đang chờ quét mã ví MoMo... " 
+                                   Text="{Binding MoMoStatus}" TextWrapping="Wrap"
                                    FontSize="11" 
                                    FontWeight="SemiBold" 
                                    Foreground="#BE185D" 

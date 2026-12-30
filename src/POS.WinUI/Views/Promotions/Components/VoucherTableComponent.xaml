@@ -38,10 +38,10 @@
 
                         <DataGrid.Columns>
                             <!-- Mã Voucher -->
-                            <DataGridTemplateColumn Header="MÃ VOUCHER" Width="180">
+                            <DataGridTemplateColumn Header="MÃ VOUCHER" Width="168">
                                 <DataGridTemplateColumn.CellTemplate>
                                     <DataTemplate>
-                                        <Border CornerRadius="8" Padding="10,4" Margin="14,0" HorizontalAlignment="Left" VerticalAlignment="Center"
+                                        <Border CornerRadius="8" Padding="10,4" HorizontalAlignment="Left" VerticalAlignment="Center"
                                                 Background="#FFF7ED" BorderBrush="#FED7AA" BorderThickness="1">
                                             <StackPanel Orientation="Horizontal">
                                                 <ui:SymbolIcon Symbol="TicketDiagonal24" FontSize="14" Foreground="#EA580C" Margin="0,0,6,0" VerticalAlignment="Center"/>
@@ -53,20 +53,22 @@
                             </DataGridTemplateColumn>
 
                             <!-- Thuộc chương trình -->
-                            <DataGridTemplateColumn Header="CHƯƠNG TRÌNH KHUYẾN MÃI" Width="*">
+                            <DataGridTemplateColumn Header="CHƯƠNG TRÌNH KHUYẾN MÃI" Width="*" MinWidth="200">
                                 <DataGridTemplateColumn.CellTemplate>
                                     <DataTemplate>
-                                        <TextBlock Text="{Binding PromotionName, TargetNullValue='Chương trình liên kết'}" 
-                                                   FontSize="13" FontWeight="SemiBold" Foreground="#0F172A" VerticalAlignment="Center" Margin="14,0"/>
+                                        <TextBlock Text="{Binding PromotionName, TargetNullValue='Chương trình liên kết'}"
+                                                   ToolTip="{Binding PromotionName}"
+                                                   TextTrimming="CharacterEllipsis"
+                                                   FontSize="13" FontWeight="SemiBold" Foreground="#0F172A" VerticalAlignment="Center"/>
                                     </DataTemplate>
                                 </DataGridTemplateColumn.CellTemplate>
                             </DataGridTemplateColumn>
 
                             <!-- Lượt đã dùng / Tối đa -->
-                            <DataGridTemplateColumn Header="LƯỢT SỬ DỤNG" Width="160">
+                            <DataGridTemplateColumn Header="LƯỢT SỬ DỤNG" Width="140">
                                 <DataGridTemplateColumn.CellTemplate>
                                     <DataTemplate>
-                                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="14,0">
+                                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                                             <TextBlock Text="{Binding UsedCount}" FontSize="13" FontWeight="Bold" Foreground="#0F172A"/>
                                             <TextBlock Text=" / " FontSize="12.5" Foreground="#94A3B8"/>
                                             <TextBlock Text="{Binding MaxUses}" FontSize="12.5" Foreground="#64748B"/>
@@ -77,20 +79,20 @@
                             </DataGridTemplateColumn>
 
                             <!-- Giới hạn / Khách -->
-                            <DataGridTemplateColumn Header="GIỚI HẠN / KHÁCH" Width="150">
+                            <DataGridTemplateColumn Header="GIỚI HẠN / KHÁCH" Width="140">
                                 <DataGridTemplateColumn.CellTemplate>
                                     <DataTemplate>
                                         <TextBlock Text="{Binding PerCustomerLimit, StringFormat='{}{0} lần/khách'}" 
-                                                   FontSize="12.5" Foreground="#475569" VerticalAlignment="Center" Margin="14,0"/>
+                                                   FontSize="12.5" Foreground="#475569" VerticalAlignment="Center"/>
                                     </DataTemplate>
                                 </DataGridTemplateColumn.CellTemplate>
                             </DataGridTemplateColumn>
 
                             <!-- Hạn dùng -->
-                            <DataGridTemplateColumn Header="HẠN SỬ DỤNG" Width="170">
+                            <DataGridTemplateColumn Header="HẠN SỬ DỤNG" Width="165">
                                 <DataGridTemplateColumn.CellTemplate>
                                     <DataTemplate>
-                                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="14,0">
+                                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                                             <ui:SymbolIcon Symbol="CalendarLtr24" FontSize="14" Foreground="#94A3B8" Margin="0,0,6,0" VerticalAlignment="Center"/>
                                             <TextBlock Text="{Binding ExpiresAt, StringFormat='{}{0:dd/MM/yyyy HH:mm}', TargetNullValue='Vô thời hạn'}" 
                                                        FontSize="12" Foreground="#334155" VerticalAlignment="Center"/>
@@ -100,10 +102,10 @@
                             </DataGridTemplateColumn>
 
                             <!-- Trạng thái -->
-                            <DataGridTemplateColumn Header="TRẠNG THÁI" Width="130">
+                            <DataGridTemplateColumn Header="TRẠNG THÁI" Width="120">
                                 <DataGridTemplateColumn.CellTemplate>
                                     <DataTemplate>
-                                        <Border CornerRadius="6" Padding="8,3" HorizontalAlignment="Left" VerticalAlignment="Center" Margin="14,0">
+                                        <Border CornerRadius="6" Padding="8,3" HorizontalAlignment="Left" VerticalAlignment="Center">
                                             <Border.Style>
                                                 <Style TargetType="Border">
                                                     <Setter Property="Background" Value="#ECFDF5"/>

@@ -84,8 +84,9 @@
     </Style>
 
     <Style x:Key="WorkspaceDatePicker" TargetType="DatePicker" BasedOn="{StaticResource {x:Type DatePicker}}">
-        <Setter Property="Height" Value="38"/>
-        <Setter Property="FontSize" Value="13"/>
+        <Setter Property="Height" Value="36"/>
+        <Setter Property="FontSize" Value="12.5"/>
+        <Setter Property="SelectedDateFormat" Value="Short"/>
         <Setter Property="VerticalContentAlignment" Value="Center"/>
     </Style>
 

@@ -18,6 +18,8 @@ public class OpenShiftCommandHandler(
         OpenShiftCommand command,
         CancellationToken cancellationToken)
     {
+        if (command.OpeningCash <= 0)
+            return new Error(ErrorType.Invalid, "Shift.InvalidOpeningCash", "Số tiền đầu ca phải là số dương.");
         if (currentUser.EmployeeId is null)
             return new Error(ErrorType.Unauthorized, "Auth.Required", "Yêu cầu đăng nhập.");
 

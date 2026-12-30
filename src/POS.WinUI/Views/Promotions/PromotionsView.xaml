@@ -98,15 +98,15 @@
                         </DockPanel>
                     </Border>
 
-                    <!-- Doanh thu ước tính từ KM -->
+                    <!-- Tổng số mã Voucher đã phát hành -->
                     <Border Grid.Column="6" Background="#FFFFFF" BorderBrush="#E2E8F0" BorderThickness="1" CornerRadius="14" Padding="18,14">
                         <DockPanel>
                             <Border DockPanel.Dock="Right" Width="40" Height="40" CornerRadius="10" Background="#F8FAFC" VerticalAlignment="Center">
-                                <ui:SymbolIcon Symbol="Money24" FontSize="18" Foreground="#475569" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                <ui:SymbolIcon Symbol="TicketHorizontal24" FontSize="18" Foreground="#475569" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                             </Border>
                             <StackPanel VerticalAlignment="Center">
-                                <TextBlock Text="{Binding Loc[promotions.kpi_revenue]}" FontSize="12" Foreground="#64748B"/>
-                                <TextBlock Text="{Binding PromotionRevenueEstimate, StringFormat='{}{0:N0} đ'}" FontSize="20" FontWeight="Bold" Foreground="#0F172A" Margin="0,2,0,0"/>
+                                <TextBlock Text="Tổng mã đã phát hành" FontSize="12" Foreground="#64748B"/>
+                                <TextBlock Text="{Binding TotalVouchersCount, StringFormat='{}{0:N0}'}" FontSize="20" FontWeight="Bold" Foreground="#0F172A" Margin="0,2,0,0"/>
                             </StackPanel>
                         </DockPanel>
                     </Border>

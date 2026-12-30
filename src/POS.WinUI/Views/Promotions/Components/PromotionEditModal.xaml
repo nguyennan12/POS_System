@@ -11,9 +11,52 @@
             <Setter Property="Foreground" Value="#334155"/>
             <Setter Property="Margin" Value="0,0,0,6"/>
         </Style>
+        <Style x:Key="PromotionTargetListBox" TargetType="ListBox">
+            <Setter Property="Background" Value="#FFFFFF"/>
+            <Setter Property="BorderBrush" Value="#E2E8F0"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="Padding" Value="4"/>
+            <Setter Property="ScrollViewer.HorizontalScrollBarVisibility" Value="Disabled"/>
+            <Setter Property="ItemContainerStyle">
+                <Setter.Value>
+                    <Style TargetType="ListBoxItem">
+                        <Setter Property="Background" Value="Transparent"/>
+                        <Setter Property="Foreground" Value="#0F172A"/>
+                        <Setter Property="Padding" Value="6,4"/>
+                        <Setter Property="Margin" Value="0,1"/>
+                        <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+                        <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+                        <Setter Property="Template">
+                            <Setter.Value>
+                                <ControlTemplate TargetType="ListBoxItem">
+                                    <Border x:Name="RowBorder"
+                                            Background="{TemplateBinding Background}"
+                                            CornerRadius="6"
+                                            Padding="{TemplateBinding Padding}">
+                                        <ContentPresenter HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                                          VerticalAlignment="Center"/>
+                                    </Border>
+                                    <ControlTemplate.Triggers>
+                                        <Trigger Property="IsMouseOver" Value="True">
+                                            <Setter TargetName="RowBorder" Property="Background" Value="#F8FAFC"/>
+                                        </Trigger>
+                                        <Trigger Property="IsSelected" Value="True">
+                                            <Setter TargetName="RowBorder" Property="Background" Value="Transparent"/>
+                                        </Trigger>
+                                    </ControlTemplate.Triggers>
+                                </ControlTemplate>
+                            </Setter.Value>
+                        </Setter>
+                    </Style>
+                </Setter.Value>
+            </Setter>
+        </Style>
         <DataTemplate x:Key="PromotionSelectionTemplate">
             <CheckBox Content="{Binding DisplayName}"
-                      IsChecked="{Binding IsSelected, Mode=TwoWay}" Padding="4,2,0,2"/>
+                      IsChecked="{Binding IsSelected, Mode=TwoWay}"
+                      Foreground="#0F172A"
+                      Background="Transparent"
+                      Padding="6,2,0,2"/>
         </DataTemplate>
     </UserControl.Resources>
 
@@ -52,7 +95,7 @@
                     </StackPanel>
 
                     <Button Grid.Column="1" Command="{Binding DataContext.CloseModalCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
-                            Width="32" Height="32" Background="Transparent" BorderThickness="0" Cursor="Hand">
+                            Width="32" Height="32" Padding="0" Background="Transparent" BorderThickness="0" Cursor="Hand">
                         <ui:SymbolIcon Symbol="Dismiss24" FontSize="16" Foreground="#64748B"/>
                     </Button>
                 </Grid>
@@ -120,7 +163,8 @@
 
                         <StackPanel Margin="0,0,0,14" Visibility="{Binding UsesCategoryTargets, Converter={StaticResource BoolToVis}}">
                             <TextBlock Text="Danh mục áp dụng *" Style="{StaticResource PromotionFieldLabel}"/>
-                            <ListBox MaxHeight="126" ItemsSource="{Binding CategoryTargets}" ItemTemplate="{StaticResource PromotionSelectionTemplate}"
+                            <ListBox MaxHeight="140" Style="{StaticResource PromotionTargetListBox}"
+                                     ItemsSource="{Binding CategoryTargets}" ItemTemplate="{StaticResource PromotionSelectionTemplate}"
                                      AutomationProperties.Name="Danh mục áp dụng"/>
                         </StackPanel>
 
@@ -128,7 +172,8 @@
                             <TextBlock Text="SKU áp dụng *" Style="{StaticResource PromotionFieldLabel}"/>
                             <shared:TextInputField Height="36" Margin="0,0,0,6" PlaceholderText="Tìm tên sản phẩm hoặc mã SKU"
                                                    Text="{Binding SkuSearch, UpdateSourceTrigger=PropertyChanged}"/>
-                            <ListBox MaxHeight="126" ItemsSource="{Binding FilteredSkuTargets}" ItemTemplate="{StaticResource PromotionSelectionTemplate}"
+                            <ListBox MaxHeight="140" Style="{StaticResource PromotionTargetListBox}"
+                                     ItemsSource="{Binding FilteredSkuTargets}" ItemTemplate="{StaticResource PromotionSelectionTemplate}"
                                      AutomationProperties.Name="SKU áp dụng"/>
                         </StackPanel>
 
@@ -224,12 +269,12 @@
 
                             <StackPanel Grid.Column="0">
                                 <TextBlock Text="Ngày bắt đầu hiệu lực *" FontSize="12.5" FontWeight="SemiBold" Foreground="#334155" Margin="0,0,0,6"/>
-                                <DatePicker Height="44" SelectedDate="{Binding ValidFrom, Mode=TwoWay}" FontSize="13" VerticalContentAlignment="Center"/>
+                                <DatePicker Height="44" SelectedDateFormat="Short" SelectedDate="{Binding ValidFrom, Mode=TwoWay}" FontSize="13" VerticalContentAlignment="Center"/>
                             </StackPanel>
 
                             <StackPanel Grid.Column="2">
                                 <TextBlock Text="Ngày kết thúc" FontSize="12.5" FontWeight="SemiBold" Foreground="#334155" Margin="0,0,0,6"/>
-                                <DatePicker Height="44" SelectedDate="{Binding ValidTo, Mode=TwoWay}" FontSize="13" VerticalContentAlignment="Center"/>
+                                <DatePicker Height="44" SelectedDateFormat="Short" SelectedDate="{Binding ValidTo, Mode=TwoWay}" FontSize="13" VerticalContentAlignment="Center"/>
                             </StackPanel>
                         </Grid>
 

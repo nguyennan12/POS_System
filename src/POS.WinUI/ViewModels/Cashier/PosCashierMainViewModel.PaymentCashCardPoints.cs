@@ -3,6 +3,7 @@ using System.Globalization;
 using System.Text.RegularExpressions;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using POS.WinUI.Core.Models;
 
 namespace POS.WinUI.ViewModels.Cashier;
 
@@ -54,12 +55,15 @@ public partial class PosCashierMainViewModel
     public bool HasCustomerPoints => HasSelectedCustomer && CustomerLoyaltyPoints > 0;
     public bool HasPointsDiscount => PointsDiscountAmount > 0;
     public bool HasVoucherDiscount => VoucherDiscount > 0;
+    public decimal OtherDiscountAmount => Math.Max(0m, (CurrentDraftOrderId.HasValue ? _serverDiscount : 0m) - VoucherDiscount);
+    public bool HasOtherDiscount => OtherDiscountAmount > 0;
+    private decimal EffectiveRedemptionRate => CustomerPointRedemptionRate > 0 ? CustomerPointRedemptionRate : 1000m;
 
     [RelayCommand]
     private void SelectPaymentMethod(string method)
     {
         if (string.IsNullOrWhiteSpace(method)) return;
-        if (_sePayOrderId.HasValue) { ShowWarning("Đơn đã gửi ngân hàng. Hãy kiểm tra trạng thái trước khi đổi phương thức."); return; }
+        if (!CanEditSePaySelection) { ShowWarning("Đơn đã thu tiền. Tiếp tục thanh toán phần còn thiếu theo phân bổ đã xác nhận."); return; }
 
         if (IsSplitPayment)
         {
@@ -67,6 +71,9 @@ public partial class PosCashierMainViewModel
         }
         else
         {
+            if (method is not ("BankTransfer" or "MoMo"))
+                _sePayMonitorCts?.Cancel();
+
             SelectedPaymentMethod = method;
             UpdatePaymentMethodInfo(method);
 
@@ -131,12 +138,12 @@ public partial class PosCashierMainViewModel
         SelectedCardType = cardType;
     }
 
-    // ── Loyalty Points Commands & Calculations (1 điểm = 1.000 VNĐ) ──
+    // ── Loyalty Points Commands & Calculations (theo MemberTier.PointRedemptionRate, mặc định 1 điểm = 1.000 VNĐ) ──
     [RelayCommand]
     private void ApplyAllPoints()
     {
         var basePayable = BasePayable;
-        var maxPointsForBill = (decimal)Math.Ceiling((double)basePayable / 1000.0);
+        var maxPointsForBill = Math.Ceiling(basePayable / EffectiveRedemptionRate);
         MaxRedeemablePoints = Math.Min(CustomerLoyaltyPoints, maxPointsForBill);
         PointsToRedeem = MaxRedeemablePoints;
         PointsToRedeemInput = PointsToRedeem.ToString("N0", CultureInfo.InvariantCulture);
@@ -147,7 +154,7 @@ public partial class PosCashierMainViewModel
     private void ApplyHalfPoints()
     {
         var basePayable = BasePayable;
-        var maxPointsForBill = (decimal)Math.Ceiling((double)basePayable / 1000.0);
+        var maxPointsForBill = Math.Ceiling(basePayable / EffectiveRedemptionRate);
         MaxRedeemablePoints = Math.Min(CustomerLoyaltyPoints, maxPointsForBill);
         PointsToRedeem = Math.Floor(MaxRedeemablePoints / 2);
         PointsToRedeemInput = PointsToRedeem.ToString("N0", CultureInfo.InvariantCulture);
@@ -166,7 +173,7 @@ public partial class PosCashierMainViewModel
         else if (decimal.TryParse(param.ToString(), out var pDec)) points = pDec;
 
         var basePayable = BasePayable;
-        var maxPointsForBill = (decimal)Math.Ceiling((double)basePayable / 1000.0);
+        var maxPointsForBill = Math.Ceiling(basePayable / EffectiveRedemptionRate);
         MaxRedeemablePoints = Math.Min(CustomerLoyaltyPoints, maxPointsForBill);
         PointsToRedeem = Math.Min(points, MaxRedeemablePoints);
         PointsToRedeemInput = PointsToRedeem.ToString("N0", CultureInfo.InvariantCulture);
@@ -184,7 +191,7 @@ public partial class PosCashierMainViewModel
     partial void OnPointsToRedeemInputChanged(string value)
     {
         var basePayable = BasePayable;
-        var maxPointsForBill = (decimal)Math.Ceiling((double)basePayable / 1000.0);
+        var maxPointsForBill = Math.Ceiling(basePayable / EffectiveRedemptionRate);
         MaxRedeemablePoints = Math.Min(CustomerLoyaltyPoints, maxPointsForBill);
 
         if (string.IsNullOrWhiteSpace(value))
@@ -205,7 +212,8 @@ public partial class PosCashierMainViewModel
     public void RecalculatePoints()
     {
         var basePayable = BasePayable;
-        var maxPointsForBill = (decimal)Math.Ceiling((double)basePayable / 1000.0);
+        var rate = EffectiveRedemptionRate;
+        var maxPointsForBill = Math.Ceiling(basePayable / rate);
         MaxRedeemablePoints = Math.Min(CustomerLoyaltyPoints, maxPointsForBill);
 
         if (PointsToRedeem > MaxRedeemablePoints)
@@ -214,15 +222,16 @@ public partial class PosCashierMainViewModel
             PointsToRedeemInput = PointsToRedeem.ToString("N0", CultureInfo.InvariantCulture);
         }
 
-        // 1 điểm = 1.000 VNĐ theo Backend PointRedemptionRate
-        PointsDiscountAmount = Math.Min(PointsToRedeem * 1000m, basePayable);
-        PointsRemainingAfter = Math.Max(0, CustomerLoyaltyPoints - (int)PointsToRedeem);
+        PointsDiscountAmount = Math.Min(PointsToRedeem * rate, basePayable);
+        PointsRemainingAfter = Math.Max(0, CustomerLoyaltyPoints - PointsToRedeem);
 
         // Cập nhật tổng tiền cần thanh toán
         GrandTotal = Math.Max(0, basePayable - PointsDiscountAmount);
 
         OnPropertyChanged(nameof(HasPointsDiscount));
         OnPropertyChanged(nameof(HasCustomerPoints));
+        OnPropertyChanged(nameof(OtherDiscountAmount));
+        OnPropertyChanged(nameof(HasOtherDiscount));
 
         if (!IsSplitPayment)
         {
@@ -246,41 +255,38 @@ public partial class PosCashierMainViewModel
     }
 
     // ── Cash Calculations ──
+    public bool HasInvalidCashInput => !MoneyInput.TryParse(TenderedCashInput, out _);
+    public decimal CashShortage => Math.Max(0, (IsSplitPayment
+        ? SplitPayments.FirstOrDefault(p => p.IsCash)?.Amount ?? 0
+        : _sePayOrderId.HasValue ? Math.Max(0, SePayOrderTotal - SePayAlreadyPaid) : GrandTotal) - TenderedCash);
+    public bool IsCashShort => CashShortage > 0;
+    public string CashBalanceLabel => IsCashShort ? "Khách còn thiếu" : "Tiền thối lại cho khách";
+    public decimal CashBalanceAmount => IsCashShort ? CashShortage : ChangeAmount;
+
+    private void NotifyCashBalance()
+    {
+        OnPropertyChanged(nameof(CashShortage));
+        OnPropertyChanged(nameof(IsCashShort));
+        OnPropertyChanged(nameof(CashBalanceLabel));
+        OnPropertyChanged(nameof(CashBalanceAmount));
+    }
+
+    partial void OnTenderedCashChanged(decimal value) => NotifyCashBalance();
+    partial void OnChangeAmountChanged(decimal value) => NotifyCashBalance();
+    partial void OnGrandTotalChanged(decimal value) => NotifyCashBalance();
+
     partial void OnTenderedCashInputChanged(string value)
     {
-        if (string.IsNullOrWhiteSpace(value))
+        TenderedCash = MoneyInput.TryParse(value, out var parsed) ? parsed : 0;
+        OnPropertyChanged(nameof(HasInvalidCashInput));
+        var due = _sePayOrderId.HasValue ? Math.Max(0, SePayOrderTotal - SePayAlreadyPaid) : GrandTotal;
+        if (IsSplitPayment && SplitPayments.FirstOrDefault(p => p.IsCash) is { } cashItem)
         {
-            TenderedCash = 0;
-            ChangeAmount = 0;
-            SyncPaymentToCfd();
-            return;
+            cashItem.TenderedCashInput = value;
+            due = cashItem.Amount;
         }
-
-        var cleanDigits = Regex.Replace(value, @"[^\d]", "");
-        if (decimal.TryParse(cleanDigits, out var parsed))
-        {
-            TenderedCash = parsed;
-
-            if (IsSplitPayment)
-            {
-                var cashItem = SplitPayments.FirstOrDefault(p => p.IsCash);
-                if (cashItem != null)
-                {
-                    cashItem.TenderedCash = parsed;
-                    ChangeAmount = Math.Max(0, parsed - cashItem.Amount);
-                }
-            }
-            else
-            {
-                ChangeAmount = Math.Max(0, TenderedCash - GrandTotal);
-            }
-        }
-        else
-        {
-            TenderedCash = 0;
-            ChangeAmount = 0;
-        }
-
+        ChangeAmount = Math.Max(0, TenderedCash - due);
+        NotifyCashBalance();
         SyncPaymentToCfd();
     }
 

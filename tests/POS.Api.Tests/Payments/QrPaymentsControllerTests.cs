@@ -26,6 +26,18 @@ namespace POS.Api.Tests.Payments;
 public class QrPaymentsControllerTests
 {
     [Fact]
+    public async Task Generate_preserves_requested_split_amount()
+    {
+        var sender = Substitute.For<ISender>();
+        var orderId = Guid.NewGuid();
+        sender.Send(Arg.Is<GenerateQrPaymentCommand>(c => c.OrderId == orderId && c.Amount == 35000), Arg.Any<CancellationToken>())
+            .Returns(Result<QrPaymentDto>.Success(new(Guid.NewGuid(), orderId, "BankTransfer", 35000, "qr", null, DateTimeOffset.UtcNow.AddMinutes(15))));
+        var response = await new PaymentsController(sender).GenerateQr(new(orderId, "BankTransfer", 35000), default);
+        var envelope = Assert.IsType<ApiResponse<QrPaymentResponse>>(Assert.IsType<OkObjectResult>(response.Result).Value);
+        Assert.Equal(35000, envelope.Data!.Amount);
+    }
+
+    [Fact]
     public async Task Generate_MapsRequestAndApplicationDto_WithoutChangingContract()
     {
         var sender = Substitute.For<ISender>();

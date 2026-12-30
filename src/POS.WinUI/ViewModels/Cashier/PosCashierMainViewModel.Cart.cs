@@ -138,6 +138,7 @@ public partial class PosCashierMainViewModel
         if (CurrentDraftOrderId.HasValue) { _ = CancelServerDraftAsync(); return; }
         CartItems.Clear();
         SelectedCartItem = null;
+        _hasValidatedVoucher = false;
         VoucherCode = string.Empty;
         VoucherDiscount = 0;
         VoucherMessage = string.Empty;
@@ -179,6 +180,8 @@ public partial class PosCashierMainViewModel
         TaxTotal = CurrentDraftOrderId.HasValue ? _serverTax : 0;
         TotalDiscount = (CurrentDraftOrderId.HasValue ? _serverDiscount : VoucherDiscount) + LoyaltyDiscount;
         GrandTotal = Math.Max(0, SubTotal - TotalDiscount + TaxTotal);
+        OnPropertyChanged(nameof(OtherDiscountAmount));
+        OnPropertyChanged(nameof(HasOtherDiscount));
 
         if (NumpadMode == "Tiền KH")
         {
@@ -188,11 +191,13 @@ public partial class PosCashierMainViewModel
         SyncToCfd();
     }
 
-    private void SyncToCfd()
+    private void SyncToCfd() => _ = SyncCartToCfdAsync();
+
+    private async Task SyncCartToCfdAsync()
     {
         if (CartItems.Count == 0)
         {
-            _ = _cfdSyncService.ShowStandbyAsync();
+            await _cfdSyncService.ShowStandbyAsync();
             return;
         }
 
@@ -226,6 +231,6 @@ public partial class PosCashierMainViewModel
             PointsToRedeem
         );
 
-        _ = _cfdSyncService.SyncCartAsync(dto);
+        await _cfdSyncService.SyncCartAsync(dto);
     }
 }

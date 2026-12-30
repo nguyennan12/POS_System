@@ -4,6 +4,39 @@
              xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
              xmlns:shared="clr-namespace:POS.WinUI.Views.Shared">
 
+    <UserControl.Resources>
+        <Style x:Key="TableIconActionButton" TargetType="Button">
+            <Setter Property="Width" Value="30"/>
+            <Setter Property="Height" Value="30"/>
+            <Setter Property="Padding" Value="0"/>
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="HorizontalContentAlignment" Value="Center"/>
+            <Setter Property="VerticalContentAlignment" Value="Center"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="BtnBg"
+                                Background="{TemplateBinding Background}"
+                                CornerRadius="7"
+                                SnapsToDevicePixels="True">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="BtnBg" Property="Background" Value="#F1F5F9"/>
+                            </Trigger>
+                            <Trigger Property="IsPressed" Value="True">
+                                <Setter TargetName="BtnBg" Property="Background" Value="#E2E8F0"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+    </UserControl.Resources>
+
     <Grid>
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto"/>
@@ -49,7 +82,7 @@
                           RowHeight="50">
                     <DataGrid.Columns>
                             <!-- Mã / Barcode -->
-                            <DataGridTemplateColumn Header="MÃ KH" Width="125">
+                            <DataGridTemplateColumn Header="MÃ KH" Width="115">
                                 <DataGridTemplateColumn.CellTemplate>
                                     <DataTemplate>
                                         <TextBlock Text="{Binding Barcode, TargetNullValue='—'}" FontSize="12" FontFamily="Consolas, Segoe UI" Foreground="#64748B" VerticalAlignment="Center"/>
@@ -58,7 +91,7 @@
                             </DataGridTemplateColumn>
 
                             <!-- Họ và tên -->
-                            <DataGridTemplateColumn Header="HỌ VÀ TÊN" Width="1.6*" MinWidth="210">
+                            <DataGridTemplateColumn Header="HỌ VÀ TÊN" Width="*" MinWidth="185">
                                 <DataGridTemplateColumn.CellTemplate>
                                     <DataTemplate>
                                         <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
@@ -81,7 +114,7 @@
                             </DataGridTemplateColumn>
 
                             <!-- Hạng thẻ -->
-                            <DataGridTemplateColumn Header="HẠNG THẺ" Width="120">
+                            <DataGridTemplateColumn Header="HẠNG THẺ" Width="110">
                                 <DataGridTemplateColumn.CellTemplate>
                                     <DataTemplate>
                                         <shared:MemberTierBadge TierName="{Binding MemberTierName}" HorizontalAlignment="Left" VerticalAlignment="Center"/>
@@ -89,19 +122,19 @@
                                 </DataGridTemplateColumn.CellTemplate>
                             </DataGridTemplateColumn>
                             <!-- Điểm tích lũy -->
-                            <DataGridTemplateColumn Header="ĐIỂM TÍCH LŨY" Width="118">
+                            <DataGridTemplateColumn Header="ĐIỂM TÍCH LŨY" Width="148">
                                 <DataGridTemplateColumn.CellTemplate>
                                     <DataTemplate>
-                                        <TextBlock Text="{Binding PointsBalance, StringFormat='{}{0:N0} đ'}" FontSize="13" FontWeight="Bold" Foreground="#16A34A" VerticalAlignment="Center"/>
+                                        <TextBlock Text="{Binding PointsBalance, StringFormat='{}{0:N0} điểm'}" FontSize="13" FontWeight="Bold" Foreground="#16A34A" TextTrimming="CharacterEllipsis" ToolTip="{Binding PointsBalance, StringFormat='{}{0:N0} điểm'}" VerticalAlignment="Center"/>
                                     </DataTemplate>
                                 </DataGridTemplateColumn.CellTemplate>
                             </DataGridTemplateColumn>
 
                             <!-- Tổng chi tiêu -->
-                            <DataGridTemplateColumn Header="TỔNG CHI TIÊU" Width="125">
+                            <DataGridTemplateColumn Header="TỔNG CHI TIÊU" Width="135">
                                 <DataGridTemplateColumn.CellTemplate>
                                     <DataTemplate>
-                                        <TextBlock Text="{Binding TotalSpending, StringFormat='{}{0:N0} đ'}" FontSize="12.5" FontWeight="SemiBold" Foreground="#0F172A" VerticalAlignment="Center"/>
+                                        <TextBlock Text="{Binding TotalSpending, StringFormat='{}{0:N0} đ'}" FontSize="12.5" FontWeight="SemiBold" Foreground="#0F172A" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
                                     </DataTemplate>
                                 </DataGridTemplateColumn.CellTemplate>
                             </DataGridTemplateColumn>
@@ -144,7 +177,7 @@
                             </DataGridTemplateColumn>
 
                             <!-- Thao tác hành động -->
-                            <DataGridTemplateColumn Header="THAO TÁC" Width="136">
+                            <DataGridTemplateColumn Header="THAO TÁC" Width="152">
                                 <DataGridTemplateColumn.CellTemplate>
                                     <DataTemplate>
                                         <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="0">
@@ -152,32 +185,35 @@
                                             <Button Command="{Binding DataContext.OpenEditCustomerCommand, RelativeSource={RelativeSource AncestorType=DataGrid}}"
                                                     CommandParameter="{Binding}"
                                                     ToolTip="Chỉnh sửa thông tin khách hàng"
-                                                    Width="28" Height="28" Background="Transparent" BorderThickness="0" Cursor="Hand" Margin="0,0,2,0">
-                                                <ui:SymbolIcon Symbol="Edit24" FontSize="14" Foreground="#2563EB"/>
+                                                    Style="{StaticResource TableIconActionButton}"
+                                                    Margin="0,0,4,0">
+                                                <ui:SymbolIcon Symbol="Edit24" FontSize="15" Foreground="#2563EB"/>
                                             </Button>
 
                                             <!-- Điều chỉnh điểm thưởng -->
                                             <Button Command="{Binding DataContext.OpenAdjustPointsCommand, RelativeSource={RelativeSource AncestorType=DataGrid}}"
                                                     CommandParameter="{Binding}"
                                                     ToolTip="Cộng hoặc trừ điểm thưởng thủ công"
-                                                    Width="28" Height="28" Background="Transparent" BorderThickness="0" Cursor="Hand" Margin="0,0,2,0">
-                                                <ui:SymbolIcon Symbol="RibbonStar24" FontSize="14" Foreground="#EA580C"/>
+                                                    Style="{StaticResource TableIconActionButton}"
+                                                    Margin="0,0,4,0">
+                                                <ui:SymbolIcon Symbol="RibbonStar24" FontSize="15" Foreground="#EA580C"/>
                                             </Button>
 
                                             <!-- Xem lịch sử điểm -->
                                             <Button Command="{Binding DataContext.ViewCustomerHistoryCommand, RelativeSource={RelativeSource AncestorType=DataGrid}}"
                                                     CommandParameter="{Binding}"
                                                     ToolTip="Tra cứu biến động điểm"
-                                                    Width="28" Height="28" Background="Transparent" BorderThickness="0" Cursor="Hand" Margin="0,0,2,0">
-                                                <ui:SymbolIcon Symbol="History24" FontSize="14" Foreground="#64748B"/>
+                                                    Style="{StaticResource TableIconActionButton}"
+                                                    Margin="0,0,4,0">
+                                                <ui:SymbolIcon Symbol="History24" FontSize="15" Foreground="#64748B"/>
                                             </Button>
 
                                             <!-- Ngừng hoạt động / Xóa -->
                                             <Button Command="{Binding DataContext.DeleteCustomerCommand, RelativeSource={RelativeSource AncestorType=DataGrid}}"
                                                     CommandParameter="{Binding}"
                                                     ToolTip="Tạm ngừng hoạt động"
-                                                    Width="28" Height="28" Background="Transparent" BorderThickness="0" Cursor="Hand">
-                                                <ui:SymbolIcon Symbol="Delete24" FontSize="14" Foreground="#DC2626"/>
+                                                    Style="{StaticResource TableIconActionButton}">
+                                                <ui:SymbolIcon Symbol="Delete24" FontSize="15" Foreground="#DC2626"/>
                                             </Button>
                                         </StackPanel>
                                     </DataTemplate>

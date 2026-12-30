@@ -57,15 +57,22 @@ public class CompleteStockInVoucherCommandHandler(
       var completeResult = freshVoucher.Complete();
       if (completeResult.IsFailure) return completeResult.Error;
 
-      // 6. Với từng item: cập nhật StockEntry và StockBatch
+      // 6. Batch pre-fetch StockEntry và StockBatch để tránh N+1 khi phiếu có nhiều mặt hàng
+      var skuIds = freshVoucher.Items.Select(i => i.SkuId).Distinct().ToList();
+      var stockEntries = await stockEntryRepository.GetBySkuIdsAsync(skuIds, freshVoucher.StoreId, ct);
+      var existingBatches = await stockBatchRepository.GetByStoreAndSkuIdsAsync(freshVoucher.StoreId, skuIds, ct);
+      var batchMap = existingBatches
+          .GroupBy(b => (b.SkuId, b.BatchNo.Trim().ToUpperInvariant()))
+          .ToDictionary(g => g.Key, g => g.First());
+
       foreach (var item in freshVoucher.Items)
       {
         // 6a. Lấy hoặc tạo StockEntry
-        var entry = await stockEntryRepository.GetBySkuAndStoreAsync(item.SkuId, freshVoucher.StoreId, ct);
-        if (entry is null)
+        if (!stockEntries.TryGetValue(item.SkuId, out var entry))
         {
           entry = new StockEntry(freshVoucher.StoreId, item.SkuId, 0);
           await stockEntryRepository.AddAsync(entry, ct);
+          stockEntries[item.SkuId] = entry;
         }
 
         // 6b. Cộng tồn kho + tính lại AverageCost qua Domain method (không raw SQL)
@@ -84,20 +91,18 @@ public class CompleteStockInVoucherCommandHandler(
 
         // 6d. Nếu item có BatchNo thì tạo mới hoặc cộng dồn StockBatch
         var batchNo = string.IsNullOrWhiteSpace(item.BatchNo) ? $"NK-{freshVoucher.Id:N}" : item.BatchNo.Trim();
+        var batchKey = (item.SkuId, batchNo.ToUpperInvariant());
+        if (!batchMap.TryGetValue(batchKey, out var batch))
         {
-          var batch = await stockBatchRepository.GetByBatchNoAsync(
-                  freshVoucher.StoreId, item.SkuId, batchNo, ct);
-
-          if (batch is null)
-            await stockBatchRepository.AddAsync(
-                    new StockBatch(freshVoucher.StoreId, item.SkuId, batchNo, item.Qty, item.ExpiryDate),
-                    ct);
-          else
-          {
-            if (batch.ExpiryDate != item.ExpiryDate)
-              throw new InventoryStateException("Inventory.BatchExpiryMismatch", "Mã lô đã tồn tại với hạn sử dụng khác.");
-            batch.AddQty(item.Qty);
-          }
+          var newBatch = new StockBatch(freshVoucher.StoreId, item.SkuId, batchNo, item.Qty, item.ExpiryDate);
+          await stockBatchRepository.AddAsync(newBatch, ct);
+          batchMap[batchKey] = newBatch;
+        }
+        else
+        {
+          if (batch.ExpiryDate != item.ExpiryDate)
+            throw new InventoryStateException("Inventory.BatchExpiryMismatch", "Mã lô đã tồn tại với hạn sử dụng khác.");
+          batch.AddQty(item.Qty);
         }
       }
 

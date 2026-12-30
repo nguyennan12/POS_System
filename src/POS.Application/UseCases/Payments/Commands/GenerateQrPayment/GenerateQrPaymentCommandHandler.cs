@@ -57,22 +57,25 @@ public sealed class GenerateQrPaymentCommandHandler(IOrderRepository orders, IPa
             if (method == PaymentMethod.BankTransfer && await payments.HasUnreconciledBankReceiptsAsync(order.Id, ct))
                 return new Error(ErrorType.Invalid, "PAYMENT.RECONCILIATION_REQUIRED", "Có giao dịch ngân hàng cần đối soát trước khi tạo lại QR.");
             var now = clock.GetUtcNow();
+            var remaining = order.GrandTotal - order.GetPaymentTotals().TotalApplied;
+            var amount = command.Amount ?? remaining;
+            if (amount <= 0 || amount > remaining || amount != decimal.Truncate(amount) || amount > 9999999999999999m)
+                return PaymentErrors.InvalidAmount;
             var expired = false;
-            foreach (var pending in order.Payments.Where(x => x.Method == method && x.Status == PaymentStatus.Pending
+            foreach (var pending in order.Payments.Where(x => x.Status == PaymentStatus.Pending
                          && x.MerchantReference != null))
             {
                 var stored = QrSessionDto.Read(pending);
                 if (stored is null) return PaymentErrors.GatewayUnavailable;
-                if (stored.ExpiresAt > now) return pending;
+                if (pending.Method == method && stored.ExpiresAt > now && (command.Amount is null || pending.Amount == amount)) return pending;
+                // An amount change expires the old reference atomically before reserving the replacement.
+                // A late transfer against that reference goes through reconciliation, never double settlement.
                 pending.ExpireQr();
                 expired = true;
                 await audit.AddAsync(AuditLog.SystemPayment(pending.Id, order.StoreId, "QrPaymentTimeout"), ct);
             }
             // Release the filtered unique index before inserting the replacement, in this same transaction.
             if (expired) await uow.SaveChangesAsync(ct);
-            var amount = order.GrandTotal - order.GetPaymentTotals().TotalApplied;
-            if (amount <= 0 || amount != decimal.Truncate(amount) || amount > 9999999999999999m)
-                return PaymentErrors.InvalidAmount;
             var reference = "POS" + Guid.NewGuid().ToString("N")[..20].ToUpperInvariant();
             var session = gateway.PrepareSession(new QrSessionDto("", null, now.AddMinutes(options.LifetimeMinutes)), reference);
             if (session.IsFailure) return session.Error;

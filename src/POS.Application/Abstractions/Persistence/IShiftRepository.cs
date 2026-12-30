@@ -8,6 +8,7 @@ public interface IShiftRepository
   Task<Shift?> GetByIdAsync(Guid id, CancellationToken cancellationToken = default);
   Task<Shift?> GetOpenShiftAsync(Guid storeId, Guid? registerId = null, CancellationToken cancellationToken = default, Guid? employeeId = null);
   Task<Shift?> GetOpenShiftByRegisterAsync(Guid registerId, CancellationToken cancellationToken = default);
+  Task<IReadOnlyList<Shift>> GetByDateRangeAsync(Guid? storeId, DateTime? fromUtc, DateTime? toUtc, int limit = 200, CancellationToken cancellationToken = default);
   Task AddAsync(Shift shift, CancellationToken cancellationToken = default);
 
 

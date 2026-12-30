@@ -38,14 +38,14 @@ public partial class EmployeesView : UserControl
         HeaderActions.HorizontalAlignment = narrowHeader ? HorizontalAlignment.Left : HorizontalAlignment.Right;
         HeaderActions.Margin = narrowHeader ? new Thickness(0, 16, 0, 0) : new Thickness(0);
         var stacked = ActualWidth < 860;
-        ListColumn.Width = stacked ? new GridLength(1, GridUnitType.Star) : new GridLength(360);
+        ListColumn.Width = stacked ? new GridLength(1, GridUnitType.Star) : new GridLength(340);
         DetailColumn.Width = stacked ? new GridLength(0) : new GridLength(1, GridUnitType.Star);
         Grid.SetRow(DetailCard, stacked ? 1 : 0);
         Grid.SetColumn(DetailCard, stacked ? 0 : 1);
-        Body.Height = stacked ? double.NaN : Math.Max(480, ActualHeight - Header.ActualHeight - ModuleTabs.ActualHeight - 64);
+        Body.Height = stacked ? double.NaN : Math.Max(520, ActualHeight - Header.ActualHeight - ModuleTabs.ActualHeight - 44);
         ListCard.Height = stacked ? 440 : double.NaN;
         DetailCard.Height = stacked ? 680 : double.NaN;
-        ListCard.Margin = stacked ? new Thickness(0, 0, 0, 16) : new Thickness(0, 0, 16, 0);
+        ListCard.Margin = stacked ? new Thickness(0, 0, 0, 14) : new Thickness(0, 0, 14, 0);
     }
     private void OnCredentialChanged(object sender, RoutedEventArgs e)
     {

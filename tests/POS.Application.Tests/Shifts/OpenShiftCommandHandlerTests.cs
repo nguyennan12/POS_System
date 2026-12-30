@@ -16,6 +16,18 @@ namespace POS.Application.Tests.Shifts;
 
 public class OpenShiftCommandHandlerTests
 {
+    [Theory]
+    [InlineData(0)]
+    [InlineData(-100)]
+    public async Task Nonpositive_opening_cash_is_rejected_by_validator_and_handler(decimal amount)
+    {
+        var command = new OpenShiftCommand(Guid.NewGuid(), Guid.NewGuid(), amount, null);
+        Assert.False((await new OpenShiftCommandValidator().ValidateAsync(command)).IsValid);
+        var result = await _handler.Handle(command, default);
+        Assert.Equal("Shift.InvalidOpeningCash", result.Error.Code);
+        await _shiftRepository.DidNotReceive().AddAsync(Arg.Any<Shift>(), Arg.Any<CancellationToken>());
+    }
+
     private readonly IShiftRepository _shiftRepository = Substitute.For<IShiftRepository>();
     private readonly IPosRegisterRepository _posRegisterRepository = Substitute.For<IPosRegisterRepository>();
     private readonly IEmployeeRepository _employeeRepository = Substitute.For<IEmployeeRepository>();

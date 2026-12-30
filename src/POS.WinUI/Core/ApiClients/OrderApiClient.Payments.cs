@@ -13,6 +13,9 @@ public sealed partial class OrderApiClient
     public Task<ApiResponse<QrPaymentResponse>?> GenerateQrAsync(Guid orderId, string method, CancellationToken ct = default) =>
         PostAsync<ApiResponse<QrPaymentResponse>>("api/v1/payments/qr/generate", new GenerateQrPaymentRequest(orderId, method), ct);
 
+    public Task<ApiResponse<QrPaymentResponse>?> GenerateQrAmountAsync(Guid orderId, string method, decimal? amount) =>
+        PostAsync<ApiResponse<QrPaymentResponse>>("api/v1/payments/qr/generate", new GenerateQrPaymentRequest(orderId, method, amount));
+
     public Task<ApiResponse<PaymentStatusResponse>?> CancelBankPaymentAsync(Guid paymentId, CancellationToken ct = default) =>
         PostAsync<ApiResponse<PaymentStatusResponse>>($"api/v1/payments/{paymentId}/cancel", new { }, ct);
 

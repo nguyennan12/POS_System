@@ -18,7 +18,8 @@ Chào hỏi trả lời trực tiếp. Hướng dẫn thao tác chỉ dùng trí
     public static string Build(DateTimeOffset utcNow, string guide, bool isGuidance)
     {
         var prompt = BasicAssistant + "\nNgày hệ thống dùng trong báo cáo UTC: " +
-            utcNow.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) + ".";
+            utcNow.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) +
+            ". Khi hỏi báo cáo tháng này hoặc không nêu ngày kết thúc, chỉ dùng mốc to tối đa đến ngày hệ thống hiện tại (không lấy ngày tương lai).";
         if (!isGuidance)
             return prompt;
 

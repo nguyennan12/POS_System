@@ -21,14 +21,14 @@ public class InvoicesController(ISender mediator) : ControllerBase
 {
     [HttpGet("{id:guid}/pdf")]
     public async Task<IActionResult> GetInvoicePdf(Guid id, [FromQuery] bool reprint = false,
-        [FromQuery] bool download = false, CancellationToken cancellationToken = default)
+        [FromQuery] bool download = false, CancellationToken cancellationToken = default, [FromQuery] int? paperWidth = null)
     {
-        var result = await mediator.Send(new GetInvoicePdfQuery(id, reprint, download), cancellationToken);
+        var result = await mediator.Send(new GetInvoicePdfQuery(id, reprint, download, paperWidth), cancellationToken);
         if (result.IsFailure) return this.ToActionResult(result);
         Response.Headers.CacheControl = "private, no-store";
         var pdf = result.Value!;
         if (download) return File(pdf.FileBytes!, "application/pdf", pdf.InvoiceNo + ".pdf");
-        var url = Url.Action(nameof(GetInvoicePdf), new { id, download = true, reprint })!;
+        var url = Url.Action(nameof(GetInvoicePdf), new { id, download = true, reprint, paperWidth })!;
         return Ok(ApiResponse<InvoicePdfResponse>.Ok(pdf.ToResponse(url)));
     }
 

@@ -24,13 +24,13 @@ public sealed class CancelBankPaymentCommandHandler(IPaymentRepository payments,
         {
             var payment = await payments.GetTrackedAsync(command.Id, ct);
             if (payment is null) return PaymentErrors.PaymentNotFound;
-            if (payment.Method != PaymentMethod.BankTransfer || !access.CanAccessStore(payment.Order.StoreId)) return PaymentErrors.InvalidStore;
+            if (payment.Method is not (PaymentMethod.BankTransfer or PaymentMethod.MoMo) || !access.CanAccessStore(payment.Order.StoreId)) return PaymentErrors.InvalidStore;
             if (currentUser.EmployeeId is not { } employeeId) return PaymentErrors.Unauthorized;
             var employee = await employees.GetByIdAsync(employeeId, ct);
             var shift = await shifts.GetByIdAsync(payment.Order.ShiftId, ct);
             if (employee is null || !employee.IsActive || employee.IsLocked(DateTime.UtcNow)) return PaymentErrors.Unauthorized;
             if (shift is null || !await shiftAccess.CanAccessShiftAsync(employee, payment.Order, shift, ct)) return PaymentErrors.InvalidShift;
-            if (await payments.HasUnreconciledBankReceiptsAsync(payment.OrderId, ct))
+            if (payment.Method == PaymentMethod.BankTransfer && await payments.HasUnreconciledBankReceiptsAsync(payment.OrderId, ct))
                 return new Error(ErrorType.Invalid, "PAYMENT.RECONCILIATION_REQUIRED", "Có giao dịch ngân hàng đang chờ xử lý. Không thể hủy yêu cầu.");
             if (payment.Status == PaymentStatus.Pending)
             {

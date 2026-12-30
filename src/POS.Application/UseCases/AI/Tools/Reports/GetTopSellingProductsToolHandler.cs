@@ -34,6 +34,12 @@ public sealed class GetTopSellingProductsToolHandler(
             return error!;
         }
 
+        var nowUtc = DateTimeOffset.UtcNow;
+        if (fromUtc <= nowUtc && toUtc > nowUtc)
+        {
+            toUtc = nowUtc;
+        }
+
         var storeContext = storeAccessPolicy.EnforceStoreAccess();
         if (storeContext.IsFailure)
         {

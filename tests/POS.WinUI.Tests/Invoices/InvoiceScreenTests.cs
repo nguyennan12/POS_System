@@ -12,6 +12,28 @@ namespace POS.WinUI.Tests.Invoices;
 
 public sealed class InvoiceScreenTests
 {
+    [Fact]
+    public async Task Reprint_without_a_printer_saves_a_pdf_copy_and_keeps_the_selected_paper_width()
+    {
+        using var http = Http((request, _) =>
+        {
+            if (!request.RequestUri!.Query.Contains("download=true")) return DefaultResponse(request);
+            Assert.Contains("reprint=true", request.RequestUri.Query);
+            Assert.Contains("paperWidth=58", request.RequestUri.Query);
+            var response = new HttpResponseMessage(HttpStatusCode.OK) { Content = new ByteArrayContent("%PDF-copy"u8.ToArray()) };
+            response.Content.Headers.ContentType = new("application/pdf");
+            return Task.FromResult(response);
+        });
+        var session = Session(); var output = new Output { PrinterNames = [] };
+        using var vm = new OrdersViewModel(new InvoiceApiClient(http, session), session, output);
+        await vm.InitializeAsync(); vm.OpenReprintCommand.Execute(null); vm.PaperWidth = 58;
+        Assert.Equal(InvoiceOutputService.SavePdfOption, vm.SelectedPrinter);
+        await vm.ConfirmOutputCommand.ExecuteAsync(null);
+        Assert.Equal("%PDF-copy"u8.ToArray(), output.Saved);
+        Assert.True(output.SavedReprint);
+        Assert.Null(output.Printed);
+    }
+
     private static readonly Guid Id = Guid.NewGuid(), Store = Guid.NewGuid(), Order = Guid.NewGuid();
     private static readonly DateTimeOffset IssuedAt = new(2026, 11, 2, 12, 30, 0, TimeSpan.FromHours(7));
     private static InvoiceSummaryResponse Summary(Guid? id = null) => new(id ?? Id, Order, "HD-TEST", "Buyer", 200, 18, 198, IssuedAt) { CustomerPhone = "0901234567" };
@@ -166,10 +188,14 @@ public sealed class InvoiceScreenTests
     private sealed class Output : IInvoiceOutputService
     {
         public ReceiptDataResponse? Printed; public int Copies; public byte[]? Saved;
-        public IReadOnlyList<string> GetPrinterNames() => ["Test printer"];
+        public bool SavedReprint;
+        public IReadOnlyList<string> PrinterNames { get; set; } = ["Test printer"];
+        public IReadOnlyList<string> GetPrinterNames() => PrinterNames;
         public bool PrintReceipt(ReceiptDataResponse receipt, string printerName, int copies)
         { Printed = receipt; Copies = copies; return true; }
         public bool SavePdf(byte[] bytes, string invoiceNo) { Saved = bytes; return true; }
+        public string SaveReceiptPdf(byte[] bytes, string invoiceNo, bool reprint)
+        { Saved = bytes; SavedReprint = reprint; return "copy.pdf"; }
     }
     private sealed class Handler(Func<HttpRequestMessage, CancellationToken, Task<HttpResponseMessage>> respond) : HttpMessageHandler
     { protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken) => respond(request, cancellationToken); }

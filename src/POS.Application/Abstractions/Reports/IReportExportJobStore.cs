@@ -9,7 +9,9 @@ public record ReportExportJob(
     string? FileName = null,
     string? ContentType = null,
     byte[]? FileBytes = null,
-    string? ErrorMessage = null
+    string? ErrorMessage = null,
+    Guid? OwnerEmployeeId = null,
+    Guid? StoreId = null
 )
 {
     public ExportJobStatusResponse ToStatusResponse() =>
@@ -22,7 +24,7 @@ public record ReportExportJob(
 
 public interface IReportExportJobStore
 {
-    void CreateJob(Guid jobId);
+    void CreateJob(Guid jobId, Guid? ownerEmployeeId = null, Guid? storeId = null);
     void CompleteJob(Guid jobId, string fileName, string contentType, byte[] fileBytes);
     void FailJob(Guid jobId, string errorMessage);
     ReportExportJob? GetJob(Guid jobId);

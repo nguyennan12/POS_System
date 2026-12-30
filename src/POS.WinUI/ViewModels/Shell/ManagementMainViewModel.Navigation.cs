@@ -26,7 +26,7 @@ public partial class ManagementMainViewModel
 
         var tabs = new List<NavigationItemViewModel>
         {
-            new() { Id = "Dashboard", Title = "Tổng quan", Icon = SymbolRegular.Grid24, MinRoleLevel = 2 },
+            new() { Id = "Dashboard", Title = "Tổng quan", Icon = SymbolRegular.Grid24, MinRoleLevel = 2, RequiredPermissions = ["reports:dashboard_view"] },
             new() { Id = "Orders", Title = "Đơn hàng & Hóa đơn", Icon = SymbolRegular.Receipt24, MinRoleLevel = 2 },
             new() { Id = "Products", Title = "Sản phẩm & Danh mục", Icon = SymbolRegular.Box24, MinRoleLevel = 2 },
             new() { Id = "Inventory", Title = "Quản lý Kho & Nhập hàng", Icon = SymbolRegular.Archive24, MinRoleLevel = 2 },
@@ -34,7 +34,7 @@ public partial class ManagementMainViewModel
             new() { Id = "Customers", Title = "Khách hàng & Hội viên", Icon = SymbolRegular.People24, MinRoleLevel = 2 },
             new() { Id = "Promotions", Title = "Khuyến mãi & Voucher", Icon = SymbolRegular.TicketDiagonal24, MinRoleLevel = 2 },
             new() { Id = "Employees", Title = "Nhân viên & Phân quyền", Icon = SymbolRegular.PersonAccounts24, MinRoleLevel = 2 },
-            new() { Id = "Reports", Title = "Báo cáo & Thống kê", Icon = SymbolRegular.DataPie24, MinRoleLevel = 2 },
+            new() { Id = "Reports", Title = "Báo cáo & Thống kê", Icon = SymbolRegular.DataPie24, MinRoleLevel = 2, RequiredPermissions = ["reports:revenue_view", "reports:inventory_view"] },
             new() { Id = "Settings", Title = "Cài đặt hệ thống", Icon = SymbolRegular.Settings24, MinRoleLevel = 2 }
         };
 

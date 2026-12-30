@@ -75,11 +75,17 @@ public partial class App : Application
               services.AddHttpClient("PosApi", client =>
                   {
                   client.BaseAddress = new Uri(apiBaseUrl);
-                  client.Timeout = TimeSpan.FromSeconds(30);
+                  client.Timeout = TimeSpan.FromSeconds(120);
                   client.DefaultRequestHeaders.TryAddWithoutValidation("X-Device-Id", Environment.MachineName);
                 })
                   .AddHttpMessageHandler<NetworkStatusHandler>()
-                  .AddStandardResilienceHandler(options => options.Retry.DisableForUnsafeHttpMethods());
+                  .AddStandardResilienceHandler(options =>
+                  {
+                    options.Retry.DisableForUnsafeHttpMethods();
+                    options.AttemptTimeout.Timeout = TimeSpan.FromSeconds(60);
+                    options.TotalRequestTimeout.Timeout = TimeSpan.FromSeconds(120);
+                    options.CircuitBreaker.SamplingDuration = TimeSpan.FromSeconds(120);
+                  });
 
                 // HttpClient mặc định resolve cho tất cả ApiClients
               services.AddTransient(sp =>

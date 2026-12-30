@@ -2,7 +2,8 @@ namespace POS.Contracts.V1.Payments;
 
 public record GenerateQrPaymentRequest(
     Guid OrderId,
-    string Method
+    string Method,
+    decimal? Amount = null
 );
 
 public record MomoWebhookRequest(

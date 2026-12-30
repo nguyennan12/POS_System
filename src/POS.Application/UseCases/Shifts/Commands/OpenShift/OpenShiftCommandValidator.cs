@@ -13,6 +13,6 @@ public class OpenShiftCommandValidator : AbstractValidator<OpenShiftCommand>
             .NotEmpty().WithMessage("Mã quầy thu ngân không được để trống.");
 
         RuleFor(x => x.OpeningCash)
-            .GreaterThanOrEqualTo(0).WithMessage("Số tiền đầu ca phải >= 0.");
+            .GreaterThan(0).WithMessage("Số tiền đầu ca phải là số dương.");
     }
 }

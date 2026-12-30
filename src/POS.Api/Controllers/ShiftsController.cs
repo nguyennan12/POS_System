@@ -7,6 +7,7 @@ using POS.Application.UseCases.Shifts.Commands.CloseShift;
 using POS.Application.UseCases.Shifts.Commands.OpenShift;
 using POS.Application.UseCases.Shifts.Queries.GetCurrentShift;
 using POS.Application.UseCases.Shifts.Queries.GetShiftById;
+using POS.Application.UseCases.Shifts.Queries.GetShifts;
 using POS.Contracts.V1.Common;
 using POS.Contracts.V1.Shifts;
 
@@ -17,6 +18,25 @@ namespace POS.Api.Controllers;
 [Route("api/v1/shifts")]
 public class ShiftsController(ISender mediator) : ControllerBase
 {
+
+  /// <summary>
+  /// Get shifts by store and date range.
+  /// </summary>
+  [HttpGet]
+  public async Task<ActionResult<ApiResponse<List<ShiftResponse>>>> GetList(
+      [FromQuery] Guid? storeId = null,
+      [FromQuery] DateTimeOffset? from = null,
+      [FromQuery] DateTimeOffset? to = null,
+      [FromQuery] int limit = 200,
+      CancellationToken cancellationToken = default)
+  {
+    var result = await mediator.Send(
+        new GetShiftsQuery(storeId, from, to, limit),
+        cancellationToken);
+
+    if (result.IsFailure) return this.ToActionResult(result);
+    return Ok(ApiResponse<List<ShiftResponse>>.Ok(result.Value!.Select(s => s.ToResponse()).ToList()));
+  }
 
   /// Open a new shift for a store and register.
   /// </summary>

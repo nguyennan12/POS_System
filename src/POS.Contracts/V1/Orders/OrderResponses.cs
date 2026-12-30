@@ -98,6 +98,8 @@ public record ReceiptDataResponse(
     public IReadOnlyList<OrderPaymentResponse> Payments { get; init; } = [];
     public bool IsReprint { get; init; }
     public int? PaperWidth { get; init; }
+    public string? WifiSsid { get; init; }
+    public string? WifiPassword { get; init; }
 }
 
 public record OrderPaidSideEffectsResponse(

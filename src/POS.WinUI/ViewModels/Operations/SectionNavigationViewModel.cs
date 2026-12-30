@@ -88,10 +88,12 @@ public sealed partial class SectionNavigationViewModel : ObservableObject, IDisp
                 _workspaces.Add(destination.CacheKey, workspace); firstVisit = true;
             }
             ActiveWorkspace = workspace.Model;
-            // A tab switch preserves the draft and never re-fetches over unsaved input.
-            if (firstVisit || (ActiveWorkspace.Error != null && !ActiveWorkspace.HasUnsavedChanges)) await ActiveWorkspace.InitializeAsync();
-            if (_disposed) return;
+            var shouldInitialize = firstVisit || (ActiveWorkspace.Error != null && !ActiveWorkspace.HasUnsavedChanges);
             destination.Configure?.Invoke(ActiveWorkspace);
+            if (_disposed) return;
+            // A tab switch preserves the draft and never re-fetches over unsaved input.
+            if (shouldInitialize) await ActiveWorkspace.InitializeAsync();
+            if (_disposed) return;
         }
         if (destination.Native != null) await destination.Native();
     }

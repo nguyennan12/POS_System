@@ -47,4 +47,22 @@ public sealed class ShiftApiClient : BaseApiClient
   /// </summary>
   public Task<ApiResponse<ShiftResponse>?> GetShiftByIdAsync(Guid shiftId, CancellationToken ct = default)
       => GetAsync<ApiResponse<ShiftResponse>>(ApiRoutes.Shifts.GetById(shiftId), ct);
+
+  /// <summary>
+  /// Lấy danh sách ca làm việc theo cửa hàng và khoảng thời gian
+  /// </summary>
+  public Task<ApiResponse<List<ShiftResponse>>?> GetShiftsAsync(
+      Guid? storeId = null,
+      DateTimeOffset? from = null,
+      DateTimeOffset? to = null,
+      int limit = 200,
+      CancellationToken ct = default)
+  {
+    var queryParams = new List<string> { $"limit={limit}" };
+    if (storeId.HasValue) queryParams.Add($"storeId={storeId.Value}");
+    if (from.HasValue) queryParams.Add($"from={Uri.EscapeDataString(from.Value.ToString("O"))}");
+    if (to.HasValue) queryParams.Add($"to={Uri.EscapeDataString(to.Value.ToString("O"))}");
+
+    return GetAsync<ApiResponse<List<ShiftResponse>>>($"{ApiRoutes.Shifts.Base}?{string.Join("&", queryParams)}", ct);
+  }
 }

@@ -12,7 +12,7 @@ namespace POS.Application.UseCases.Invoices.Queries.GetReceiptData;
 
 public sealed class GetReceiptDataQueryHandler(
     IInvoiceRepository invoices, IEmployeeRepository employees, ICurrentUser currentUser,
-    ReceiptSettings settings) : IQueryHandler<GetReceiptDataQuery, InvoiceReceiptDto>
+    ReceiptSettings settings, ISystemConfigRepository? configs = null) : IQueryHandler<GetReceiptDataQuery, InvoiceReceiptDto>
 {
     public async Task<Result<InvoiceReceiptDto>> Handle(GetReceiptDataQuery query, CancellationToken cancellationToken)
     {
@@ -50,8 +50,11 @@ public sealed class GetReceiptDataQueryHandler(
             Local(order.CreatedAt), items, invoice.TotalBeforeTax, order.DiscountTotal,
             invoice.TaxAmount, invoice.GrandTotal, applied, change,
             order.Store.ReceiptHeader, order.Store.ReceiptFooter);
+        var values = configs is null ? [] : await configs.GetByStoreAsync(order.StoreId, cancellationToken);
+        string? Value(string key) => values.FirstOrDefault(x => x.Key == key)?.Value;
+        var configuredWidth = Value("printer_model") == "K58" ? 58 : Value("printer_model") == "K80" ? 80 : settings.DefaultPaperWidth;
         return new InvoiceReceiptDto(invoice.Id, invoice.InvoiceNo, Local(invoice.IssuedAt),
             invoice.BuyerName, invoice.BuyerTaxCode, invoice.BuyerAddress, receipt, payments,
-            query.Reprint, query.PaperWidth ?? settings.DefaultPaperWidth);
+            query.Reprint, query.PaperWidth ?? configuredWidth, Value("wifi_ssid"), Value("wifi_password"));
     }
 }

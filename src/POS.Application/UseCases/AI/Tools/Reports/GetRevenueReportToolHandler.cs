@@ -42,6 +42,12 @@ public sealed class GetRevenueReportToolHandler(
             return error!;
         }
 
+        var nowUtc = DateTimeOffset.UtcNow;
+        if (fromUtc <= nowUtc && toUtc > nowUtc)
+        {
+            toUtc = nowUtc;
+        }
+
         var storeContext = storeAccessPolicy.EnforceStoreAccess();
         if (storeContext.IsFailure)
         {

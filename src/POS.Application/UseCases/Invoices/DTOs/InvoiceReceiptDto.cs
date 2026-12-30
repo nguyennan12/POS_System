@@ -12,6 +12,8 @@ public sealed record InvoiceReceiptDto(
     ReceiptDataDto Receipt,
     IReadOnlyList<OrderPaymentDto> Payments,
     bool IsReprint,
-    int PaperWidth);
+    int PaperWidth,
+    string? WifiSsid = null,
+    string? WifiPassword = null);
 
 public sealed record InvoicePdfDto(Guid InvoiceId, string InvoiceNo, byte[]? FileBytes);

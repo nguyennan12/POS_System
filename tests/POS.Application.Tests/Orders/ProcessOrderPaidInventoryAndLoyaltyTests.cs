@@ -42,7 +42,7 @@ public class ProcessOrderPaidInventoryAndLoyaltyTests
         _memberTierRepository,
         NullLogger<ProcessOrderPaidCommandHandler>.Instance);
 
-    private Order CreatePaidOrder(Guid? customerId = null, decimal itemPrice = 100_000m, decimal qty = 2m)
+    private Order CreatePaidOrder(Guid? customerId = null, decimal itemPrice = 100_000m, decimal qty = 2m, PaymentMethod paymentMethod = PaymentMethod.Cash)
     {
         var order = Order.CreateDraft(_storeId, _shiftId, _employeeId, customerId, "VND", null, _orderId);
         var product = new Product(_storeId, Guid.NewGuid(), "Trà sữa Ô Long", "Ly");
@@ -55,7 +55,7 @@ public class ProcessOrderPaidInventoryAndLoyaltyTests
         var subtotal = itemPrice * qty;
         order.ApplyPromotionEvaluation(new PromotionResult(subtotal, 0, subtotal, [], [], []), new Dictionary<Guid, decimal>());
         order.Confirm();
-        order.ProcessPayments([(PaymentMethod.Cash, subtotal, null)]);
+        order.ProcessPayments([(paymentMethod, subtotal, null)]);
         order.AggregatePaymentStatus();
         return order;
     }
@@ -177,7 +177,7 @@ public class ProcessOrderPaidInventoryAndLoyaltyTests
     [Fact]
     public async Task Handle_WhenOrderHasActiveCustomer_ShouldAccruePointsAndRecordSpending()
     {
-        // Arrange: GrandTotal = 200,000 VND, Normal tier rate = 0.01 (1%) -> 2,000 points
+        // Arrange: GrandTotal = 200,000 VND, Normal tier rate = 0.01 (1%), redemptionRate = 1,000 VND/pt -> 2 points
         var customerId = Guid.NewGuid();
         var order = CreatePaidOrder(customerId: customerId, itemPrice: 100_000m, qty: 2m);
         var item = order.Items.First();
@@ -203,16 +203,46 @@ public class ProcessOrderPaidInventoryAndLoyaltyTests
         // Assert
         result.IsSuccess.Should().BeTrue();
         result.Value!.PointTransaction.Should().NotBeNull();
-        result.Value.PointTransaction!.Points.Should().Be(2_000);
+        result.Value.PointTransaction!.Points.Should().Be(2m);
         result.Value.PointTransaction.Type.Should().Be("Earn");
         result.Value.PointTransaction.OrderId.Should().Be(_orderId);
 
-        loyaltyAccount.PointsBalance.Should().Be(2_500); // 500 + 2,000
+        loyaltyAccount.PointsBalance.Should().Be(502m); // 500 + 2
         customer.TotalSpending.Should().Be(200_000);
 
         await _customerRepository.Received(1).AddPointTransactionAsync(
-            Arg.Is<PointTransaction>(pt => pt.CustomerId == customerId && pt.Points == 2_000 && pt.Type == PointTransactionType.Earn),
+            Arg.Is<PointTransaction>(pt => pt.CustomerId == customerId && pt.Points == 2m && pt.Type == PointTransactionType.Earn),
             Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task Handle_WhenPaidFullyByPoints_ShouldNotAccruePointsOrSpending()
+    {
+        var customerId = Guid.NewGuid();
+        var order = CreatePaidOrder(customerId: customerId, itemPrice: 200_000m, qty: 1m, paymentMethod: PaymentMethod.Points);
+        var item = order.Items.First();
+
+        var customer = new Customer("Trần Thị B", "0912345678", _normalTier.Id, id: customerId);
+        customer.SetMemberTier(_normalTier.Id);
+        typeof(Customer).GetProperty(nameof(Customer.MemberTier))!.SetValue(customer, _normalTier);
+
+        var loyaltyAccount = new LoyaltyAccount(customerId, pointsBalance: 300);
+
+        _orderRepository.GetByIdWithDetailsAsync(_orderId, Arg.Any<CancellationToken>()).Returns(order);
+        _stockEntryRepository.GetBySkuAndStoreAsync(item.SkuId, _storeId, Arg.Any<CancellationToken>())
+            .Returns(new StockEntry(_storeId, item.SkuId, 50, 5));
+        _customerRepository.GetEntityByIdAsync(customerId, Arg.Any<CancellationToken>()).Returns(customer);
+        _customerRepository.GetLoyaltyAccountWithTierAsync(customerId, Arg.Any<CancellationToken>()).Returns(loyaltyAccount);
+        _memberTierRepository.GetAllAsync(Arg.Any<CancellationToken>()).Returns([_normalTier, _silverTier, _goldTier]);
+
+        var handler = CreateHandler();
+
+        var result = await handler.Handle(new ProcessOrderPaidCommand(_orderId, _employeeId, order), CancellationToken.None);
+
+        result.IsSuccess.Should().BeTrue();
+        result.Value!.PointTransaction.Should().BeNull();
+        loyaltyAccount.PointsBalance.Should().Be(300m);
+        customer.TotalSpending.Should().Be(0m);
     }
 
     [Fact]

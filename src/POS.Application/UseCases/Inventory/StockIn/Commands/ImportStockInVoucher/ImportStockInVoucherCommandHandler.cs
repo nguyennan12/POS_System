@@ -229,6 +229,10 @@ public class ImportStockInVoucherCommandHandler : ICommandHandler<ImportStockInV
 
                 var skuIds = freshVoucher.Items.Select(i => i.SkuId).Distinct().ToList();
                 var stockEntries = await _stockEntryRepository.GetBySkuIdsAsync(skuIds, freshVoucher.StoreId, ct);
+                var existingBatches = await _stockBatchRepository.GetByStoreAndSkuIdsAsync(freshVoucher.StoreId, skuIds, ct);
+                var batchMap = existingBatches
+                    .GroupBy(b => (b.SkuId, b.BatchNo.Trim().ToUpperInvariant()))
+                    .ToDictionary(g => g.Key, g => g.First());
 
                 foreach (var item in freshVoucher.Items)
                 {
@@ -254,15 +258,13 @@ public class ImportStockInVoucherCommandHandler : ICommandHandler<ImportStockInV
 
                     await _stockTransactionRepository.AddAsync(tx, ct);
 
-                    // c. Bổ sung hoặc cộng dồn lô hàng (phục vụ FEFO/FIFO)
+                    // c. Bổ sung hoặc cộng dồn lô hàng (phục vụ FEFO/FIFO) — tra từ batchMap O(1) thay vì N+1 query
                     var batchNo = !string.IsNullOrWhiteSpace(item.BatchNo)
                         ? item.BatchNo.Trim()
                         : $"NK-{DateTime.UtcNow:yyyyMMdd}-{item.SkuId.ToString()[..4].ToUpperInvariant()}";
 
-                    var existingBatch = await _stockBatchRepository.GetByBatchNoAsync(
-                        freshVoucher.StoreId, item.SkuId, batchNo, ct);
-
-                    if (existingBatch is null)
+                    var batchKey = (item.SkuId, batchNo.ToUpperInvariant());
+                    if (!batchMap.TryGetValue(batchKey, out var existingBatch))
                     {
                         var newBatch = new StockBatch(
                             storeId:    freshVoucher.StoreId,
@@ -271,6 +273,7 @@ public class ImportStockInVoucherCommandHandler : ICommandHandler<ImportStockInV
                             qty:        item.Qty,
                             expiryDate: item.ExpiryDate);
                         await _stockBatchRepository.AddAsync(newBatch, ct);
+                        batchMap[batchKey] = newBatch;
                     }
                     else
                     {

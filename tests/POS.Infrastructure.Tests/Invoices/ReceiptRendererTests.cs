@@ -10,6 +10,26 @@ namespace POS.Infrastructure.Tests.Invoices;
 
 public class ReceiptRendererTests
 {
+    [Theory]
+    [InlineData(58)]
+    [InlineData(80)]
+    public void Pdf_uses_configured_header_footer_wifi_and_paper_width(int width)
+    {
+        var sample = ReceiptSample.Create() with { PaperWidth = width, WifiSsid = "Configured Network", WifiPassword = "test-password" };
+        var bytes = new QuestPdfInvoiceRenderer(Options).Render(sample);
+        ExportPreview($"configured-{width}.pdf", bytes);
+        using var pdf = PdfDocument.Open(bytes);
+        var page = pdf.GetPage(1);
+        Assert.InRange((double)page.Width, width * 72d / 25.4 - 1, width * 72d / 25.4 + 1);
+        var text = string.Join("\n", pdf.GetPages().Select(p => ContentOrderTextExtractor.GetText(p))).Normalize(NormalizationForm.FormC);
+        Assert.Contains("ConfiguredNetwork", string.Concat(text.Where(c => !char.IsWhiteSpace(c))));
+        Assert.Contains("test-password", text);
+        Assert.Contains("Xin kính chào quý khách", text);
+        Assert.Contains("Cảm ơn quý khách! Hẹn gặp lại.", text);
+        Assert.DoesNotContain("OraPOS_Store_WiFi", text);
+        Assert.DoesNotContain("BẢN SAO", text);
+    }
+
     private static readonly IOptions<ReceiptOptions> Options = Microsoft.Extensions.Options.Options.Create(new ReceiptOptions());
 
     [Fact]

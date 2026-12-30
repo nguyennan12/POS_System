@@ -24,9 +24,8 @@ public partial class PosCashierMainViewModel
     [RelayCommand]
     private async Task RefreshMoMoAsync()
     {
-        MoMoStatus = "Đang làm mới mã QR...";
-        await GenerateDynamicQrsAsync();
-        MoMoStatus = "Đang chờ quét mã ví MoMo...";
+        await RefreshSePayAsync();
+        MoMoStatus = SePayStatus;
     }
 
     [RelayCommand]
