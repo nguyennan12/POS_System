@@ -18,20 +18,6 @@ Hệ thống quản lý bán hàng (**POS**) đa chi nhánh xây dựng theo ki�
 
 ---
 
-## 🎬 Video Demo 3 Chức năng Đặc trưng (Có thuyết minh)
-
-> **Lưu ý:** Cập nhật link video (YouTube / Google Drive) đã thu âm thuyết minh vào vị trí bên dưới trước khi nộp bài.
-
-- **Link Video Demo (có thuyết minh giải thích):** `[🔗 Dán link Video Demo tại đây]`
-
-| STT | Chức năng đặc trưng | Nội dung trình diễn trong video | Mốc thời gian |
-| :---: | :--- | :--- | :---: |
-| **1** | **Bán hàng POS, Phone Scanner & Thanh toán QR Realtime** | Mở ca thu ngân, quét mã bằng điện thoại, áp dụng khuyến mãi/tích điểm thành viên, tạo mã VietQR + xác nhận tự động qua SePay Webhook/SignalR và xuất/in hóa đơn. | `00:00 - 01:30` |
-| **2** | **Trợ lý AI thông minh (Groq + RBAC Tools)** | Hỏi đáp tiếng Việt tự nhiên để tra cứu sản phẩm/tồn kho/doanh thu theo phân quyền; AI tự động chuẩn bị đề xuất đơn hàng (*Order Proposal*) và gợi ý lộ trình lấy hàng (*Picking Route*) có xác nhận của nhân viên. | `01:30 - 03:00` |
-| **3** | **Quản trị chuỗi đa chi nhánh, Kho hàng & Báo cáo** | Phân quyền RBAC (`Owner` / `StoreManager` / `Cashier`), quản lý sơ đồ kệ hàng (*SmartStore Layout*), nhập/kiểm kho hàng loạt qua Excel và theo dõi báo cáo doanh thu/lợi nhuận theo thời gian thực. | `03:00 - 04:30` |
-
----
-
 ## 🛠 Công nghệ sử dụng, Phiên bản & Các Package NuGet
 
 ### 1. Môi trường & Phiên bản phần mềm
